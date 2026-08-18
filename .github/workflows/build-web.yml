@@ -65,7 +65,7 @@ jobs:
               ico) ct="image/x-icon" ;;
               *) ct="application/octet-stream" ;;
             esac
-            npx wrangler@3 r2 object put "mina-wiki-idle/$f" --file="$f" --content-type="$ct" --remote
+            npx wrangler@3 r2 object put "mina-wiki-idle/$f" --file="$f" --content-type="$ct"
           done
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -48,6 +48,8 @@ El workflow ahora: crea el bucket R2 si no existe, sube todos los archivos de `b
 
 **Pendiente inmediato:** el token de API de Cloudflare que ya se guardó como secreto solo tiene el permiso "Cloudflare Pages: Edit", que ya no alcanza. Hay que **editarlo** para agregar dos permisos más: "Workers R2 Storage: Edit" y "Workers Scripts: Edit" (mismo token, mismo secreto en GitHub, no hace falta crear uno nuevo ni tocar nada en GitHub).
 
+**Run #11 (con permisos ya agregados al token):** el bucket R2 se creó bien (`✅ Created bucket 'mina-wiki-idle'`). Falló el paso de subir los archivos: la versión de `wrangler` que instala el workflow no reconoce el flag `--remote` (`Unknown argument: remote`) — en esa versión el comando ya sube directo al bucket real sin necesitar ese flag. Se quitó el flag del comando.
+
 ## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
 
 **Qué se hizo:**
