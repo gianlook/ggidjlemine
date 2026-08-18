@@ -400,6 +400,11 @@ func _build_floor_row(i: int) -> Control:
 	text_panel.add_child(inner)
 
 	var label := Label.new()
+	# Sin esto, un texto largo (ej. "Piso 10 — produce 756.68K/seg — Velocidad Nv.1")
+	# le pide a los contenedores un ancho enorme sin envolver, y termina empujando
+	# TODA la pantalla más ancha que los 420px fijos (se ve todo corrido/con scroll).
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	label.custom_minimum_size = Vector2(200, 0)
 
 	if not f["unlocked"]:
 		bg.texture = TEX_FLOOR_LOCKED
