@@ -49,7 +49,7 @@ jobs:
       - name: Exportar build Web
         run: |
           mkdir -p build_web
-          godot --headless --path game --export-debug "Web" ../build_web/index.html --verbose
+          godot --headless --path game --export-debug "Web" "$(pwd)/build_web/index.html" --verbose
           ls -la build_web
 
       - name: Preparar Pages
