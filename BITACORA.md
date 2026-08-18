@@ -65,6 +65,7 @@ El usuario probó la Fase 2 en el navegador: automatizó Ascensorista y Recolect
 
 **Pendientes / notas:**
 - Buena lección para tener en cuenta en el resto del proyecto: nunca reconstruir nodos de la interfaz (crear/destruir botones) en cada frame — solo actualizar texto/propiedades de nodos ya existentes es seguro para hacerlo seguido.
+- ✅ **Confirmado por el usuario jugando:** el arreglo funcionó. Los 9 pisos desbloqueados del Minero quedaron automatizados, con 4 potenciadores usados en simultáneo (Descuento +65%, Velocidad +50%, Efecto Minero +60%, Efecto Ascensorista +60%), cada uno con su cuenta regresiva visible y correcta. Con esto, el sistema completo de la Fase 2 (automatización por piso/rol + almacén + buffs temporales) queda **verificado de punta a punta**.
 
 ## [2026-08-18] Fase 1 (parte 5) — Publicación Web funcionando: confirmado por el usuario en su celular ✅
 
