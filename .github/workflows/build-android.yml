@@ -8,6 +8,10 @@ on:
       - '.github/workflows/build-android.yml'
   workflow_dispatch: {}
 
+env:
+  GODOT_VERSION: 4.4-stable
+  GODOT_VERSION_DIR: 4.4.stable
+
 jobs:
   build:
     name: Exportar APK debug
@@ -26,29 +30,52 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Instalar Xvfb (pantalla virtual para el editor headless)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+
+      - name: Descargar Godot y plantillas de exportación
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates
+          curl -sSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot_bin
+          sudo mv /tmp/godot_bin/Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+          curl -sSL -o /tmp/godot_templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION_DIR}"
+          unzip -q -j /tmp/godot_templates.tpz -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION_DIR}"
+          rm -f /tmp/godot.zip /tmp/godot_templates.tpz
+          godot --version
+
       - name: Instalar la plantilla de build de Android en el proyecto
         run: |
-          curl -sSL -o /tmp/godot_templates.tpz "https://github.com/godotengine/godot/releases/download/4.4-stable/Godot_v4.4-stable_export_templates.tpz"
-          unzip -j /tmp/godot_templates.tpz "templates/android_source.zip" -d /tmp
           mkdir -p game/android/build
-          unzip -q -o /tmp/android_source.zip -d game/android/build
-          rm -f /tmp/godot_templates.tpz /tmp/android_source.zip
+          unzip -q -o "$HOME/.local/share/godot/export_templates/${GODOT_VERSION_DIR}/android_source.zip" -d game/android/build
 
-      - name: Exportar proyecto (godot-export)
-        id: export
-        uses: firebelley/godot-export@v8.0.0
-        with:
-          godot_executable_download_url: https://github.com/godotengine/godot/releases/download/4.4-stable/Godot_v4.4-stable_linux.x86_64.zip
-          godot_export_templates_download_url: https://github.com/godotengine/godot/releases/download/4.4-stable/Godot_v4.4-stable_export_templates.tpz
-          relative_project_path: ./game
-          export_debug: true
-          verbose: true
+      - name: Configurar ajustes del editor (SDK de Android/Java, keystore)
+        run: |
+          mkdir -p ~/.config/godot ~/.android
+          keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Mina Wiki Idle Debug,O=WikiAplicaciones,C=PE"
+          cat > ~/.config/godot/editor_settings-4.4.tres << EOF
+[gd_resource type="EditorSettings" format=3]
 
-      - name: Copiar APK generado
+[resource]
+export/android/android_sdk_path = "${ANDROID_HOME}"
+export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+export/android/debug_keystore_user = "androiddebugkey"
+export/android/debug_keystore_pass = "android"
+export/android/java_sdk_path = "${JAVA_HOME}"
+EOF
+
+      - name: Importar proyecto (con pantalla virtual)
+        run: xvfb-run -a godot --headless --path game --import
+
+      - name: Exportar APK de depuración (con pantalla virtual)
         run: |
           mkdir -p build
-          find "${{ steps.export.outputs.build_directory }}" -iname "*.apk" -exec cp {} build/ \;
-          ls -la build
+          xvfb-run -a godot --headless --path game --export-debug "Android" ../build/mina-wiki-idle-debug.apk --verbose
 
       - name: Subir APK como artefacto descargable
         uses: actions/upload-artifact@v4
