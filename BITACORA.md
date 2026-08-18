@@ -15,6 +15,22 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-18] Fase 1 (parte 5) — Publicación Web funcionando: confirmado por el usuario en su celular ✅
+
+**Qué se hizo:**
+- El usuario probó `https://mina-wiki-idle.gmdmerinot.workers.dev` desde su navegador y confirmó que el juego carga y funciona: se ven Dinero, los 3 roles (Minero, Ascensorista, Recolector) en modo manual, el sistema de pisos de la mina (Piso 1 produciendo, Piso 2 para desbloquear), botones de "Trabajar" y "Mejorar potenciador", y el boost x2 activo.
+- **Con esto, el camino de prueba Web queda cerrado y verificado de punta a punta**: cada `push` a `game/**` (o al Worker) recompila y republica solo, sin ningún paso manual. El usuario ya tiene una forma real de probar el juego en su teléfono sin instalar nada ni correr Godot localmente.
+
+**Archivos afectados:** ninguno (verificación).
+
+**Cómo verificar:** abrir `https://mina-wiki-idle.gmdmerinot.workers.dev` desde cualquier navegador (celular o PC).
+
+**Costo:** $0 (Cloudflare R2 + Workers, dentro del nivel gratuito).
+
+**Pendientes / notas:**
+- Sigue pendiente, como tarea aparte y no urgente: retomar el export a Android (APK), aplicando el mismo aislamiento de preset que arregló Web (dejar el preset de Android solo en `export_presets.cfg`, sin el de Web al mismo tiempo, o investigar si ya no rompe ahora que se entendió la causa).
+- Próximo paso natural del roadmap: Fase 2 (arte 2D cartoon) — por ahora todo es texto/botones simples (gray-box), como se esperaba en esta etapa.
+
 ## [2026-08-18] Fase 1 (parte 5) — Primer disparo con secretos de Cloudflare: exportación Web OK, falta crear el proyecto en Cloudflare
 
 **Qué se hizo:**
