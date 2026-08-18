@@ -12,19 +12,19 @@ jobs:
   build:
     name: Exportar APK debug
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
 
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
 
-      - name: Configurar JAVA_HOME para el export de Android
-        run: |
-          JAVA_BIN=$(readlink -f "$(which java)")
-          JAVA_HOME_DIR=$(dirname "$(dirname "$JAVA_BIN")")
-          echo "JAVA_HOME=$JAVA_HOME_DIR" >> "$GITHUB_ENV"
-          echo "Java SDK detectado en: $JAVA_HOME_DIR"
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Preparar keystore de depuración
         run: |
@@ -33,43 +33,23 @@ jobs:
             -storepass android -alias androiddebugkey -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Mina Wiki Idle Debug,O=WikiAplicaciones,C=PE"
+          sed -i "s#~/.android/debug.keystore#${HOME}/.android/debug.keystore#" game/export_presets.cfg
 
-      - name: Usar ruta absoluta del keystore en el preset de exportación
-        run: sed -i "s#~/.android/debug.keystore#${HOME}/.android/debug.keystore#" game/export_presets.cfg
+      - name: Exportar proyecto (godot-export)
+        id: export
+        uses: firebelley/godot-export@v8
+        with:
+          godot_executable_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          godot_export_templates_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          relative_project_path: ./game
+          export_debug: true
+          verbose: true
 
-      - name: Ubicar y preparar plantillas de exportación de Godot
-        run: |
-          DEST=~/.local/share/godot/export_templates
-          mkdir -p "$DEST"
-          if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
-            SRC=/root/.local/share/godot/export_templates/4.3.stable
-          else
-            SRC=$(find / -maxdepth 8 -type d -name "4.3.stable" -path "*export_templates*" 2>/dev/null | head -1)
-          fi
-          if [ -z "$SRC" ]; then
-            echo "::error::No se encontraron plantillas de exportación de Godot en la imagen."
-            exit 1
-          fi
-          echo "Copiando plantillas desde: $SRC"
-          cp -r "$SRC" "$DEST/"
-          echo "Contenido de origen:"
-          ls -la "$SRC"
-          echo "Contenido copiado en destino:"
-          ls -la "$DEST/4.3.stable"
-
-      - name: Instalar la plantilla de compilación de Android en el proyecto (build con Gradle)
-        run: |
-          mkdir -p game/android/build
-          unzip -q -o ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d game/android/build
-          ls -la game/android/build
-
-      - name: Importar proyecto (genera caché de Godot)
-        run: godot --headless --path game --import --verbose
-
-      - name: Exportar APK de depuración
+      - name: Copiar APK generado
         run: |
           mkdir -p build
-          godot --headless --path game --export-debug "Android" ../build/mina-wiki-idle-debug.apk --verbose
+          find "${{ steps.export.outputs.build_directory }}" -iname "*.apk" -exec cp {} build/ \;
+          ls -la build
 
       - name: Subir APK como artefacto descargable
         uses: actions/upload-artifact@v4
