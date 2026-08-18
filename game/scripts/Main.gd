@@ -93,6 +93,7 @@ func _build_ui() -> void:
 	banner.texture = TEX_BANNER
 	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
 	banner.stretch_mode = TextureRect.STRETCH_SCALE
+	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hud_wrap.add_child(banner)
 
 	var hud := HBoxContainer.new()
@@ -175,6 +176,7 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 	icon.texture = ROLE_TEXTURES[role_name]
 	icon.custom_minimum_size = Vector2(56, 61)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	header.add_child(icon)
 
 	var title := Label.new()
@@ -363,6 +365,7 @@ func _build_floor_row(i: int) -> Control:
 	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	row.add_child(bg)
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo

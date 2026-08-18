@@ -43,6 +43,8 @@ Formato de cada entrada:
 - Falta: animaciones pequeñas (pospuestas a propósito, como se definió desde el inicio), y probablemente ajustar tamaños/posiciones una vez visto en un celular real.
 - Sigue pendiente, aparte: retomar el export a Android.
 
+**Bug encontrado jugando (mismo día):** el usuario probó la build y todo salió "descuadrado" — el cartel de entrada y los personajes se veían gigantes, ocupando casi toda la pantalla en vez del tamaño chico esperado. Causa: comportamiento típico de `TextureRect` en Godot — por defecto, un `TextureRect` reporta como "tamaño mínimo" el tamaño original en píxeles de la imagen (420×460 para los personajes, 800×220 para el fondo), **ignorando** cualquier `custom_minimum_size`/anclas que se le hayan puesto, salvo que se le indique explícitamente lo contrario. Se corrigió agregando `expand_mode = TextureRect.EXPAND_IGNORE_SIZE` a los 3 `TextureRect` nuevos (íconos de personaje, cartel de entrada, fondo de cada piso) — con eso respetan el tamaño real asignado en la interfaz.
+
 ## [2026-08-18] Fase 2 (parte 1) — Rediseño del sistema de automatización + potenciadores
 
 **Qué se hizo:**
