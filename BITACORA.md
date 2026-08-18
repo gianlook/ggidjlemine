@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-18] Fase 2 (parte 4) — Primeras animaciones: Ascensorista y Recolector en movimiento, 50→30 pisos
+
+**Qué se hizo:**
+El usuario probó la versión con popups y comentó que se sentía incómoda (todo a base de listas con botones) — pidió pasar a una escena animada: el Minero trabajando en su piso, el Ascensorista recorriendo la mina de arriba a abajo (deteniéndose donde hay material), y el Recolector yendo y viniendo arriba para entregar al almacén. También pidió bajar de 50 a 30 pisos para que el recorrido del Ascensorista se sienta ágil.
+
+- **30 pisos en vez de 50** (`NUM_FLOORS`) — más manejable visualmente y de rendimiento.
+- **Se separó el arte del piso del personaje del Minero.** Antes el Minero venía "horneado" dentro de la imagen de fondo de cada piso (no se podía animar solo). Ahora hay: `floor_empty.svg` (roca/madera, sin personaje) + `floor_auto_fx.svg` (brillo/chispas/check, aparte) + el Minero como sprite independiente encima, así se puede animar sin rehacer el arte.
+- **Ascensorista:** recorre visualmente los 30 pisos de arriba a abajo y de vuelta, en loop continuo, deteniéndose un instante en cada piso automatizado (como si recogiera). La duración de cada recorrido se recalcula todo el tiempo a partir de su capacidad REAL (nivel + potenciador instalado + buff de velocidad si está activo) — si el jugador mejora al Ascensorista, el próximo tramo sale más rápido solo, sin reiniciar nada.
+- **Recolector:** va y viene de lado a lado en una franja fija arriba de los pisos, con la misma lógica (velocidad según su capacidad real).
+- **Minero:** tiene un "bailecito" de trabajo (vaivén) mientras su piso está automatizado. Ojo con un detalle técnico: esta animación se calcula con el reloj global del juego (no con un Tween propio de cada fila), a propósito — como las filas de pisos se reconstruyen hasta 1 vez por segundo, un Tween normal se vería "saltar" cada vez que se reconstruye; calculándolo con el tiempo global, la animación sigue en la fase correcta sin importar cuántas veces se reconstruya la fila.
+
+**Alcance de esta vuelta (para ser honestos con lo prometido):** el Minero **no** camina físicamente hacia un túnel y vuelve a entregar (eso pediría arte nuevo — un túnel vacío + el personaje caminando encima — más trabajo de arte). Por ahora el Minero se anima "en el lugar" (vaivén de trabajo). Se puede sumar esa animación más elaborada más adelante si hace falta, una vez validado que el resto se sienta bien.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`NUM_FLOORS` 50→30)
+- `game/scripts/Main.gd` (carril del Ascensorista, franja del Recolector, animación del Minero, pisos sin ventana de rendimiento)
+- `game/assets/mine/floor_empty.svg`, `floor_auto_fx.svg` (nuevos)
+- `game/assets/mine/floor_manual.svg`, `floor_auto.svg` (eliminados, ya no se usan)
+
+**Cómo verificar:** jugar la versión Web — debería verse al Ascensorista bajando/subiendo por el carril de la mina, deteniéndose en pisos automáticos, y al Recolector yendo y viniendo arriba.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Falta probar esto en la Web (recién implementado).
+- Pendiente para más adelante (si hace falta después de ver cómo se siente): animación más literal del Minero entrando/saliendo del túnel, lo cual requeriría arte nuevo.
+
 ## [2026-08-18] Fase 2 (parte 3) — Los potenciadores instalados ahora se pueden cambiar (con popups, no una sección fija)
 
 **Qué se hizo:**

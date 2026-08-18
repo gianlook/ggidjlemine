@@ -24,13 +24,31 @@ const TEX_ASCENSORISTA := preload("res://assets/characters/ascensorista.svg")
 const TEX_RECOLECTOR := preload("res://assets/characters/recolector.svg")
 const TEX_BANNER := preload("res://assets/mine/entrance_banner.svg")
 const TEX_FLOOR_LOCKED := preload("res://assets/mine/floor_locked.svg")
-const TEX_FLOOR_MANUAL := preload("res://assets/mine/floor_manual.svg")
-const TEX_FLOOR_AUTO := preload("res://assets/mine/floor_auto.svg")
+const TEX_FLOOR_EMPTY := preload("res://assets/mine/floor_empty.svg")
+const TEX_FLOOR_AUTO_FX := preload("res://assets/mine/floor_auto_fx.svg")
 const ROLE_TEXTURES := {
 	"minero": TEX_MINERO,
 	"ascensorista": TEX_ASCENSORISTA,
 	"recolector": TEX_RECOLECTOR,
 }
+
+# ---------- Animación (Fase 2.5) ----------
+const ROW_HEIGHT := 96.0
+
+const ELEVATOR_SPRITE_SIZE := Vector2(46, 50)
+const ELEVATOR_BASE_PASS_SECONDS := 6.0    # duración de un tramo (ida) a capacidad base
+const ELEVATOR_MIN_PASS_SECONDS := 1.5
+const ELEVATOR_MAX_PASS_SECONDS := 10.0
+const ELEVATOR_STOP_SECONDS := 0.25        # pausa al "recoger" en un piso automático
+
+const COLLECTOR_SPRITE_SIZE := Vector2(46, 50)
+const COLLECTOR_TRACK_WIDTH := 330.0
+const COLLECTOR_BASE_PASS_SECONDS := 1.6
+const COLLECTOR_MIN_PASS_SECONDS := 0.5
+const COLLECTOR_MAX_PASS_SECONDS := 3.0
+
+const MINER_BOB_AMPLITUDE := 6.0
+const MINER_BOB_SPEED := 2.4               # radianes/seg, aprox.
 
 var money_label: Label
 var rate_label: Label
@@ -42,6 +60,12 @@ var role_action_buttons: Dictionary = {}
 var role_change_buttons: Dictionary = {}
 
 var floors_container: VBoxContainer
+var elevator_sprite: TextureRect
+var collector_sprite: TextureRect
+
+# Mineros con animación de "trabajando" activa en este momento (se reconstruye
+# cada vez que se reconstruyen los pisos). Cada ítem: {"sprite": ..., "base_x": ...}
+var _active_miner_sprites: Array = []
 
 # Popup modal (almacén / cambiar potenciador). Se abre encima de todo lo demás
 # cuando el jugador toca un potenciador instalado, o el ícono del almacén.
@@ -62,14 +86,31 @@ func _ready() -> void:
 	_build_ui()
 	GameManager.state_changed.connect(_refresh_ui)
 	_refresh_ui()
+	_run_elevator_loop()
+	_run_collector_loop()
 
 
 func _process(delta: float) -> void:
 	_refresh_labels()
+	_update_miner_bob()
 	_structure_refresh_accum += delta
 	if _structure_refresh_accum >= STRUCTURE_REFRESH_INTERVAL:
 		_structure_refresh_accum = 0.0
 		_refresh_ui()
+
+
+# El "bailecito" del minero se calcula con el tiempo global del reloj, no con
+# un Tween propio del nodo — así, si la fila se reconstruye (pasa hasta 1 vez
+# por segundo), el nuevo sprite retoma la animación en la fase correcta, en
+# vez de reiniciarse y verse con un salto.
+func _update_miner_bob() -> void:
+	if _active_miner_sprites.is_empty():
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	for entry in _active_miner_sprites:
+		var sprite: TextureRect = entry["sprite"]
+		if is_instance_valid(sprite):
+			sprite.position.x = entry["base_x"] + sin(t * MINER_BOB_SPEED) * MINER_BOB_AMPLITUDE
 
 
 func _build_ui() -> void:
@@ -137,6 +178,7 @@ func _build_ui() -> void:
 
 	root.add_child(HSeparator.new())
 	root.add_child(_build_role_panel("minero"))
+	root.add_child(_build_collector_strip())
 	root.add_child(_build_floors_section())
 
 	for role_name in SINGLE_ROLE_ORDER:
@@ -185,13 +227,59 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 	return panel
 
 
+# Franja fija (no scrollea) arriba del todo de los pisos: el Recolector va y
+# viene de lado a lado, como entregando al almacén.
+func _build_collector_strip() -> Control:
+	var strip := Control.new()
+	strip.custom_minimum_size = Vector2(0, 74)
+	strip.clip_contents = true
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.106, 0.09, 0.075)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	strip.add_child(bg)
+
+	collector_sprite = TextureRect.new()
+	collector_sprite.texture = TEX_RECOLECTOR
+	collector_sprite.custom_minimum_size = COLLECTOR_SPRITE_SIZE
+	collector_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	collector_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	collector_sprite.position = Vector2(0, 4)
+	strip.add_child(collector_sprite)
+
+	return strip
+
+
 func _build_floors_section() -> ScrollContainer:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 260)
+	scroll.custom_minimum_size = Vector2(0, 320)
+
+	# Los 30 pisos entran siempre (ya no hace falta la "ventana" de rendimiento
+	# que usábamos con 50) — así el carril del Ascensorista puede ocupar el
+	# alto total de la mina de una sola vez, sin tener que sincronizarse con
+	# el scroll a mano.
+	var floors_stack := Control.new()
+	floors_stack.custom_minimum_size = Vector2(0, GameManager.NUM_FLOORS * ROW_HEIGHT)
+	scroll.add_child(floors_stack)
+
 	floors_container = VBoxContainer.new()
-	floors_container.add_theme_constant_override("separation", 4)
-	floors_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(floors_container)
+	floors_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	floors_container.add_theme_constant_override("separation", 0)
+	floors_stack.add_child(floors_container)
+
+	var rail_layer := Control.new()
+	rail_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rail_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors_stack.add_child(rail_layer)
+
+	elevator_sprite = TextureRect.new()
+	elevator_sprite.texture = TEX_ASCENSORISTA
+	elevator_sprite.custom_minimum_size = ELEVATOR_SPRITE_SIZE
+	elevator_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	elevator_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	elevator_sprite.position = Vector2(4, ROW_HEIGHT / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0)
+	rail_layer.add_child(elevator_sprite)
+
 	return scroll
 
 
@@ -302,19 +390,12 @@ func _reconnect_button(btn: Button, callable: Callable) -> void:
 func _refresh_floors() -> void:
 	for child in floors_container.get_children():
 		child.queue_free()
+	_active_miner_sprites.clear()
 
-	var floors: Array = GameManager.floors
-	var last_unlocked := -1
-	for i in range(floors.size()):
-		if floors[i]["unlocked"]:
-			last_unlocked = i
-
-	# Por rendimiento en celulares, no se listan los 50 pisos a la vez:
-	# se muestran los últimos desbloqueados + el próximo a desbloquear.
-	var start_i: int = max(0, last_unlocked - 4)
-	var end_i: int = min(floors.size() - 1, last_unlocked + 1)
-
-	for i in range(start_i, end_i + 1):
+	# Ya no hace falta "ventana" de rendimiento (eran 50 pisos, ahora son 30):
+	# se listan todos siempre, así el carril del Ascensorista coincide 1 a 1
+	# con la posición real de cada piso sin cálculos de scroll aparte.
+	for i in range(GameManager.floors.size()):
 		floors_container.add_child(_build_floor_row(i))
 
 
@@ -322,13 +403,37 @@ func _build_floor_row(i: int) -> Control:
 	var f: Dictionary = GameManager.floors[i]
 
 	var row := Control.new()
-	row.custom_minimum_size = Vector2(0, 96)
+	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 
 	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	row.add_child(bg)
+
+	# El minero ya no viene "horneado" en el fondo — es un sprite aparte,
+	# superpuesto, para poder animarlo (bailecito de "trabajando").
+	if f["unlocked"]:
+		bg.texture = TEX_FLOOR_EMPTY
+		var miner_sprite := TextureRect.new()
+		miner_sprite.texture = TEX_MINERO
+		miner_sprite.custom_minimum_size = Vector2(60, 66)
+		miner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		var miner_base_x := 64.0
+		miner_sprite.position = Vector2(miner_base_x, ROW_HEIGHT - 70.0)
+		row.add_child(miner_sprite)
+
+		if f.get("automated", false):
+			_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x})
+			var fx := TextureRect.new()
+			fx.texture = TEX_FLOOR_AUTO_FX
+			fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+			fx.stretch_mode = TextureRect.STRETCH_SCALE
+			fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			row.add_child(fx)
+	else:
+		bg.texture = TEX_FLOOR_LOCKED
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
 	# ilustrado, sin importar qué parte de la roca/personaje quede detrás.
@@ -369,7 +474,6 @@ func _build_floor_row(i: int) -> Control:
 	label.custom_minimum_size = Vector2(200, 0)
 
 	if not f["unlocked"]:
-		bg.texture = TEX_FLOOR_LOCKED
 		label.text = "Piso %d — bloqueado" % (i + 1)
 		inner.add_child(label)
 		var unlock_btn := Button.new()
@@ -381,7 +485,6 @@ func _build_floor_row(i: int) -> Control:
 		return row
 
 	if f.get("automated", false):
-		bg.texture = TEX_FLOOR_AUTO
 		var pot = f.get("potenciador")
 		if pot == null:
 			label.text = "Piso %d — produce %s/seg — sin potenciador instalado" % [i + 1, GameManager.format_number(f["production"])]
@@ -395,7 +498,6 @@ func _build_floor_row(i: int) -> Control:
 		inner.add_child(change_btn)
 		return row
 
-	bg.texture = TEX_FLOOR_MANUAL
 	var tap_level: int = int(f.get("tap_level", 0))
 	var threshold: int = GameManager.FLOOR_POTENCIADOR_THRESHOLD
 	label.text = "Piso %d — produce %s/seg — nivel %d" % [i + 1, GameManager.format_number(f["production"]), tap_level]
@@ -415,6 +517,68 @@ func _build_floor_row(i: int) -> Control:
 		inner.add_child(work_btn)
 
 	return row
+
+
+# ============================================================
+# Animaciones del Ascensorista y el Recolector.
+# Se recalculan en cada tramo a partir de la capacidad REAL del rol (nivel +
+# potenciador instalado + buff de velocidad si está activo) — si el jugador
+# mejora a mitad de un recorrido, el próximo tramo ya sale más rápido, sin
+# reiniciar nada a mano.
+# ============================================================
+
+func _run_elevator_loop() -> void:
+	while is_inside_tree():
+		await _elevator_pass(true)
+		await _elevator_pass(false)
+
+
+func _elevator_pass_duration() -> float:
+	var factor: float = GameManager.elevator_capacity_per_second() / GameManager.ELEVATOR_BASE_CAPACITY
+	var duration: float = ELEVATOR_BASE_PASS_SECONDS / max(factor, 0.01)
+	return clamp(duration, ELEVATOR_MIN_PASS_SECONDS, ELEVATOR_MAX_PASS_SECONDS)
+
+
+# going_down = true: recorre el piso 0 al último. false: al revés (vuelve arriba).
+# Se detiene un instante en cada piso automatizado, como si recogiera ahí.
+func _elevator_pass(going_down: bool) -> void:
+	var num_floors: int = GameManager.NUM_FLOORS
+	var leg_duration: float = _elevator_pass_duration() / float(num_floors)
+	var order := range(num_floors)
+	if not going_down:
+		order = order.duplicate()
+		order.reverse()
+
+	for i in order:
+		if not is_inside_tree() or not is_instance_valid(elevator_sprite):
+			return
+		var target_y: float = i * ROW_HEIGHT + ROW_HEIGHT / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
+		var tween := create_tween()
+		tween.tween_property(elevator_sprite, "position:y", target_y, leg_duration)
+		await tween.finished
+		if i < GameManager.floors.size() and GameManager.floors[i].get("automated", false):
+			await get_tree().create_timer(ELEVATOR_STOP_SECONDS).timeout
+
+
+func _run_collector_loop() -> void:
+	while is_inside_tree():
+		await _collector_pass(true)
+		await _collector_pass(false)
+
+
+func _collector_pass_duration() -> float:
+	var factor: float = GameManager.collector_capacity_per_second() / GameManager.COLLECTOR_BASE_CAPACITY
+	var duration: float = COLLECTOR_BASE_PASS_SECONDS / max(factor, 0.01)
+	return clamp(duration, COLLECTOR_MIN_PASS_SECONDS, COLLECTOR_MAX_PASS_SECONDS)
+
+
+func _collector_pass(going_right: bool) -> void:
+	if not is_inside_tree() or not is_instance_valid(collector_sprite):
+		return
+	var target_x: float = COLLECTOR_TRACK_WIDTH - COLLECTOR_SPRITE_SIZE.x if going_right else 0.0
+	var tween := create_tween()
+	tween.tween_property(collector_sprite, "position:x", target_x, _collector_pass_duration())
+	await tween.finished
 
 
 # ============================================================

@@ -9,8 +9,8 @@ extends Node
 
 signal state_changed
 
-# ---------- Configuración de los 50 pisos de la mina (Minero) ----------
-const NUM_FLOORS := 50
+# ---------- Configuración de los pisos de la mina (Minero) ----------
+const NUM_FLOORS := 30
 const FLOOR_PRODUCTION_GROWTH := 4.5      # cada piso produce ~4.5x el anterior
 const FLOOR_COST_GROWTH := 1.65           # cada piso cuesta más desbloquear que el anterior
 const FLOOR_1_BASE_PRODUCTION := 1.0      # placeholder
@@ -68,7 +68,7 @@ var money: float = 0.0
 var floors: Array = []
 
 # Ascensorista y Recolector: un solo rol cada uno (no tienen pisos propios),
-# pero una vez automatizados atienden a los 50 pisos de la mina completa.
+# pero una vez automatizados atienden a los pisos de la mina completa.
 var roles: Dictionary = {
 	"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
 	"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
