@@ -15,6 +15,37 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-18] Fase 2 (parte 3) — Los potenciadores instalados ahora se pueden cambiar (con popups, no una sección fija)
+
+**Qué se hizo:**
+El usuario aclaró dos cosas sobre el potenciador instalado en un piso/rol:
+
+1. **No debe quedar fijo para siempre.** Antes, el potenciador que automatizaba un piso/rol era puramente decorativo (no afectaba números) y no se podía cambiar. Ahora **si es de tipo Efecto, da un bono permanente real** (+50% a +85% según su nivel) mientras esté instalado — y el jugador puede **reemplazarlo** por uno mejor del almacén, pagando Dinero normal de la mina (no una moneda especial) para conseguir más potenciadores y seguir mejorando.
+2. **La interacción no debe ser una sección fija arriba de la mina** (como estaba el "🎒 Almacén de potenciadores"), sino un **popup** que se abre al tocar el potenciador instalado en un piso/rol específico, mostrando ahí las opciones de quitarlo/reemplazarlo — para no romper la inmersión del juego.
+
+**Cambios de lógica (`GameManager.gd`):**
+- Nuevo: `floor_installed_multiplier()` / `role_installed_multiplier()` — el potenciador instalado (si es tipo Efecto) ahora multiplica la producción de ESE piso específico (Minero) o de todo el rol (Ascensorista/Recolector), de forma permanente mientras esté instalado.
+- Nuevo: `install_floor_potenciador()`, `install_role_potenciador()` — reemplaza el potenciador instalado por uno del almacén (el anterior se pierde). Solo acepta potenciadores de tipo Efecto que correspondan a ese piso/rol.
+- Nuevo: `uninstall_floor_potenciador()`, `uninstall_role_potenciador()` — saca el potenciador instalado sin reemplazo (el piso/rol sigue automático, solo pierde el bono).
+
+**Cambios de interfaz (`Main.gd`):**
+- Se sacó la sección fija "🎒 Almacén de potenciadores" de arriba de la mina.
+- Se agregó un sistema de **popup modal** (fondo oscurecido + tarjeta centrada) que se abre desde 3 lugares: tocando "🔄 Cambiar potenciador" en un piso automatizado del Minero, tocando lo mismo en el panel de Ascensorista/Recolector, o tocando el ícono 🎒 nuevo en el HUD (junto al Dinero).
+  - Popup de piso/rol: muestra lo instalado ahí (con botón "Quitar"), los potenciadores de Efecto del almacén que aplican a ese piso/rol específico (con botón "Instalar"), y el botón de comprar.
+  - Popup general (🎒): todos los potenciadores del almacén, para usarlos como buff temporal (Descuento/Velocidad, que son globales) — igual que antes, solo que ahora vive en un popup en vez de una sección fija.
+- El popup **nunca se reconstruye solo por el respaldo de 1 segundo** (mismo cuidado que con pisos/almacén antes) — solo cambia en respuesta directa a un botón tocado adentro, para no repetir el bug de clics rotos.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`
+- `game/scripts/Main.gd`
+
+**Cómo verificar:** conseguir un potenciador de Efecto para un piso, tocar "🔄 Cambiar potenciador", instalar/quitar, y ver que el bono permanente aparece/desaparece en la producción. Tocar el ícono 🎒 del HUD para el almacén general.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Falta probar esto en la Web (recién implementado, sin verificar aún jugando).
+
 ## [2026-08-18] Fase 2 (parte 2) — Primer arte 2D: personajes + fondo de la mina, integrado a Godot
 
 **Qué se hizo:**

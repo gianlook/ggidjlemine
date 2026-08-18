@@ -39,11 +39,16 @@ var buffs_label: Label
 
 var role_status_labels: Dictionary = {}
 var role_action_buttons: Dictionary = {}
+var role_change_buttons: Dictionary = {}
 
 var floors_container: VBoxContainer
-var inventory_container: VBoxContainer
-var buy_potenciador_button: Button
-var watch_ad_potenciador_button: Button
+
+# Popup modal (almacén / cambiar potenciador). Se abre encima de todo lo demás
+# cuando el jugador toca un potenciador instalado, o el ícono del almacén.
+var popup_layer: Control
+var popup_panel: PanelContainer
+var popup_content: VBoxContainer
+var _current_popup_open: Callable = Callable()
 
 # Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
 # destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
@@ -111,6 +116,13 @@ func _build_ui() -> void:
 	rate_label.text = "modo manual"
 	hud.add_child(money_label)
 	hud.add_child(rate_label)
+
+	var almacen_btn := Button.new()
+	almacen_btn.text = "🎒"
+	almacen_btn.tooltip_text = "Almacén de potenciadores"
+	almacen_btn.pressed.connect(func(): _open_general_popup())
+	hud.add_child(almacen_btn)
+
 	hud_wrap.add_child(hud)
 
 	buffs_label = Label.new()
@@ -124,9 +136,6 @@ func _build_ui() -> void:
 	root.add_child(ad_boost_button)
 
 	root.add_child(HSeparator.new())
-	root.add_child(_build_inventory_section())
-
-	root.add_child(HSeparator.new())
 	root.add_child(_build_role_panel("minero"))
 	root.add_child(_build_floors_section())
 
@@ -134,35 +143,7 @@ func _build_ui() -> void:
 		root.add_child(HSeparator.new())
 		root.add_child(_build_role_panel(role_name))
 
-
-func _build_inventory_section() -> VBoxContainer:
-	var section := VBoxContainer.new()
-	section.add_theme_constant_override("separation", 6)
-
-	var title := Label.new()
-	title.text = "🎒 Almacén de potenciadores"
-	title.add_theme_font_size_override("font_size", 20)
-	section.add_child(title)
-
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 10)
-
-	buy_potenciador_button = Button.new()
-	buy_potenciador_button.pressed.connect(func(): GameManager.buy_potenciador())
-	buttons.add_child(buy_potenciador_button)
-
-	watch_ad_potenciador_button = Button.new()
-	watch_ad_potenciador_button.text = "📺 Ver anuncio → potenciador (próximamente)"
-	watch_ad_potenciador_button.disabled = true
-	buttons.add_child(watch_ad_potenciador_button)
-
-	section.add_child(buttons)
-
-	inventory_container = VBoxContainer.new()
-	inventory_container.add_theme_constant_override("separation", 4)
-	section.add_child(inventory_container)
-
-	return section
+	_build_popup_layer()
 
 
 func _build_role_panel(role_name: String) -> VBoxContainer:
@@ -194,6 +175,12 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 		var action_btn := Button.new()
 		role_action_buttons[role_name] = action_btn
 		panel.add_child(action_btn)
+
+		var change_btn := Button.new()
+		change_btn.text = "🔄 Cambiar potenciador"
+		change_btn.pressed.connect(func(): _open_role_popup(role_name))
+		role_change_buttons[role_name] = change_btn
+		panel.add_child(change_btn)
 
 	return panel
 
@@ -229,16 +216,14 @@ func _refresh_labels() -> void:
 		ad_boost_button.text = "📺 Ver anuncio (simulado): x2 ganancia 30 min"
 		ad_boost_button.disabled = false
 
-	buy_potenciador_button.text = "🎲 Comprar potenciador al azar (costo: %s)" % GameManager.format_number(GameManager.POTENCIADOR_BUY_COST)
-	buy_potenciador_button.disabled = GameManager.money < GameManager.POTENCIADOR_BUY_COST
 
-
-# Actualización pesada: reconstruye las listas (pisos, almacén). Solo se llama
-# ante una acción real del jugador (señal state_changed) o, como respaldo, una
-# vez por segundo desde _process() — nunca en cada frame.
+# Actualización pesada: reconstruye las listas (pisos, panel de roles). Solo se
+# llama ante una acción real del jugador (señal state_changed) o, como
+# respaldo, una vez por segundo desde _process() — nunca en cada frame.
+# El popup (si está abierto) NO se toca acá a propósito, por la misma razón:
+# reconstruirlo cada 1 seg podría romper un clic en curso dentro de él.
 func _refresh_ui() -> void:
 	_refresh_labels()
-	_refresh_inventory()
 	_refresh_minero_panel()
 
 	for role_name in SINGLE_ROLE_ORDER:
@@ -265,35 +250,6 @@ func _active_buffs_summary() -> String:
 	return "Activo: " + " · ".join(parts)
 
 
-func _refresh_inventory() -> void:
-	for child in inventory_container.get_children():
-		child.queue_free()
-
-	if GameManager.inventory.is_empty():
-		var empty_label := Label.new()
-		empty_label.text = "(vacío — conseguí potenciadores trabajando los pisos, o comprando arriba)"
-		empty_label.modulate = Color(1, 1, 1, 0.6)
-		inventory_container.add_child(empty_label)
-		return
-
-	for i in range(GameManager.inventory.size()):
-		var pot: Dictionary = GameManager.inventory[i]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-
-		var label := Label.new()
-		label.text = "✨ %s" % GameManager.potenciador_label(pot)
-		row.add_child(label)
-
-		var use_btn := Button.new()
-		use_btn.text = "Usar"
-		var idx := i
-		use_btn.pressed.connect(func(): GameManager.use_potenciador(idx))
-		row.add_child(use_btn)
-
-		inventory_container.add_child(row)
-
-
 func _refresh_minero_panel() -> void:
 	var status: Label = role_status_labels["minero"]
 	var unlocked_count := 0
@@ -310,14 +266,20 @@ func _refresh_single_role_panel(role_name: String) -> void:
 	var role: Dictionary = GameManager.roles[role_name]
 	var status: Label = role_status_labels[role_name]
 	var action_btn: Button = role_action_buttons[role_name]
+	var change_btn: Button = role_change_buttons[role_name]
 
 	if role.get("automated", false):
-		var pot: Dictionary = role.get("potenciador", {})
-		status.text = "✅ Automático — %s" % GameManager.potenciador_label(pot)
+		var pot = role.get("potenciador")
+		if pot == null:
+			status.text = "✅ Automático — sin potenciador instalado"
+		else:
+			status.text = "✅ Automático — %s" % GameManager.potenciador_label(pot)
 		action_btn.visible = false
+		change_btn.visible = true
 		return
 
 	action_btn.visible = true
+	change_btn.visible = false
 	var tap_level: int = int(role.get("tap_level", 0))
 	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
 
@@ -420,9 +382,17 @@ func _build_floor_row(i: int) -> Control:
 
 	if f.get("automated", false):
 		bg.texture = TEX_FLOOR_AUTO
-		var pot: Dictionary = f.get("potenciador", {})
-		label.text = "Piso %d — produce %s/seg — ✅ %s" % [i + 1, GameManager.format_number(f["production"]), GameManager.potenciador_label(pot)]
+		var pot = f.get("potenciador")
+		if pot == null:
+			label.text = "Piso %d — produce %s/seg — sin potenciador instalado" % [i + 1, GameManager.format_number(f["production"])]
+		else:
+			label.text = "Piso %d — produce %s/seg — ✅ %s" % [i + 1, GameManager.format_number(f["production"]), GameManager.potenciador_label(pot)]
 		inner.add_child(label)
+		var change_btn := Button.new()
+		change_btn.text = "🔄 Cambiar potenciador"
+		var idx4 := i
+		change_btn.pressed.connect(func(): _open_floor_popup(idx4))
+		inner.add_child(change_btn)
 		return row
 
 	bg.texture = TEX_FLOOR_MANUAL
@@ -445,3 +415,243 @@ func _build_floor_row(i: int) -> Control:
 		inner.add_child(work_btn)
 
 	return row
+
+
+# ============================================================
+# Popup modal — reemplaza a la vieja sección fija de "Almacén" de arriba.
+# Se abre al tocar un potenciador instalado (piso o rol) o el ícono 🎒 del
+# HUD. Nunca se reconstruye solo (ni por señal ni por el respaldo de 1 seg):
+# solo cambia en respuesta directa a un botón tocado adentro del popup mismo,
+# para no repetir el bug de "se rompe el clic a mitad de camino".
+# ============================================================
+
+func _build_popup_layer() -> void:
+	popup_layer = Control.new()
+	popup_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	popup_layer.visible = false
+	add_child(popup_layer)
+
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0, 0, 0, 0.62)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	backdrop.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed:
+			_close_popup()
+	)
+	popup_layer.add_child(backdrop)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_layer.add_child(center)
+
+	popup_panel = PanelContainer.new()
+	popup_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	popup_panel.custom_minimum_size = Vector2(320, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.106, 0.09, 0.075, 0.98)
+	sb.corner_radius_top_left = 16
+	sb.corner_radius_top_right = 16
+	sb.corner_radius_bottom_left = 16
+	sb.corner_radius_bottom_right = 16
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 16
+	sb.border_width_left = 2
+	sb.border_width_right = 2
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	sb.border_color = Color(0.271, 0.227, 0.180)
+	popup_panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(popup_panel)
+
+	var popup_scroll := ScrollContainer.new()
+	popup_scroll.custom_minimum_size = Vector2(0, 420)
+	popup_panel.add_child(popup_scroll)
+
+	popup_content = VBoxContainer.new()
+	popup_content.add_theme_constant_override("separation", 8)
+	popup_scroll.add_child(popup_content)
+
+
+func _open_popup(title: String, builder: Callable) -> void:
+	_current_popup_open = func(): _render_popup(title, builder)
+	_current_popup_open.call()
+
+
+func _render_popup(title: String, builder: Callable) -> void:
+	for child in popup_content.get_children():
+		child.queue_free()
+
+	var title_lbl := Label.new()
+	title_lbl.text = title
+	title_lbl.add_theme_font_size_override("font_size", 20)
+	popup_content.add_child(title_lbl)
+	popup_content.add_child(HSeparator.new())
+
+	builder.call(popup_content)
+
+	popup_content.add_child(HSeparator.new())
+	var close_btn := Button.new()
+	close_btn.text = "Cerrar"
+	close_btn.pressed.connect(_close_popup)
+	popup_content.add_child(close_btn)
+
+	popup_layer.visible = true
+
+
+# Vuelve a dibujar el popup abierto (usado después de comprar/instalar/quitar,
+# SIEMPRE en respuesta directa a un botón del popup — nunca por un timer).
+func _refresh_open_popup() -> void:
+	if popup_layer.visible and _current_popup_open.is_valid():
+		_current_popup_open.call()
+
+
+func _close_popup() -> void:
+	popup_layer.visible = false
+	_current_popup_open = Callable()
+
+
+func _open_floor_popup(floor_index: int) -> void:
+	_open_popup("⛏ Piso %d — Minero" % (floor_index + 1), func(container):
+		_fill_install_popup(container, "minero", floor_index)
+	)
+
+
+func _open_role_popup(role_name: String) -> void:
+	_open_popup("%s %s" % [ROLE_ICONS[role_name], ROLE_NAMES[role_name]], func(container):
+		_fill_install_popup(container, role_name, -1)
+	)
+
+
+func _open_general_popup() -> void:
+	_open_popup("🎒 Almacén de potenciadores", func(container):
+		_fill_general_popup(container)
+	)
+
+
+# Popup de "instalar" — solo potenciadores de tipo Efecto que apliquen a este
+# piso/rol específico. floor_index = -1 significa que es para un rol entero
+# (Ascensorista/Recolector), no un piso puntual del Minero.
+func _fill_install_popup(container: VBoxContainer, role_name: String, floor_index: int) -> void:
+	var current
+	if floor_index >= 0:
+		current = GameManager.floors[floor_index].get("potenciador")
+	else:
+		current = GameManager.roles[role_name].get("potenciador")
+
+	var current_lbl := Label.new()
+	current_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	current_lbl.text = "Instalado ahora: %s" % ("(ninguno)" if current == null else GameManager.potenciador_label(current))
+	container.add_child(current_lbl)
+
+	if current != null:
+		var remove_btn := Button.new()
+		remove_btn.text = "Quitar"
+		remove_btn.pressed.connect(func():
+			if floor_index >= 0:
+				GameManager.uninstall_floor_potenciador(floor_index)
+			else:
+				GameManager.uninstall_role_potenciador(role_name)
+			_refresh_open_popup()
+		)
+		container.add_child(remove_btn)
+
+	container.add_child(HSeparator.new())
+
+	var subtitle := Label.new()
+	subtitle.text = "Potenciadores de Efecto disponibles para acá:"
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD
+	container.add_child(subtitle)
+
+	var found_any := false
+	for i in range(GameManager.inventory.size()):
+		var pot: Dictionary = GameManager.inventory[i]
+		if pot["type"] != "efecto" or String(pot.get("role", "")) != role_name:
+			continue
+		found_any = true
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var lbl := Label.new()
+		lbl.text = "✨ %s" % GameManager.potenciador_label(pot)
+		row.add_child(lbl)
+
+		var install_btn := Button.new()
+		install_btn.text = "Instalar"
+		var idx := i
+		install_btn.pressed.connect(func():
+			var ok: bool
+			if floor_index >= 0:
+				ok = GameManager.install_floor_potenciador(floor_index, idx)
+			else:
+				ok = GameManager.install_role_potenciador(role_name, idx)
+			if ok:
+				_refresh_open_popup()
+		)
+		row.add_child(install_btn)
+		container.add_child(row)
+
+	if not found_any:
+		var empty_lbl := Label.new()
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		empty_lbl.text = "(no tenés ninguno todavía — comprá abajo, o seguí trabajando pisos/roles para ganar más)"
+		empty_lbl.modulate = Color(1, 1, 1, 0.6)
+		container.add_child(empty_lbl)
+
+	container.add_child(HSeparator.new())
+	_add_buy_button(container)
+
+
+# Popup general del almacén (🎒): todos los potenciadores, para usarlos como
+# buff temporal (los de Descuento/Velocidad son globales, no van en un piso).
+func _fill_general_popup(container: VBoxContainer) -> void:
+	var found_any := false
+	for i in range(GameManager.inventory.size()):
+		var pot: Dictionary = GameManager.inventory[i]
+		found_any = true
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var lbl := Label.new()
+		lbl.text = "✨ %s" % GameManager.potenciador_label(pot)
+		row.add_child(lbl)
+
+		var use_btn := Button.new()
+		use_btn.text = "Usar"
+		var idx := i
+		use_btn.pressed.connect(func():
+			GameManager.use_potenciador(idx)
+			_refresh_open_popup()
+		)
+		row.add_child(use_btn)
+
+		container.add_child(row)
+
+	if not found_any:
+		var empty_lbl := Label.new()
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		empty_lbl.text = "(vacío — conseguí potenciadores trabajando los pisos, o comprando abajo)"
+		empty_lbl.modulate = Color(1, 1, 1, 0.6)
+		container.add_child(empty_lbl)
+
+	container.add_child(HSeparator.new())
+	_add_buy_button(container)
+
+	var watch_ad_btn := Button.new()
+	watch_ad_btn.text = "📺 Ver anuncio → potenciador (próximamente)"
+	watch_ad_btn.disabled = true
+	container.add_child(watch_ad_btn)
+
+
+func _add_buy_button(container: VBoxContainer) -> void:
+	var buy_btn := Button.new()
+	buy_btn.text = "🎲 Comprar potenciador al azar (costo: %s)" % GameManager.format_number(GameManager.POTENCIADOR_BUY_COST)
+	buy_btn.disabled = GameManager.money < GameManager.POTENCIADOR_BUY_COST
+	buy_btn.pressed.connect(func():
+		GameManager.buy_potenciador()
+		_refresh_open_popup()
+	)
+	container.add_child(buy_btn)

@@ -135,7 +135,7 @@ func _process(delta: float) -> void:
 	var produced := 0.0
 	for f in floors:
 		if f["unlocked"] and f.get("automated", false):
-			produced += f["production"]
+			produced += f["production"] * floor_installed_multiplier(f)
 	if produced > 0.0:
 		buffer_minero += produced * _speed_and_effect_multiplier("minero") * delta
 
@@ -207,22 +207,45 @@ func _speed_and_effect_multiplier(role_name: String) -> float:
 	return global_speed_multiplier() * role_effect_multiplier(role_name)
 
 
+# Bono PERMANENTE del potenciador instalado en un piso (no confundir con los
+# buffs temporales de arriba). Solo los potenciadores de tipo "efecto" dan
+# bono al instalarse; si no hay ninguno, o es de otro tipo, no suma nada.
+func floor_installed_multiplier(f: Dictionary) -> float:
+	var pot = f.get("potenciador")
+	if pot == null or typeof(pot) != TYPE_DICTIONARY or pot.get("type") != "efecto":
+		return 1.0
+	var table: Dictionary = POTENCIADOR_LEVELS[int(pot["level"])]
+	return 1.0 + table["pct"] / 100.0
+
+
+# Lo mismo que floor_installed_multiplier() pero para Ascensorista/Recolector,
+# que tienen un solo potenciador instalado (no uno por piso).
+func role_installed_multiplier(role_name: String) -> float:
+	if not roles.has(role_name):
+		return 1.0
+	var pot = roles[role_name].get("potenciador")
+	if pot == null or typeof(pot) != TYPE_DICTIONARY or pot.get("type") != "efecto":
+		return 1.0
+	var table: Dictionary = POTENCIADOR_LEVELS[int(pot["level"])]
+	return 1.0 + table["pct"] / 100.0
+
+
 # ---------- Producción ----------
 
 func total_miner_production_per_second() -> float:
 	var total := 0.0
 	for f in floors:
 		if f["unlocked"] and f.get("automated", false):
-			total += f["production"]
+			total += f["production"] * floor_installed_multiplier(f)
 	return total * _speed_and_effect_multiplier("minero")
 
 
 func elevator_capacity_per_second() -> float:
-	return ELEVATOR_BASE_CAPACITY * _speed_and_effect_multiplier("ascensorista")
+	return ELEVATOR_BASE_CAPACITY * role_installed_multiplier("ascensorista") * _speed_and_effect_multiplier("ascensorista")
 
 
 func collector_capacity_per_second() -> float:
-	return COLLECTOR_BASE_CAPACITY * _speed_and_effect_multiplier("recolector")
+	return COLLECTOR_BASE_CAPACITY * role_installed_multiplier("recolector") * _speed_and_effect_multiplier("recolector")
 
 
 func current_multiplier() -> float:
@@ -357,6 +380,66 @@ func use_potenciador(inventory_index: int) -> bool:
 	var table: Dictionary = POTENCIADOR_LEVELS[int(pot["level"])]
 	active_buffs[key] = {"active": true, "pct": table["pct"], "seconds_left": table["duration"]}
 	inventory.remove_at(inventory_index)
+	emit_signal("state_changed")
+	return true
+
+
+# Reemplaza el potenciador instalado en un piso por uno del almacén (el que
+# tenía antes se pierde). Solo potenciadores de tipo "efecto" del Minero
+# aplican acá — son los únicos con un bono permanente atado a un piso.
+func install_floor_potenciador(floor_index: int, inventory_index: int) -> bool:
+	if floor_index < 0 or floor_index >= floors.size():
+		return false
+	if inventory_index < 0 or inventory_index >= inventory.size():
+		return false
+	var f: Dictionary = floors[floor_index]
+	if not f.get("automated", false):
+		return false
+	var pot: Dictionary = inventory[inventory_index]
+	if pot["type"] != "efecto" or String(pot.get("role", "")) != "minero":
+		return false
+	inventory.remove_at(inventory_index)
+	f["potenciador"] = pot
+	emit_signal("state_changed")
+	return true
+
+
+# Lo mismo que install_floor_potenciador() pero para Ascensorista/Recolector.
+func install_role_potenciador(role_name: String, inventory_index: int) -> bool:
+	if role_name == "minero" or not roles.has(role_name):
+		return false
+	if inventory_index < 0 or inventory_index >= inventory.size():
+		return false
+	var role: Dictionary = roles[role_name]
+	if not role.get("automated", false):
+		return false
+	var pot: Dictionary = inventory[inventory_index]
+	if pot["type"] != "efecto" or String(pot.get("role", "")) != role_name:
+		return false
+	inventory.remove_at(inventory_index)
+	role["potenciador"] = pot
+	emit_signal("state_changed")
+	return true
+
+
+# Saca el potenciador instalado en un piso (sin reemplazo). El piso sigue
+# automático — solo se pierde el bono permanente que daba ese potenciador.
+func uninstall_floor_potenciador(floor_index: int) -> bool:
+	if floor_index < 0 or floor_index >= floors.size():
+		return false
+	if floors[floor_index].get("potenciador") == null:
+		return false
+	floors[floor_index]["potenciador"] = null
+	emit_signal("state_changed")
+	return true
+
+
+func uninstall_role_potenciador(role_name: String) -> bool:
+	if role_name == "minero" or not roles.has(role_name):
+		return false
+	if roles[role_name].get("potenciador") == null:
+		return false
+	roles[role_name]["potenciador"] = null
 	emit_signal("state_changed")
 	return true
 
