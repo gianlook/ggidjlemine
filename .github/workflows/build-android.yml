@@ -1,0 +1,43 @@
+name: Compilar APK de prueba (Android)
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'game/**'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    name: Exportar APK debug
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Preparar keystore de depuración
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Mina Wiki Idle Debug,O=WikiAplicaciones,C=PE"
+
+      - name: Importar proyecto (genera caché de Godot)
+        run: godot --headless --path game --import
+
+      - name: Exportar APK de depuración
+        run: |
+          mkdir -p build
+          godot --headless --path game --export-debug "Android" ../build/mina-wiki-idle-debug.apk
+
+      - name: Subir APK como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: mina-wiki-idle-debug-apk
+          path: build/*.apk
+          retention-days: 30

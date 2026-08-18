@@ -28,13 +28,31 @@ Cada rol es un **puesto de trabajo mejorable de forma independiente** (se le pue
 
 ## 3. Potenciadores
 
-Cada uno de los 3 roles (Minero, Ascensorista, Recolector) tiene su propio **Potenciador**, con **5 niveles**. Cada nivel de cada potenciador aplica **uno** de estos 3 tipos de efecto (a distribuir por rol/nivel — tabla de valores exactos: **TBD en Fase 1**):
+Cada uno de los 3 roles (Minero, Ascensorista, Recolector) tiene su propio **Potenciador**, con **5 niveles**. Cada nivel de cada potenciador aplica **uno** de estos 3 tipos de efecto (a distribuir por rol/nivel — tabla de valores exactos: **TBD, se refina jugando el prototipo**):
 
 | Efecto | Qué hace |
 |---|---|
 | ⚡ Velocidad | El rol produce/transporta más rápido |
 | 💸 Reducción de costo | Baja el costo de la próxima mejora de ese rol |
 | ✖️ Multiplicador de ganancia | Multiplica el dinero generado por ese rol |
+
+### Regla clave: manual → automático (implementada en Fase 1)
+
+Mientras el Potenciador de un rol esté **por debajo del nivel 5**, ese rol **no trabaja solo**: el jugador debe tocar un botón "Trabajar" para que produzca/transporte/cobre. Al llegar al **nivel 5 (máximo)**, ese rol pasa a trabajar **automáticamente**, sin necesidad de tocar. Esta regla se evalúa **por separado para cada uno de los 3 roles** — pueden estar unos en automático y otros todavía en manual.
+
+Valores placeholder implementados (`GameManager.gd`):
+- Costo de subir un nivel de potenciador: `50 × 3^(nivel-1)`.
+- Cada nivel multiplica x1.5 la capacidad/producción de ese rol (`1.5^(nivel-1)`).
+
+### Cadena de producción (modelo de "cuellos de botella")
+
+El material fluye en 3 etapas, cada una limitada por la capacidad del rol correspondiente — igual que en la vida real, de nada sirve que el minero extraiga mucho si el ascensorista no da abasto para subirlo:
+
+1. **Minero** llena un buffer con material extraído de los pisos desbloqueados.
+2. **Ascensorista** mueve material de ese buffer hacia arriba, limitado por su capacidad.
+3. **Recolector** convierte el material de arriba en dinero, limitado por su capacidad.
+
+Si un rol está en modo manual, esa etapa específica solo avanza cuando el jugador la toca (cada toque equivale a ~1 segundo de trabajo de esa etapa).
 
 ## 4. Monedas (borrador — nombres editables)
 
@@ -55,6 +73,17 @@ Para la primera versión publicada se incluyen **3 minas temáticas**, cada una 
 3. **Mina de Plata**
 
 Más minas (oro, rubíes, diamantes, etc.) se agregan en actualizaciones posteriores al lanzamiento, como contenido para mantener enganchado al jugador a largo plazo.
+
+### Sistema de pisos (implementado en Fase 1)
+
+Cada mina no tiene un único "Minero": tiene **50 pisos**, cada uno con su propio minero. Los pisos se desbloquean en orden (no se puede saltar al piso 10 sin haber desbloqueado el 9). Por eso existe el Ascensorista: su función es bajar a recoger el material de todos los pisos activos y subirlo.
+
+Valores placeholder implementados (`GameManager.gd`, prototipo de la mina de Carbón):
+- Costo de desbloquear el piso 1: 10 (placeholder). Cada piso siguiente cuesta **×1.65** el anterior.
+- Producción del piso 1: 1/seg (placeholder). Cada piso siguiente produce **×4.5** el anterior.
+- Por rendimiento en celular, la interfaz no lista los 50 pisos a la vez: muestra los últimos desbloqueados + el próximo disponible.
+
+Con este crecimiento (x4.5 por piso, 50 pisos), los números se vuelven enormes rápido — por eso el juego usa formato abreviado desde el prototipo (K, M, B, T, Qa, Qi... y así sucesivamente).
 
 ## 6. Publicidad (monetización)
 
