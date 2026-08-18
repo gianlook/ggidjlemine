@@ -56,6 +56,8 @@ El workflow ahora: crea el bucket R2 si no existe, sube todos los archivos de `b
 
 Esta URL es estable: cada vez que se haga `push` a `game/**` (o se dispare el workflow a mano), el Worker se vuelve a publicar solo, sin pasos manuales adicionales. El sistema completo de compilación y publicación Web queda **cerrado y funcionando de punta a punta**.
 
+**Corrección posterior:** al abrir la URL en el navegador, Godot mostró el error `Cross Origin Isolation / SharedArrayBuffer` — el motor necesita que el servidor mande dos headers HTTP especiales (`Cross-Origin-Opener-Policy: same-origin` y `Cross-Origin-Embedder-Policy: require-corp`) para poder usar hilos (threads) en el navegador. Se agregaron esos dos headers a la respuesta del Worker (`worker/index.js`). También se agregó `worker/**` y `wrangler.toml` a los `paths` que disparan el workflow, para que futuros cambios al Worker se publiquen solos.
+
 ## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
 
 **Qué se hizo:**

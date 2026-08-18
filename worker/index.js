@@ -30,6 +30,10 @@ export default {
 			headers: {
 				"content-type": contentType,
 				"cache-control": "no-cache",
+				// Godot necesita estos dos headers para poder usar SharedArrayBuffer
+				// (soporte de hilos) al correr en el navegador.
+				"cross-origin-opener-policy": "same-origin",
+				"cross-origin-embedder-policy": "require-corp",
 			},
 		});
 	},
