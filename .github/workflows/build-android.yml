@@ -26,15 +26,6 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Preparar keystore de depuración
-        run: |
-          mkdir -p ~/.android
-          keytool -genkeypair -v -keystore ~/.android/debug.keystore \
-            -storepass android -alias androiddebugkey -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Mina Wiki Idle Debug,O=WikiAplicaciones,C=PE"
-          sed -i "s#~/.android/debug.keystore#${HOME}/.android/debug.keystore#" game/export_presets.cfg
-
       - name: Exportar proyecto (godot-export)
         id: export
         uses: firebelley/godot-export@v8.0.0
