@@ -3,3 +3,4 @@
 
 # Build output (los APK de prueba se descargan desde GitHub Actions, no se versionan)
 /build/
+game/android/build/
