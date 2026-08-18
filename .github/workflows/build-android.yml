@@ -19,6 +19,13 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
+      - name: Configurar JAVA_HOME para el export de Android
+        run: |
+          JAVA_BIN=$(readlink -f "$(which java)")
+          JAVA_HOME_DIR=$(dirname "$(dirname "$JAVA_BIN")")
+          echo "JAVA_HOME=$JAVA_HOME_DIR" >> "$GITHUB_ENV"
+          echo "Java SDK detectado en: $JAVA_HOME_DIR"
+
       - name: Preparar keystore de depuración
         run: |
           mkdir -p ~/.android
