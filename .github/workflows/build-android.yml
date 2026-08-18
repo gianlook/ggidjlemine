@@ -52,14 +52,18 @@ jobs:
           fi
           echo "Copiando plantillas desde: $SRC"
           cp -r "$SRC" "$DEST/"
+          echo "Contenido de origen:"
+          ls -la "$SRC"
+          echo "Contenido copiado en destino:"
+          ls -la "$DEST/4.3.stable"
 
       - name: Importar proyecto (genera caché de Godot)
-        run: godot --headless --path game --import
+        run: godot --headless --path game --import --verbose
 
       - name: Exportar APK de depuración
         run: |
           mkdir -p build
-          godot --headless --path game --export-debug "Android" ../build/mina-wiki-idle-debug.apk
+          godot --headless --path game --export-debug "Android" ../build/mina-wiki-idle-debug.apk --verbose
 
       - name: Subir APK como artefacto descargable
         uses: actions/upload-artifact@v4
