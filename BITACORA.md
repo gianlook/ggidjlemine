@@ -50,6 +50,12 @@ El workflow ahora: crea el bucket R2 si no existe, sube todos los archivos de `b
 
 **Run #11 (con permisos ya agregados al token):** el bucket R2 se creó bien (`✅ Created bucket 'mina-wiki-idle'`). Falló el paso de subir los archivos: la versión de `wrangler` que instala el workflow no reconoce el flag `--remote` (`Unknown argument: remote`) — en esa versión el comando ya sube directo al bucket real sin necesitar ese flag. Se quitó el flag del comando.
 
+**Run #12 — ✅ ÉXITO TOTAL.** Con el flag corregido, todos los pasos del workflow terminaron bien: export Web release, creación del bucket, subida de todos los archivos a R2, y publicación del Worker. El juego quedó publicado y accesible en:
+
+**`https://mina-wiki-idle.gmdmerinot.workers.dev`**
+
+Esta URL es estable: cada vez que se haga `push` a `game/**` (o se dispare el workflow a mano), el Worker se vuelve a publicar solo, sin pasos manuales adicionales. El sistema completo de compilación y publicación Web queda **cerrado y funcionando de punta a punta**.
+
 ## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
 
 **Qué se hizo:**
