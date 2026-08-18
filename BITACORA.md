@@ -38,6 +38,16 @@ Formato de cada entrada:
 
 **Run #8:** con el permiso agregado, se llegó hasta el intento real de publicar en Cloudflare Pages, pero falló por un límite del servicio: **Cloudflare Pages no acepta archivos individuales de más de 26.2 MB**, y el `index.wasm` que genera la exportación Web de Godot en modo **debug** pesaba 49.3 MB (incluye símbolos/herramientas de depuración). Se cambió el export de `--export-debug` a `--export-release` (compilación "final", sin esas herramientas) para reducir el tamaño del `.wasm` y quedar por debajo del límite.
 
+**Run #9:** con `--export-release` el `.wasm` bajó a 35.7 MB — mejor, pero **todavía por encima del límite de 26.2 MB de Cloudflare Pages**. Este tamaño es básicamente el "piso" del motor de Godot 4.2 exportado a Web con las plantillas oficiales (compiladas con todos los módulos incluidos); bajarlo más requeriría recompilar el motor desde cero quitando módulos no usados, un proceso pesado (~30-40 min por build) y con más riesgo.
+
+**Decisión (con el usuario, vía pregunta explícita):** en vez de pelear con el tamaño del motor, se cambió de **Cloudflare Pages** a **Cloudflare R2** (almacenamiento de archivos, sin ese límite de tamaño) + un **Cloudflare Worker** chiquito que sirve los archivos del bucket con el `content-type` correcto. Se agregaron dos archivos nuevos al repo:
+- `wrangler.toml` (config del Worker + binding al bucket R2 `mina-wiki-idle`).
+- `worker/index.js` (Worker que lee del bucket y responde el archivo pedido).
+
+El workflow ahora: crea el bucket R2 si no existe, sube todos los archivos de `build_web/` al bucket (con `wrangler r2 object put`), y publica el Worker (`wrangler deploy`). El resultado final quedará en una URL tipo `mina-wiki-idle.<subdominio-de-la-cuenta>.workers.dev`.
+
+**Pendiente inmediato:** el token de API de Cloudflare que ya se guardó como secreto solo tiene el permiso "Cloudflare Pages: Edit", que ya no alcanza. Hay que **editarlo** para agregar dos permisos más: "Workers R2 Storage: Edit" y "Workers Scripts: Edit" (mismo token, mismo secreto en GitHub, no hace falta crear uno nuevo ni tocar nada en GitHub).
+
 ## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
 
 **Qué se hizo:**

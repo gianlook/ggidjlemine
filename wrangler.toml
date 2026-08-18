@@ -1,0 +1,8 @@
+name = "mina-wiki-idle"
+main = "worker/index.js"
+compatibility_date = "2024-01-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "GAME_BUCKET"
+bucket_name = "mina-wiki-idle"
