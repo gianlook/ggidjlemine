@@ -34,6 +34,8 @@ Formato de cada entrada:
 - Se intentó crear el proyecto manualmente desde el dashboard de Cloudflare, pero el dashboard nuevo unificó "Workers" y "Pages" en un solo flujo confuso (aparece como "Create a Worker" / "Worker name" incluso al elegir "Upload your static files"), sin garantía de que cree un proyecto Pages clásico compatible con `cloudflare/pages-action`.
 - **Solución aplicada:** se agregó un paso nuevo al workflow (`npx wrangler@3 pages project create mina-wiki-idle --production-branch=master || true`) que crea el proyecto Pages automáticamente la primera vez que corre, usando los mismos secretos ya guardados. El `|| true` evita que falle en las ejecuciones siguientes, cuando el proyecto ya exista. Así no depende de acertar la pantalla correcta en el dashboard de Cloudflare.
 
+**Run #7:** con el paso anterior, la creación del proyecto y la subida de archivos a Cloudflare funcionaron. Pero falló un paso posterior: `cloudflare/pages-action` intenta crear un "deployment" en la API de GitHub (para vincular la URL de la build al commit) y lo rechazó con `403 Resource not accessible by integration` — al workflow le faltaba el permiso `deployments: write`. Se agregó explícitamente `permissions: { contents: read, deployments: write }` al job en `build-web.yml`.
+
 ## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
 
 **Qué se hizo:**

@@ -16,6 +16,9 @@ jobs:
   build:
     name: Exportar y publicar build Web
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
 
     steps:
       - name: Descargar código
