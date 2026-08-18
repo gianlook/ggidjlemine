@@ -15,6 +15,24 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-18] Fase 1 (parte 5) — Primer disparo con secretos de Cloudflare: exportación Web OK, falta crear el proyecto en Cloudflare
+
+**Qué se hizo:**
+- Con los secretos `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` ya guardados, se disparó manualmente el workflow `build-web.yml` (run #6, id `32104098481`).
+- **La exportación Web con Godot funcionó perfecto**, sin errores (genera `index.html`, `index.wasm`, `index.pck`, etc.). Esto confirma que el aislamiento del preset (solo Web en `export_presets.cfg`) sigue funcionando de forma estable.
+- El paso final, publicar en Cloudflare Pages, **falló** con: `Project not found. The specified project name does not match any of your existing projects.` (Cloudflare API 404). Causa: la acción `cloudflare/pages-action@v1` **no crea el proyecto Pages por sí sola**, solo publica archivos dentro de un proyecto que ya exista con ese nombre exacto (`mina-wiki-idle`).
+
+**Archivos afectados:**
+- Ninguno (solo se ejecutó el workflow existente).
+
+**Cómo verificar:**
+- Ver run #6 en la pestaña Actions del repo.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Falta que el usuario cree, **una sola vez**, el proyecto "mina-wiki-idle" en el dashboard de Cloudflare (Workers & Pages → Create → Pages → Upload assets), con el nombre exacto `mina-wiki-idle`. Una vez creado, el workflow podrá publicar en él automáticamente en cada ejecución futura.
+
 ## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
 
 **Qué se hizo:**
