@@ -41,7 +41,28 @@ El código del juego (Fase 1) quedó terminado y subido desde el mensaje anterio
 
 **Pendientes / notas:**
 - ⚠️ **La generación automática de APK vía GitHub Actions está bloqueada** por lo que parece ser un bug real de Godot en la validación previa a exportar Android (el mensaje de error queda vacío). No se encontró aún la causa exacta ni un caso reportado idéntico en la comunidad.
-- **Propuesta pendiente de aprobación del usuario:** mientras se investiga el bug de Android, generar una compilación **Web (HTML5)** en su lugar — Godot exporta a Web de forma mucho más simple/confiable (sin SDK de Android, sin firma, sin Gradle), y el resultado se puede abrir directo en el navegador del celular para probar el prototipo sin instalar nada. No reemplaza al APK final, es solo para desbloquear las pruebas del gray-box mientras se resuelve el tema de Android.
+- **Decisión del usuario:** seguir con Godot. Se evaluó cambiar a Unity (más maduro en CI para Android vía `game-ci`), pero implicaría reescribir el código a C# y un paso manual de licencia — se descartó por ahora a favor de intentar la salida Web mientras se sigue investigando el bug de Android en paralelo.
+
+## [2026-08-18] Fase 1 (parte 3) — Compilación y publicación Web (para probar en el navegador, sin Android)
+
+**Qué se hizo:**
+- Se agregó un preset de exportación **Web** a `export_presets.cfg` (junto al de Android, que queda intacto para cuando se resuelva su bug).
+- Se creó `.github/workflows/build-web.yml`: compila el proyecto a Web (HTML5) con Godot headless (sin SDK de Android, sin Java, sin keystore — mucho más simple) y publica el resultado en **GitHub Pages**.
+
+**Archivos afectados:**
+- `game/export_presets.cfg` (nuevo `[preset.1]` Web)
+- `.github/workflows/build-web.yml` (nuevo)
+
+**Cómo verificar:**
+- Ver la pestaña "Actions" del repo → workflow "Compilar y publicar versión Web".
+- Una vez publicado, la URL de GitHub Pages queda visible en Settings → Pages del repo, y también en el resumen del job "Publicar en GitHub Pages".
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- ⚠️ **Aviso de privacidad:** aunque el repositorio de código es privado, el sitio publicado en GitHub Pages **es público** (cualquiera con el link puede abrirlo) — GitHub no ofrece Pages privado en cuentas gratuitas. Como es solo un prototipo gris sin marca ni datos reales, no es grave, pero lo dejamos anotado.
+- Puede que el repo necesite un ajuste único y manual en GitHub (Settings → Pages → Source → "GitHub Actions") si la publicación automática no alcanza a activarlo sola la primera vez.
+- El bug de exportación a Android (mensaje de error vacío) sigue pendiente de investigar en paralelo.
 
 ## [2026-08-17] Fase 0 — Arranque del proyecto
 
