@@ -61,7 +61,6 @@ jobs:
         run: |
           mkdir -p game/android/build
           unzip -q -o ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d game/android/build
-          echo "4.3.stable" > game/android/.build_version
           ls -la game/android/build
 
       - name: Importar proyecto (genera caché de Godot)
