@@ -60,9 +60,8 @@ El código del juego (Fase 1) quedó terminado y subido desde el mensaje anterio
 **Costo:** $0.
 
 **Pendientes / notas:**
-- ⚠️ **Aviso de privacidad:** aunque el repositorio de código es privado, el sitio publicado en GitHub Pages **es público** (cualquiera con el link puede abrirlo) — GitHub no ofrece Pages privado en cuentas gratuitas. Como es solo un prototipo gris sin marca ni datos reales, no es grave, pero lo dejamos anotado.
-- Puede que el repo necesite un ajuste único y manual en GitHub (Settings → Pages → Source → "GitHub Actions") si la publicación automática no alcanza a activarlo sola la primera vez.
-- El bug de exportación a Android (mensaje de error vacío) sigue pendiente de investigar en paralelo.
+- ⚠️ **Corrección importante:** GitHub Pages **no está disponible para repos privados en el plan gratuito** (se confirmó en pantalla: pide hacer el repo público o pagar GitHub Pro). Como el usuario quiere mantener el repo privado, se cambió a **Cloudflare Pages** en su lugar (gratis, admite repos privados). Requiere que el usuario cree una cuenta gratis en Cloudflare y guarde 2 secretos (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) en GitHub → Settings → Secrets and variables → Actions.
+- **¡Encontramos la causa raíz del bug de exportación vacío!** Era tener el preset de Android y el de Web en el mismo `export_presets.cfg` — Godot fallaba en la validación sin mostrar ningún mensaje. Al dejar el preset de Web solo, la exportación funcionó a la primera. Pendiente: aplicar el mismo aislamiento al preset de Android y reintentar (muy probable que también funcione ahora).
 
 ## [2026-08-17] Fase 0 — Arranque del proyecto
 

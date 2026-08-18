@@ -12,18 +12,9 @@ env:
   GODOT_VERSION: 4.2.2-stable
   GODOT_VERSION_DIR: 4.2.2.stable
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
-
 jobs:
   build:
-    name: Exportar build Web
+    name: Exportar y publicar build Web
     runs-on: ubuntu-latest
 
     steps:
@@ -52,24 +43,11 @@ jobs:
           godot --headless --path game --export-debug "Web" "$(pwd)/build_web/index.html" --verbose
           ls -la build_web
 
-      - name: Preparar Pages
-        uses: actions/configure-pages@v5
+      - name: Publicar en Cloudflare Pages
+        uses: cloudflare/pages-action@v1
         with:
-          enablement: true
-
-      - name: Subir build como artefacto de Pages
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: build_web
-
-  deploy:
-    name: Publicar en GitHub Pages
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Publicar
-        id: deployment
-        uses: actions/deploy-pages@v4
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: mina-wiki-idle
+          directory: build_web
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
