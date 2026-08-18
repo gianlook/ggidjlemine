@@ -36,6 +36,8 @@ Formato de cada entrada:
 
 **Run #7:** con el paso anterior, la creación del proyecto y la subida de archivos a Cloudflare funcionaron. Pero falló un paso posterior: `cloudflare/pages-action` intenta crear un "deployment" en la API de GitHub (para vincular la URL de la build al commit) y lo rechazó con `403 Resource not accessible by integration` — al workflow le faltaba el permiso `deployments: write`. Se agregó explícitamente `permissions: { contents: read, deployments: write }` al job en `build-web.yml`.
 
+**Run #8:** con el permiso agregado, se llegó hasta el intento real de publicar en Cloudflare Pages, pero falló por un límite del servicio: **Cloudflare Pages no acepta archivos individuales de más de 26.2 MB**, y el `index.wasm` que genera la exportación Web de Godot en modo **debug** pesaba 49.3 MB (incluye símbolos/herramientas de depuración). Se cambió el export de `--export-debug` a `--export-release` (compilación "final", sin esas herramientas) para reducir el tamaño del `.wasm` y quedar por debajo del límite.
+
 ## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
 
 **Qué se hizo:**
