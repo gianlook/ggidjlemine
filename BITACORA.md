@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-18] Fase 1 (parte 4) — Hosting Web: de GitHub Pages a Cloudflare Pages
+
+**Qué se hizo:**
+- Se confirmó que **GitHub Pages no está disponible en repos privados con cuenta gratuita** de GitHub (la pantalla de Settings → Pages lo dice explícitamente: pide hacer el repo público o pagar GitHub Pro). Como el usuario quiere mantener el repo privado, se descartó GitHub Pages.
+- Se eligió **Cloudflare Pages** como alternativa (gratis, admite repos privados como origen).
+- Se reescribió `.github/workflows/build-web.yml` para publicar con `cloudflare/pages-action@v1` en vez de las acciones de GitHub Pages.
+- El usuario ya tiene una cuenta de Cloudflare existente (usada para otros proyectos: herochat, cursoclic-embudos, etc.), actualmente en un plan de **Workers Paid ($5/mes)** — aclarado que **esto no agrega costo por usar Cloudflare Pages**: Pages tiene su propio nivel gratuito (500 builds/mes, ancho de banda ilimitado) independiente del plan de Workers.
+
+**Archivos afectados:**
+- `.github/workflows/build-web.yml`
+
+**Cómo verificar:**
+- Una vez configurados los secretos `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` en GitHub (Settings → Secrets and variables → Actions), el workflow debería publicar en una URL tipo `mina-wiki-idle.pages.dev`.
+
+**Costo:** $0 (usa el nivel gratuito de Cloudflare Pages, independiente del plan de Workers que ya tenía el usuario para otras cosas).
+
+**Pendientes / notas:**
+- Falta que el usuario genere el token de API de Cloudflare (plantilla "Edit Cloudflare Pages") y lo guarde junto con el Account ID como secretos en GitHub.
+- Account ID de Cloudflare del usuario (visible en la URL del dashboard): `39e138222f64851983e4fa53fac22e44`.
+- Pendiente de fondo: aplicar a Android el mismo aislamiento de preset que arregló Web (ver entrada anterior) — muy probable que también resuelva el export de Android.
+
 ## [2026-08-18] Fase 1 (parte 2) — Compilación a APK: bloqueada por un bug de Godot, se propone salida interina
 
 **Qué se hizo:**
