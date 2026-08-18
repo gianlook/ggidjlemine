@@ -57,6 +57,13 @@ jobs:
           echo "Contenido copiado en destino:"
           ls -la "$DEST/4.3.stable"
 
+      - name: Instalar la plantilla de compilación de Android en el proyecto (build con Gradle)
+        run: |
+          mkdir -p game/android/build
+          python3 -m zipfile -e ~/.local/share/godot/export_templates/4.3.stable/android_source.zip game/android/build
+          echo "4.3.stable" > game/android/.build_version
+          ls -la game/android/build
+
       - name: Importar proyecto (genera caché de Godot)
         run: godot --headless --path game --import --verbose
 
