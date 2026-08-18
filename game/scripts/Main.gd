@@ -18,6 +18,20 @@ const ROLE_ICONS := {
 }
 const SINGLE_ROLE_ORDER := ["ascensorista", "recolector"]
 
+# ---------- Arte (Fase 2) ----------
+const TEX_MINERO := preload("res://assets/characters/minero.svg")
+const TEX_ASCENSORISTA := preload("res://assets/characters/ascensorista.svg")
+const TEX_RECOLECTOR := preload("res://assets/characters/recolector.svg")
+const TEX_BANNER := preload("res://assets/mine/entrance_banner.svg")
+const TEX_FLOOR_LOCKED := preload("res://assets/mine/floor_locked.svg")
+const TEX_FLOOR_MANUAL := preload("res://assets/mine/floor_manual.svg")
+const TEX_FLOOR_AUTO := preload("res://assets/mine/floor_auto.svg")
+const ROLE_TEXTURES := {
+	"minero": TEX_MINERO,
+	"ascensorista": TEX_ASCENSORISTA,
+	"recolector": TEX_RECOLECTOR,
+}
+
 var money_label: Label
 var rate_label: Label
 var ad_boost_button: Button
@@ -71,8 +85,24 @@ func _build_ui() -> void:
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(root)
 
+	var hud_wrap := Control.new()
+	hud_wrap.custom_minimum_size = Vector2(0, 130)
+	root.add_child(hud_wrap)
+
+	var banner := TextureRect.new()
+	banner.texture = TEX_BANNER
+	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	banner.stretch_mode = TextureRect.STRETCH_SCALE
+	hud_wrap.add_child(banner)
+
 	var hud := HBoxContainer.new()
 	hud.add_theme_constant_override("separation", 16)
+	hud.anchor_left = 0.0
+	hud.anchor_right = 1.0
+	hud.anchor_top = 0.62
+	hud.anchor_bottom = 1.0
+	hud.offset_left = 16
+	hud.offset_right = -16
 	money_label = Label.new()
 	money_label.text = "Dinero: 0"
 	money_label.add_theme_font_size_override("font_size", 22)
@@ -80,7 +110,7 @@ func _build_ui() -> void:
 	rate_label.text = "modo manual"
 	hud.add_child(money_label)
 	hud.add_child(rate_label)
-	root.add_child(hud)
+	hud_wrap.add_child(hud)
 
 	buffs_label = Label.new()
 	buffs_label.text = ""
@@ -138,10 +168,21 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 	var panel := VBoxContainer.new()
 	panel.add_theme_constant_override("separation", 6)
 
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+
+	var icon := TextureRect.new()
+	icon.texture = ROLE_TEXTURES[role_name]
+	icon.custom_minimum_size = Vector2(56, 61)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	header.add_child(icon)
+
 	var title := Label.new()
 	title.text = "%s %s" % [ROLE_ICONS[role_name], ROLE_NAMES[role_name]]
 	title.add_theme_font_size_override("font_size", 20)
-	panel.add_child(title)
+	header.add_child(title)
+
+	panel.add_child(header)
 
 	var status := Label.new()
 	role_status_labels[role_name] = status
@@ -315,44 +356,84 @@ func _refresh_floors() -> void:
 
 func _build_floor_row(i: int) -> Control:
 	var f: Dictionary = GameManager.floors[i]
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+
+	var row := Control.new()
+	row.custom_minimum_size = Vector2(0, 96)
+
+	var bg := TextureRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	row.add_child(bg)
+
+	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
+	# ilustrado, sin importar qué parte de la roca/personaje quede detrás.
+	var content := Control.new()
+	content.anchor_left = 0.28
+	content.anchor_right = 1.0
+	content.anchor_top = 0.08
+	content.anchor_bottom = 0.92
+	content.offset_right = -10
+	row.add_child(content)
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.078, 0.063, 0.051, 0.55)
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+
+	var text_panel := PanelContainer.new()
+	text_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	text_panel.add_theme_stylebox_override("panel", sb)
+	content.add_child(text_panel)
+
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	text_panel.add_child(inner)
 
 	var label := Label.new()
 
 	if not f["unlocked"]:
+		bg.texture = TEX_FLOOR_LOCKED
 		label.text = "Piso %d — bloqueado" % (i + 1)
-		row.add_child(label)
+		inner.add_child(label)
 		var unlock_btn := Button.new()
 		unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier())
 		unlock_btn.disabled = GameManager.money < f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
 		var idx := i
 		unlock_btn.pressed.connect(func(): GameManager.unlock_floor(idx))
-		row.add_child(unlock_btn)
+		inner.add_child(unlock_btn)
 		return row
 
 	if f.get("automated", false):
+		bg.texture = TEX_FLOOR_AUTO
 		var pot: Dictionary = f.get("potenciador", {})
 		label.text = "Piso %d — produce %s/seg — ✅ %s" % [i + 1, GameManager.format_number(f["production"]), GameManager.potenciador_label(pot)]
-		row.add_child(label)
+		inner.add_child(label)
 		return row
 
+	bg.texture = TEX_FLOOR_MANUAL
 	var tap_level: int = int(f.get("tap_level", 0))
 	var threshold: int = GameManager.FLOOR_POTENCIADOR_THRESHOLD
 	label.text = "Piso %d — produce %s/seg — nivel %d" % [i + 1, GameManager.format_number(f["production"]), tap_level]
-	row.add_child(label)
+	inner.add_child(label)
 
 	if tap_level >= threshold:
 		var claim_btn := Button.new()
 		claim_btn.text = "🎁 Obtener potenciador"
 		var idx2 := i
 		claim_btn.pressed.connect(func(): GameManager.claim_floor_potenciador(idx2))
-		row.add_child(claim_btn)
+		inner.add_child(claim_btn)
 	else:
 		var work_btn := Button.new()
 		work_btn.text = "⛏ Trabajar"
 		var idx3 := i
 		work_btn.pressed.connect(func(): GameManager.tap_floor(idx3))
-		row.add_child(work_btn)
+		inner.add_child(work_btn)
 
 	return row

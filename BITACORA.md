@@ -15,6 +15,34 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-18] Fase 2 (parte 2) — Primer arte 2D: personajes + fondo de la mina, integrado a Godot
+
+**Qué se hizo:**
+- Se diseñó y aprobó (con el usuario, vía previews en artifacts) el primer arte 2D del juego: estilo **chibi** (cabeza grande, cuerpo chico), paleta de **tonos de carbón** con acento cálido ámbar (linterna/dinero/mineral). Se usó como referencia de género (no de copia) un screenshot de un juego comercial existente que el usuario ya juega — se dejó explícito no copiar diseños/paleta/íconos de ese juego, solo la idea general de "corte transversal de la mina con personajes trabajando", tal como ya pedía el GDD ("arte 100% original").
+- Arte generado a mano en **SVG** (sin herramienta de generación de imágenes por IA, no disponible en este entorno) — gratis, liviano, y Godot 4 lo importa nativamente como textura.
+- Piezas aprobadas:
+  - 3 personajes (Minero, Ascensorista, Recolector), mismo cuerpo/proporción, diferenciados por color de uniforme (óxido / petróleo-teal / musgo), casco-gorro-pañuelo, y herramienta (pico / palanca / canasta con mineral brillante).
+  - Cartel de entrada de la mina (cielo, boca de la mina, cartel de madera).
+  - Franja de piso en 3 estados (bloqueado con candado / manual con el Minero listo / automático con brillo+chispas+check) — una sola pieza base reutilizada, sin números ni texto dibujado (esos siguen siendo texto real de Godot encima).
+- **Integración a Godot:** se extrajeron los SVG a archivos independientes en `game/assets/characters/` y `game/assets/mine/`, y se actualizó `Main.gd` para usarlos:
+  - El cartel de entrada va detrás del HUD (Dinero/velocidad).
+  - Cada panel de rol (Minero/Ascensorista/Recolector) muestra el ícono del personaje junto al título.
+  - Cada fila de piso ahora tiene de fondo la franja ilustrada correspondiente a su estado (bloqueado/manual/automático), con el texto y los botones sobre una tarjeta semitransparente para que se lean bien encima del dibujo.
+
+**Archivos afectados:**
+- `game/assets/characters/minero.svg`, `ascensorista.svg`, `recolector.svg` (nuevos)
+- `game/assets/mine/entrance_banner.svg`, `floor_locked.svg`, `floor_manual.svg`, `floor_auto.svg` (nuevos)
+- `game/scripts/Main.gd` (usa las texturas nuevas)
+
+**Cómo verificar:** jugar la versión Web una vez publicada esta actualización — debería verse el cartel de la mina arriba, los personajes junto a cada rol, y el fondo de roca/madera detrás de cada piso.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- El import de SVG de Godot usa una escala por defecto (1.0) — si en el celular se ve el arte pixelado/borroso, se puede subir la escala de importación más adelante sin rehacer el arte (son vectores).
+- Falta: animaciones pequeñas (pospuestas a propósito, como se definió desde el inicio), y probablemente ajustar tamaños/posiciones una vez visto en un celular real.
+- Sigue pendiente, aparte: retomar el export a Android.
+
 ## [2026-08-18] Fase 2 (parte 1) — Rediseño del sistema de automatización + potenciadores
 
 **Qué se hizo:**
