@@ -58,16 +58,16 @@ jobs:
             -storepass android -alias androiddebugkey -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Mina Wiki Idle Debug,O=WikiAplicaciones,C=PE"
-          cat > ~/.config/godot/editor_settings-4.4.tres << EOF
-[gd_resource type="EditorSettings" format=3]
-
-[resource]
-export/android/android_sdk_path = "${ANDROID_HOME}"
-export/android/debug_keystore = "${HOME}/.android/debug.keystore"
-export/android/debug_keystore_user = "androiddebugkey"
-export/android/debug_keystore_pass = "android"
-export/android/java_sdk_path = "${JAVA_HOME}"
-EOF
+          {
+            echo '[gd_resource type="EditorSettings" format=3]'
+            echo ''
+            echo '[resource]'
+            echo "export/android/android_sdk_path = \"${ANDROID_HOME}\""
+            echo "export/android/debug_keystore = \"${HOME}/.android/debug.keystore\""
+            echo 'export/android/debug_keystore_user = "androiddebugkey"'
+            echo 'export/android/debug_keystore_pass = "android"'
+            echo "export/android/java_sdk_path = \"${JAVA_HOME}\""
+          } > ~/.config/godot/editor_settings-4.4.tres
 
       - name: Importar proyecto (con pantalla virtual)
         run: xvfb-run -a godot --headless --path game --import
