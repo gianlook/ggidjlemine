@@ -11,13 +11,9 @@ config_version=5
 [application]
 
 config/name="Mina Wiki Idle"
-run/main_scene="res://scenes/Main.tscn"
+run/main_scene="res://scenes/Blank.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
-
-[autoload]
-
-GameManager="*res://scripts/GameManager.gd"
 
 [rendering]
 
