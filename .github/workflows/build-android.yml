@@ -69,6 +69,7 @@ jobs:
             echo 'export/android/debug_keystore_pass = "android"'
             echo "export/android/java_sdk_path = \"${JAVA_HOME}\""
           } > ~/.config/godot/editor_settings-${GODOT_MAJOR_MINOR}.tres
+          sed -i "s#~/.android/debug.keystore#${HOME}/.android/debug.keystore#" game/export_presets.cfg
 
       - name: Importar proyecto (con pantalla virtual)
         run: xvfb-run -a godot --headless --path game --import
