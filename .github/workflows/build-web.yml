@@ -43,6 +43,12 @@ jobs:
           godot --headless --path game --export-debug "Web" "$(pwd)/build_web/index.html" --verbose
           ls -la build_web
 
+      - name: Crear el proyecto en Cloudflare Pages (solo si todavía no existe)
+        run: npx wrangler@3 pages project create mina-wiki-idle --production-branch=master || true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Publicar en Cloudflare Pages
         uses: cloudflare/pages-action@v1
         with:
