@@ -126,16 +126,18 @@ func _process(delta: float) -> void:
 	_tick_ad_boost(delta)
 	_tick_active_buffs(delta)
 
-	var changed := false
-
 	# ---- Minero: cada piso automatizado produce solo; los demás necesitan toque manual ----
+	# NOTA: esta producción pasiva NO emite "state_changed" a propósito — pasa hasta
+	# 60 veces por segundo y si reconstruyera toda la interfaz cada vez, le rompería
+	# los clics a los botones de pisos/almacén (se destruyen y recrean a mitad del toque).
+	# La UI lee `money`/`buffer_*` directamente en su propio _process() para mostrarlos
+	# en vivo, sin necesidad de este evento.
 	var produced := 0.0
 	for f in floors:
 		if f["unlocked"] and f.get("automated", false):
 			produced += f["production"]
 	if produced > 0.0:
 		buffer_minero += produced * _speed_and_effect_multiplier("minero") * delta
-		changed = true
 
 	# ---- Ascensorista ----
 	if roles["ascensorista"].get("automated", false):
@@ -143,7 +145,6 @@ func _process(delta: float) -> void:
 		if move > 0.0:
 			buffer_minero -= move
 			buffer_ascensorista += move
-			changed = true
 
 	# ---- Recolector ----
 	if roles["recolector"].get("automated", false):
@@ -151,10 +152,6 @@ func _process(delta: float) -> void:
 		if convert > 0.0:
 			buffer_ascensorista -= convert
 			money += convert * current_multiplier()
-			changed = true
-
-	if changed:
-		emit_signal("state_changed")
 
 	_autosave_accum += delta
 	if _autosave_accum >= AUTOSAVE_INTERVAL:

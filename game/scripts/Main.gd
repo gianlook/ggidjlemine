@@ -31,6 +31,13 @@ var inventory_container: VBoxContainer
 var buy_potenciador_button: Button
 var watch_ad_potenciador_button: Button
 
+# Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
+# destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
+# "pesada" solo pasa cuando hay una acción real (señal state_changed) o, como
+# respaldo, una vez por segundo — nunca en cada frame.
+const STRUCTURE_REFRESH_INTERVAL := 1.0
+var _structure_refresh_accum: float = 0.0
+
 
 func _ready() -> void:
 	_build_ui()
@@ -38,8 +45,12 @@ func _ready() -> void:
 	_refresh_ui()
 
 
-func _process(_delta: float) -> void:
-	_refresh_ui()
+func _process(delta: float) -> void:
+	_refresh_labels()
+	_structure_refresh_accum += delta
+	if _structure_refresh_accum >= STRUCTURE_REFRESH_INTERVAL:
+		_structure_refresh_accum = 0.0
+		_refresh_ui()
 
 
 func _build_ui() -> void:
@@ -154,7 +165,10 @@ func _build_floors_section() -> ScrollContainer:
 	return scroll
 
 
-func _refresh_ui() -> void:
+# Actualización liviana: solo cambia texto/estado de botones que ya existen
+# (nunca crea ni destruye nodos), así que es segura de llamar en cada frame
+# sin arriesgar que se pierda un clic en curso.
+func _refresh_labels() -> void:
 	money_label.text = "Dinero: %s" % GameManager.format_number(GameManager.money)
 
 	if GameManager.is_fully_automatic():
@@ -175,6 +189,12 @@ func _refresh_ui() -> void:
 	buy_potenciador_button.text = "🎲 Comprar potenciador al azar (costo: %s)" % GameManager.format_number(GameManager.POTENCIADOR_BUY_COST)
 	buy_potenciador_button.disabled = GameManager.money < GameManager.POTENCIADOR_BUY_COST
 
+
+# Actualización pesada: reconstruye las listas (pisos, almacén). Solo se llama
+# ante una acción real del jugador (señal state_changed) o, como respaldo, una
+# vez por segundo desde _process() — nunca en cada frame.
+func _refresh_ui() -> void:
+	_refresh_labels()
 	_refresh_inventory()
 	_refresh_minero_panel()
 

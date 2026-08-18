@@ -44,6 +44,28 @@ Antes de meter arte, el usuario pidió corregir la mecánica de automatización 
 - Falta pulir valores de balance (costo de compra de potenciador, si el tipo debería salir con otras probabilidades, etc.) — se ajusta jugando.
 - Sigue pendiente el arte 2D (lo próximo), y retomar el export a Android más adelante.
 
+## [2026-08-18] Fase 2 (parte 2) — Bug encontrado jugando: los clics en pisos/almacén no respondían una vez que había producción automática
+
+**Qué se hizo:**
+El usuario probó la Fase 2 en el navegador: automatizó Ascensorista y Recolector sin problema (sus botones "Trabajar"/"Obtener potenciador" son fijos, no se recrean). Pero al intentar tocar "Usar" en el almacén, o "Trabajar" en un piso del Minero, **el clic no hacía nada**.
+
+**Causa real (bug de arquitectura, arrastrado desde la Fase 1):** `Main.gd` reconstruía **toda la lista de pisos y del almacén 60 veces por segundo** (en cada `_process()`), sin importar si algo había cambiado. Mientras no había producción automática corriendo, esto pasaba casi desapercibido. Pero una vez que Ascensorista quedó automático, `GameManager` emite la señal de "algo cambió" en cada frame (porque hay dinero moviéndose todo el tiempo), lo que dispara esa reconstrucción constante — y un botón que se destruye y se vuelve a crear a mitad de un toque (entre que el dedo/mouse baja y sube) **pierde el clic**, porque Godot necesita que sea el mismo botón el que reciba ambos eventos.
+
+**Corrección aplicada:**
+- `GameManager.gd`: la producción automática pasiva (Minero → Ascensorista → Recolector, cuadro a cuadro) ya **no** emite la señal `state_changed` — solo lo hacen las acciones reales del jugador (tocar, reclamar potenciador, desbloquear, comprar, usar) y eventos puntuales (boost de anuncio o buff que se vence).
+- `Main.gd`: se separó la actualización en dos partes — una **liviana** (`_refresh_labels()`, solo cambia texto de botones/etiquetas que ya existen, corre en cada frame, nunca rompe un clic) para que el Dinero y los contadores se vean en tiempo real; y una **pesada** (`_refresh_ui()`, reconstruye pisos/almacén) que solo corre cuando hay una acción real del jugador, o como respaldo una vez por segundo (nunca 60 veces por segundo).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`
+- `game/scripts/Main.gd`
+
+**Cómo verificar:** en la versión Web, con Ascensorista o Recolector ya automatizados (produciendo de fondo), tocar "Usar" en un potenciador del almacén o "Trabajar" en un piso del Minero — ahora debería responder al toque.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Buena lección para tener en cuenta en el resto del proyecto: nunca reconstruir nodos de la interfaz (crear/destruir botones) en cada frame — solo actualizar texto/propiedades de nodos ya existentes es seguro para hacerlo seguido.
+
 ## [2026-08-18] Fase 1 (parte 5) — Publicación Web funcionando: confirmado por el usuario en su celular ✅
 
 **Qué se hizo:**
