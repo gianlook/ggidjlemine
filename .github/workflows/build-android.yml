@@ -9,8 +9,9 @@ on:
   workflow_dispatch: {}
 
 env:
-  GODOT_VERSION: 4.4-stable
-  GODOT_VERSION_DIR: 4.4.stable
+  GODOT_VERSION: 4.2.2-stable
+  GODOT_VERSION_DIR: 4.2.2.stable
+  GODOT_MAJOR_MINOR: "4.2"
 
 jobs:
   build:
@@ -67,7 +68,7 @@ jobs:
             echo 'export/android/debug_keystore_user = "androiddebugkey"'
             echo 'export/android/debug_keystore_pass = "android"'
             echo "export/android/java_sdk_path = \"${JAVA_HOME}\""
-          } > ~/.config/godot/editor_settings-4.4.tres
+          } > ~/.config/godot/editor_settings-${GODOT_MAJOR_MINOR}.tres
 
       - name: Importar proyecto (con pantalla virtual)
         run: xvfb-run -a godot --headless --path game --import
