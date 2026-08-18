@@ -26,33 +26,68 @@ Minero  →  Ascensorista  →  Recolector  →  Almacén (Dinero)
 
 Cada rol es un **puesto de trabajo mejorable de forma independiente** (se le puede subir de nivel para que produzca/transporte más rápido y más cantidad).
 
-## 3. Potenciadores
+## 3. Automatización y Potenciadores (rediseñado en Fase 2)
 
-Cada uno de los 3 roles (Minero, Ascensorista, Recolector) tiene su propio **Potenciador**, con **5 niveles**. Cada nivel de cada potenciador aplica **uno** de estos 3 tipos de efecto (a distribuir por rol/nivel — tabla de valores exactos: **TBD, se refina jugando el prototipo**):
+### Regla clave: manual → automático, por piso/rol (no por "nivel de potenciador")
 
-| Efecto | Qué hace |
-|---|---|
-| ⚡ Velocidad | El rol produce/transporta más rápido |
-| 💸 Reducción de costo | Baja el costo de la próxima mejora de ese rol |
-| ✖️ Multiplicador de ganancia | Multiplica el dinero generado por ese rol |
+A diferencia del diseño original de Fase 1, **lo que se nivela para automatizar NO es el potenciador — es el propio piso (Minero) o el propio rol (Ascensorista/Recolector)**, mediante clics manuales directos sobre el personaje/piso:
 
-### Regla clave: manual → automático (implementada en Fase 1)
+- **Minero:** cada uno de los 50 pisos tiene su propio contador de nivel, que sube +1 con cada toque manual **en ese piso específico** (el toque también produce material, como antes).
+- **Ascensorista / Recolector:** al ser un solo rol cada uno (no tienen pisos propios), tienen un único contador de nivel que sube con cada toque manual al personaje. Una vez automatizados, atienden a **los 50 pisos de la mina completa** (no hay 50 automatizaciones separadas para estos dos roles).
 
-Mientras el Potenciador de un rol esté **por debajo del nivel 5**, ese rol **no trabaja solo**: el jugador debe tocar un botón "Trabajar" para que produzca/transporte/cobre. Al llegar al **nivel 5 (máximo)**, ese rol pasa a trabajar **automáticamente**, sin necesidad de tocar. Esta regla se evalúa **por separado para cada uno de los 3 roles** — pueden estar unos en automático y otros todavía en manual.
+Al llegar a **nivel 5** (`FLOOR_POTENCIADOR_THRESHOLD` / `ROLE_POTENCIADOR_THRESHOLD` en `GameManager.gd`), se habilita una casilla vacía **"Obtener potenciador"** en ese piso/rol. Al tocarla (con una animación brillante en la versión con arte), se sortea un potenciador — y **con solo obtener CUALQUIER potenciador (sea nivel 1 o nivel 5), ese piso/rol queda automatizado para siempre**. El nivel del potenciador sorteado no afecta si se automatiza o no — solo determina qué tan fuerte es el potenciador en sí cuando se use más adelante (ver abajo).
 
-Valores placeholder implementados (`GameManager.gd`):
-- Costo de subir un nivel de potenciador: `50 × 3^(nivel-1)`.
-- Cada nivel multiplica x1.5 la capacidad/producción de ese rol (`1.5^(nivel-1)`).
+### Sorteo del potenciador
+
+Al reclamar la casilla, se sortea:
+1. **Nivel (1 a 5)**, con estas probabilidades (`POTENCIADOR_LEVEL_CHANCES`):
+
+   | Nivel | Probabilidad |
+   |---|---|
+   | 5 | 1% |
+   | 4 | 3% |
+   | 3 | 16% |
+   | 2 | 30% |
+   | 1 | 50% |
+
+2. **Tipo** (al azar entre los 3, en partes iguales — placeholder, ajustable jugando):
+
+   | Tipo | Qué hace | ¿A qué aplica? |
+   |---|---|---|
+   | 💸 Descuento | Baja el costo de desbloquear pisos | Global (toda la mina) |
+   | ⚡ Velocidad | Sube la velocidad de producción/transporte | Global (toda la mina) |
+   | ✖️ Efecto | Sube la capacidad/producción propia de un rol | Solo el rol que generó el potenciador (Minero, Ascensorista o Recolector) |
+
+El potenciador ganado se guarda en el **almacén** del jugador (no se aplica solo).
+
+### Almacén de potenciadores
+
+Los potenciadores son **ítems consumibles** que se acumulan en un inventario. Se consiguen:
+- Reclamando la casilla de un piso/rol que llegó a nivel 5 (ver arriba).
+- Comprándolos con Dinero del juego (costo placeholder: 200, botón "🎲 Comprar potenciador al azar").
+- Viendo anuncios recompensados (pendiente de activar en la Fase 4, cuando se integre AdMob de verdad — el botón ya existe en la interfaz pero deshabilitado).
+
+El jugador elige **cuándo activar** cada potenciador de su almacén. Al usarlo, aplica un buff **temporal** (no permanente) según su nivel:
+
+| Nivel | Duración | Fuerza del efecto |
+|---|---|---|
+| 1 | 2 min | +50% |
+| 2 | 10 min | +60% |
+| 3 | 15 min | +65% |
+| 4 | 20 min | +75% |
+| 5 | 30 min | +85% |
+
+Puede haber hasta 5 buffs activos en simultáneo (uno por categoría: Descuento, Velocidad, Efecto-Minero, Efecto-Ascensorista, Efecto-Recolector) — usar un nuevo potenciador de la misma categoría reemplaza al anterior con el nuevo tiempo/fuerza.
 
 ### Cadena de producción (modelo de "cuellos de botella")
 
 El material fluye en 3 etapas, cada una limitada por la capacidad del rol correspondiente — igual que en la vida real, de nada sirve que el minero extraiga mucho si el ascensorista no da abasto para subirlo:
 
-1. **Minero** llena un buffer con material extraído de los pisos desbloqueados.
-2. **Ascensorista** mueve material de ese buffer hacia arriba, limitado por su capacidad.
-3. **Recolector** convierte el material de arriba en dinero, limitado por su capacidad.
+1. **Minero** llena un buffer con material extraído de los **pisos ya automatizados** (los pisos sin automatizar necesitan toque manual para producir).
+2. **Ascensorista** mueve material de ese buffer hacia arriba, limitado por su capacidad (solo automático si él mismo ya está automatizado).
+3. **Recolector** convierte el material de arriba en dinero, limitado por su capacidad (solo automático si él mismo ya está automatizado).
 
-Si un rol está en modo manual, esa etapa específica solo avanza cuando el jugador la toca (cada toque equivale a ~1 segundo de trabajo de esa etapa).
+Si un piso/rol todavía no está automatizado, esa etapa específica solo avanza cuando el jugador la toca (cada toque equivale a ~1 segundo de trabajo de esa etapa).
 
 ## 4. Monedas (borrador — nombres editables)
 

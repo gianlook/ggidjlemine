@@ -1,7 +1,7 @@
 extends Node
 
 # ============================================================
-# Mina Wiki Idle — GameManager (prototipo Fase 1, sin arte final)
+# Mina Wiki Idle — GameManager (prototipo Fase 2, sin arte final)
 # Contiene todo el estado y las reglas del juego.
 # Todos los valores marcados como "placeholder" son de prueba,
 # se ajustan más adelante jugando (balance real).
@@ -9,23 +9,47 @@ extends Node
 
 signal state_changed
 
-# ---------- Configuración de los 50 pisos de la mina ----------
+# ---------- Configuración de los 50 pisos de la mina (Minero) ----------
 const NUM_FLOORS := 50
 const FLOOR_PRODUCTION_GROWTH := 4.5      # cada piso produce ~4.5x el anterior
 const FLOOR_COST_GROWTH := 1.65           # cada piso cuesta más desbloquear que el anterior
 const FLOOR_1_BASE_PRODUCTION := 1.0      # placeholder
 const FLOOR_1_UNLOCK_COST := 10.0         # placeholder
 
-# ---------- Potenciadores (5 niveles, uno por rol) ----------
-const POTENCIADOR_MAX_LEVEL := 5
-const POTENCIADOR_BASE_COST := 50.0       # placeholder
-const POTENCIADOR_COST_GROWTH := 3.0      # placeholder
-const POTENCIADOR_MULT_PER_LEVEL := 1.5   # placeholder
-
 # ---------- Ascensorista / Recolector (capacidad base) ----------
 const ELEVATOR_BASE_CAPACITY := 5.0       # placeholder, unidades/seg
 const COLLECTOR_BASE_CAPACITY := 5.0      # placeholder, unidades/seg
 const MANUAL_TAP_SECONDS := 1.0           # cada toque manual equivale a "1 seg" de trabajo
+
+# ---------- Automatización: clics necesarios para habilitar la casilla de potenciador ----------
+# Un piso (Minero) o un rol completo (Ascensorista/Recolector) necesita este número
+# de toques manuales para que aparezca la casilla "Obtener potenciador".
+const FLOOR_POTENCIADOR_THRESHOLD := 5
+const ROLE_POTENCIADOR_THRESHOLD := 5
+
+# ---------- Potenciadores: sorteo al obtener uno ----------
+# Probabilidades por nivel (de más raro a más común). Deben sumar 100.
+const POTENCIADOR_LEVEL_CHANCES := [
+	{"level": 5, "chance": 1.0},
+	{"level": 4, "chance": 3.0},
+	{"level": 3, "chance": 16.0},
+	{"level": 2, "chance": 30.0},
+	{"level": 1, "chance": 50.0},
+]
+# El tipo (descuento / velocidad / efecto) sale al azar en partes iguales (placeholder).
+const POTENCIADOR_TYPES := ["descuento", "velocidad", "efecto"]
+
+# Duración y fuerza del efecto según el nivel del potenciador (igual para los 3 tipos).
+const POTENCIADOR_LEVELS := {
+	1: {"duration": 2.0 * 60.0, "pct": 50.0},
+	2: {"duration": 10.0 * 60.0, "pct": 60.0},
+	3: {"duration": 15.0 * 60.0, "pct": 65.0},
+	4: {"duration": 20.0 * 60.0, "pct": 75.0},
+	5: {"duration": 30.0 * 60.0, "pct": 85.0},
+}
+
+# Costo en Dinero para comprar un potenciador al azar desde el almacén.
+const POTENCIADOR_BUY_COST := 200.0       # placeholder
 
 # ---------- Anuncio recompensado (simulado en esta fase) ----------
 const AD_BOOST_MULTIPLIER := 2.0
@@ -37,14 +61,26 @@ const AUTOSAVE_INTERVAL := 10.0
 const SUFFIXES := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc",
 	"UDc", "DDc", "TDc", "QaDc", "QiDc", "SxDc", "SpDc", "OcDc", "NoDc"]
 
+const ROLE_ORDER := ["minero", "ascensorista", "recolector"]
+
 # ---------- Estado ----------
 var money: float = 0.0
 var floors: Array = []
+
+# Ascensorista y Recolector: un solo rol cada uno (no tienen pisos propios),
+# pero una vez automatizados atienden a los 50 pisos de la mina completa.
 var roles: Dictionary = {
-	"minero": {"level": 1},
-	"ascensorista": {"level": 1},
-	"recolector": {"level": 1},
+	"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
+	"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
 }
+
+# Almacén de potenciadores ganados (en pisos/roles) o comprados/conseguidos por anuncio,
+# todavía sin usar. Cada ítem: {"type": "descuento"|"velocidad"|"efecto", "level": 1-5, "role": String o ""}
+var inventory: Array = []
+
+# Buffs activos en este momento. Claves: "descuento", "velocidad",
+# "efecto_minero", "efecto_ascensorista", "efecto_recolector".
+var active_buffs: Dictionary = {}
 
 var buffer_minero: float = 0.0        # material extraído esperando al ascensorista
 var buffer_ascensorista: float = 0.0  # material arriba esperando al recolector
@@ -53,10 +89,13 @@ var ad_boost_active: bool = false
 var ad_boost_seconds_left: float = 0.0
 
 var _autosave_accum: float = 0.0
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	_rng.randomize()
 	_init_floors()
+	_init_active_buffs()
 	load_game()
 
 
@@ -69,32 +108,45 @@ func _init_floors() -> void:
 			"unlocked": i == 0,
 			"production": prod,
 			"unlock_cost": cost,
+			"tap_level": 0,
+			"automated": false,
+			"potenciador": null,
 		})
 		prod *= FLOOR_PRODUCTION_GROWTH
 		cost *= FLOOR_COST_GROWTH
 
 
+func _init_active_buffs() -> void:
+	var keys := ["descuento", "velocidad", "efecto_minero", "efecto_ascensorista", "efecto_recolector"]
+	for key in keys:
+		active_buffs[key] = {"active": false, "pct": 0.0, "seconds_left": 0.0}
+
+
 func _process(delta: float) -> void:
-	if ad_boost_active:
-		ad_boost_seconds_left -= delta
-		if ad_boost_seconds_left <= 0.0:
-			ad_boost_active = false
-			emit_signal("state_changed")
+	_tick_ad_boost(delta)
+	_tick_active_buffs(delta)
 
 	var changed := false
 
-	if roles["minero"]["level"] >= POTENCIADOR_MAX_LEVEL:
-		buffer_minero += total_miner_production_per_second() * delta
+	# ---- Minero: cada piso automatizado produce solo; los demás necesitan toque manual ----
+	var produced := 0.0
+	for f in floors:
+		if f["unlocked"] and f.get("automated", false):
+			produced += f["production"]
+	if produced > 0.0:
+		buffer_minero += produced * _speed_and_effect_multiplier("minero") * delta
 		changed = true
 
-	if roles["ascensorista"]["level"] >= POTENCIADOR_MAX_LEVEL:
+	# ---- Ascensorista ----
+	if roles["ascensorista"].get("automated", false):
 		var move: float = min(buffer_minero, elevator_capacity_per_second() * delta)
 		if move > 0.0:
 			buffer_minero -= move
 			buffer_ascensorista += move
 			changed = true
 
-	if roles["recolector"]["level"] >= POTENCIADOR_MAX_LEVEL:
+	# ---- Recolector ----
+	if roles["recolector"].get("automated", false):
 		var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * delta)
 		if convert > 0.0:
 			buffer_ascensorista -= convert
@@ -115,27 +167,65 @@ func _notification(what: int) -> void:
 		save_game()
 
 
+func _tick_ad_boost(delta: float) -> void:
+	if ad_boost_active:
+		ad_boost_seconds_left -= delta
+		if ad_boost_seconds_left <= 0.0:
+			ad_boost_active = false
+			emit_signal("state_changed")
+
+
+func _tick_active_buffs(delta: float) -> void:
+	for key in active_buffs.keys():
+		var buff: Dictionary = active_buffs[key]
+		if buff["active"]:
+			buff["seconds_left"] -= delta
+			if buff["seconds_left"] <= 0.0:
+				buff["active"] = false
+				buff["seconds_left"] = 0.0
+				emit_signal("state_changed")
+
+
+# ---------- Multiplicadores (afectados por los potenciadores activos) ----------
+
+func global_speed_multiplier() -> float:
+	var buff: Dictionary = active_buffs["velocidad"]
+	return 1.0 + buff["pct"] / 100.0 if buff["active"] else 1.0
+
+
+func role_effect_multiplier(role_name: String) -> float:
+	var key := "efecto_" + role_name
+	if not active_buffs.has(key):
+		return 1.0
+	var buff: Dictionary = active_buffs[key]
+	return 1.0 + buff["pct"] / 100.0 if buff["active"] else 1.0
+
+
+func floor_unlock_discount_multiplier() -> float:
+	var buff: Dictionary = active_buffs["descuento"]
+	return 1.0 - buff["pct"] / 100.0 if buff["active"] else 1.0
+
+
+func _speed_and_effect_multiplier(role_name: String) -> float:
+	return global_speed_multiplier() * role_effect_multiplier(role_name)
+
+
 # ---------- Producción ----------
 
 func total_miner_production_per_second() -> float:
 	var total := 0.0
 	for f in floors:
-		if f["unlocked"]:
+		if f["unlocked"] and f.get("automated", false):
 			total += f["production"]
-	return total * role_multiplier("minero")
+	return total * _speed_and_effect_multiplier("minero")
 
 
 func elevator_capacity_per_second() -> float:
-	return ELEVATOR_BASE_CAPACITY * role_multiplier("ascensorista")
+	return ELEVATOR_BASE_CAPACITY * _speed_and_effect_multiplier("ascensorista")
 
 
 func collector_capacity_per_second() -> float:
-	return COLLECTOR_BASE_CAPACITY * role_multiplier("recolector")
-
-
-func role_multiplier(role_name: String) -> float:
-	var level = roles[role_name]["level"]
-	return pow(POTENCIADOR_MULT_PER_LEVEL, level - 1)
+	return COLLECTOR_BASE_CAPACITY * _speed_and_effect_multiplier("recolector")
 
 
 func current_multiplier() -> float:
@@ -143,61 +233,147 @@ func current_multiplier() -> float:
 
 
 func estimated_rate_per_second() -> float:
-	if roles["minero"]["level"] < POTENCIADOR_MAX_LEVEL:
-		return 0.0
-	if roles["ascensorista"]["level"] < POTENCIADOR_MAX_LEVEL:
-		return 0.0
-	if roles["recolector"]["level"] < POTENCIADOR_MAX_LEVEL:
+	if not is_fully_automatic():
 		return 0.0
 	var bottleneck: float = min(total_miner_production_per_second(), min(elevator_capacity_per_second(), collector_capacity_per_second()))
 	return bottleneck * current_multiplier()
 
 
 func is_fully_automatic() -> bool:
-	return roles["minero"]["level"] >= POTENCIADOR_MAX_LEVEL \
-		and roles["ascensorista"]["level"] >= POTENCIADOR_MAX_LEVEL \
-		and roles["recolector"]["level"] >= POTENCIADOR_MAX_LEVEL
+	for f in floors:
+		if f["unlocked"] and not f.get("automated", false):
+			return false
+	return roles["ascensorista"].get("automated", false) and roles["recolector"].get("automated", false)
 
 
-# ---------- Acciones del jugador ----------
+# ---------- Acciones del jugador: trabajo manual ----------
 
+# Minero: cada piso se toca individualmente. El toque produce material Y suma
+# un "clic" al contador de ese piso (hasta que se habilite su casilla de potenciador).
+func tap_floor(index: int) -> void:
+	if index < 0 or index >= floors.size():
+		return
+	var f: Dictionary = floors[index]
+	if not f["unlocked"] or f.get("automated", false):
+		return
+	f["tap_level"] = int(f.get("tap_level", 0)) + 1
+	var produced: float = f["production"] * _speed_and_effect_multiplier("minero") * MANUAL_TAP_SECONDS
+	buffer_minero += produced
+	emit_signal("state_changed")
+
+
+# Ascensorista / Recolector: un solo rol, sin pisos.
 func tap_role(role_name: String) -> void:
-	match role_name:
-		"minero":
-			if roles["minero"]["level"] < POTENCIADOR_MAX_LEVEL:
-				buffer_minero += total_miner_production_per_second() * MANUAL_TAP_SECONDS
-				emit_signal("state_changed")
-		"ascensorista":
-			if roles["ascensorista"]["level"] < POTENCIADOR_MAX_LEVEL:
-				var move: float = min(buffer_minero, elevator_capacity_per_second() * MANUAL_TAP_SECONDS)
-				buffer_minero -= move
-				buffer_ascensorista += move
-				emit_signal("state_changed")
-		"recolector":
-			if roles["recolector"]["level"] < POTENCIADOR_MAX_LEVEL:
-				var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * MANUAL_TAP_SECONDS)
-				buffer_ascensorista -= convert
-				money += convert * current_multiplier()
-				emit_signal("state_changed")
-
-
-func potenciador_upgrade_cost(role_name: String) -> float:
-	var level = roles[role_name]["level"]
-	return POTENCIADOR_BASE_COST * pow(POTENCIADOR_COST_GROWTH, level - 1)
-
-
-func upgrade_role(role_name: String) -> bool:
+	if role_name == "minero":
+		return  # el Minero se trabaja piso por piso con tap_floor()
 	var role: Dictionary = roles[role_name]
-	if role["level"] >= POTENCIADOR_MAX_LEVEL:
+	if role.get("automated", false):
+		return
+	role["tap_level"] = int(role.get("tap_level", 0)) + 1
+	match role_name:
+		"ascensorista":
+			var move: float = min(buffer_minero, elevator_capacity_per_second() * MANUAL_TAP_SECONDS)
+			buffer_minero -= move
+			buffer_ascensorista += move
+		"recolector":
+			var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * MANUAL_TAP_SECONDS)
+			buffer_ascensorista -= convert
+			money += convert * current_multiplier()
+	emit_signal("state_changed")
+
+
+# ---------- Sorteo y obtención de potenciadores ----------
+
+func _roll_potenciador_level() -> int:
+	var r: float = _rng.randf() * 100.0
+	var acc := 0.0
+	for entry in POTENCIADOR_LEVEL_CHANCES:
+		acc += entry["chance"]
+		if r < acc:
+			return entry["level"]
+	return 1
+
+
+func _roll_potenciador(source_role: String) -> Dictionary:
+	var level := _roll_potenciador_level()
+	var type: String = POTENCIADOR_TYPES[_rng.randi() % POTENCIADOR_TYPES.size()]
+	var role_for_effect := ""
+	if type == "efecto":
+		role_for_effect = source_role if source_role != "" else ROLE_ORDER[_rng.randi() % ROLE_ORDER.size()]
+	return {"type": type, "level": level, "role": role_for_effect}
+
+
+# Se llama al tocar el botón "Obtener potenciador" de un piso del Minero.
+func claim_floor_potenciador(index: int) -> bool:
+	if index < 0 or index >= floors.size():
 		return false
-	var cost := potenciador_upgrade_cost(role_name)
-	if money < cost:
+	var f: Dictionary = floors[index]
+	if f.get("potenciador") != null:
 		return false
-	money -= cost
-	role["level"] += 1
+	if int(f.get("tap_level", 0)) < FLOOR_POTENCIADOR_THRESHOLD:
+		return false
+	var pot := _roll_potenciador("minero")
+	f["potenciador"] = pot
+	f["automated"] = true
+	inventory.append(pot.duplicate())
 	emit_signal("state_changed")
 	return true
 
+
+# Se llama al tocar el botón "Obtener potenciador" de Ascensorista o Recolector.
+func claim_role_potenciador(role_name: String) -> bool:
+	if role_name == "minero" or not roles.has(role_name):
+		return false
+	var role: Dictionary = roles[role_name]
+	if role.get("potenciador") != null:
+		return false
+	if int(role.get("tap_level", 0)) < ROLE_POTENCIADOR_THRESHOLD:
+		return false
+	var pot := _roll_potenciador(role_name)
+	role["potenciador"] = pot
+	role["automated"] = true
+	inventory.append(pot.duplicate())
+	emit_signal("state_changed")
+	return true
+
+
+# ---------- Almacén de potenciadores ----------
+
+func buy_potenciador() -> bool:
+	if money < POTENCIADOR_BUY_COST:
+		return false
+	money -= POTENCIADOR_BUY_COST
+	inventory.append(_roll_potenciador(""))
+	emit_signal("state_changed")
+	return true
+
+
+func use_potenciador(inventory_index: int) -> bool:
+	if inventory_index < 0 or inventory_index >= inventory.size():
+		return false
+	var pot: Dictionary = inventory[inventory_index]
+	var key: String = pot["type"]
+	if key == "efecto":
+		key = "efecto_" + String(pot["role"])
+	if not active_buffs.has(key):
+		return false
+	var table: Dictionary = POTENCIADOR_LEVELS[int(pot["level"])]
+	active_buffs[key] = {"active": true, "pct": table["pct"], "seconds_left": table["duration"]}
+	inventory.remove_at(inventory_index)
+	emit_signal("state_changed")
+	return true
+
+
+func potenciador_label(pot: Dictionary) -> String:
+	var names := {"descuento": "Descuento", "velocidad": "Velocidad", "efecto": "Efecto"}
+	var role_names := {"minero": "Minero", "ascensorista": "Ascensorista", "recolector": "Recolector"}
+	var base: String = "%s Nv.%d" % [names.get(pot["type"], pot["type"]), int(pot["level"])]
+	if pot["type"] == "efecto" and String(pot.get("role", "")) != "":
+		base += " (%s)" % role_names.get(pot["role"], pot["role"])
+	return base
+
+
+# ---------- Pisos ----------
 
 func unlock_floor(index: int) -> bool:
 	if index < 0 or index >= floors.size():
@@ -206,7 +382,7 @@ func unlock_floor(index: int) -> bool:
 		return false
 	if index > 0 and not floors[index - 1]["unlocked"]:
 		return false
-	var cost: float = floors[index]["unlock_cost"]
+	var cost: float = floors[index]["unlock_cost"] * floor_unlock_discount_multiplier()
 	if money < cost:
 		return false
 	money -= cost
@@ -236,6 +412,13 @@ func format_number(n: float) -> String:
 	return "%.2f%s" % [value, SUFFIXES[magnitude]]
 
 
+func format_seconds(total_seconds: float) -> String:
+	var s: int = max(0, int(ceil(total_seconds)))
+	var m: int = s / 60
+	var rem: int = s % 60
+	return "%d:%02d" % [m, rem]
+
+
 # ---------- Guardado local (para no perder progreso al cerrar la app) ----------
 
 func save_game() -> void:
@@ -243,6 +426,8 @@ func save_game() -> void:
 		"money": money,
 		"floors": floors,
 		"roles": roles,
+		"inventory": inventory,
+		"active_buffs": active_buffs,
 		"buffer_minero": buffer_minero,
 		"buffer_ascensorista": buffer_ascensorista,
 	}
@@ -263,10 +448,32 @@ func load_game() -> void:
 	var parsed = JSON.parse_string(content)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
+
 	money = parsed.get("money", money)
 	buffer_minero = parsed.get("buffer_minero", 0.0)
 	buffer_ascensorista = parsed.get("buffer_ascensorista", 0.0)
+	inventory = parsed.get("inventory", [])
+
 	if parsed.has("floors"):
-		floors = parsed["floors"]
+		var saved_floors: Array = parsed["floors"]
+		for i in range(min(saved_floors.size(), floors.size())):
+			var sf: Dictionary = saved_floors[i]
+			floors[i]["unlocked"] = sf.get("unlocked", floors[i]["unlocked"])
+			floors[i]["tap_level"] = sf.get("tap_level", 0)
+			floors[i]["automated"] = sf.get("automated", false)
+			floors[i]["potenciador"] = sf.get("potenciador", null)
+
 	if parsed.has("roles"):
-		roles = parsed["roles"]
+		var saved_roles: Dictionary = parsed["roles"]
+		for role_name in roles.keys():
+			if saved_roles.has(role_name):
+				var sr: Dictionary = saved_roles[role_name]
+				roles[role_name]["tap_level"] = sr.get("tap_level", 0)
+				roles[role_name]["automated"] = sr.get("automated", false)
+				roles[role_name]["potenciador"] = sr.get("potenciador", null)
+
+	if parsed.has("active_buffs"):
+		var saved_buffs: Dictionary = parsed["active_buffs"]
+		for key in active_buffs.keys():
+			if saved_buffs.has(key):
+				active_buffs[key] = saved_buffs[key]

@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-18] Fase 2 (parte 1) — Rediseño del sistema de automatización + potenciadores
+
+**Qué se hizo:**
+Antes de meter arte, el usuario pidió corregir la mecánica de automatización pensando ya en cómo se va a jugar con gráficos (tocar directamente al personaje, no un botón separado). Después de varias rondas de preguntas y ejemplos concretos del usuario, quedó definido y programado un sistema bastante distinto al de la Fase 1:
+
+- **Lo que se nivela para automatizar ya NO es "el potenciador del rol"** (como decía el GDD original) **sino el propio piso (Minero) o el propio rol (Ascensorista/Recolector)**, mediante clics manuales directos. Cada piso del Minero tiene su propio contador de nivel (sube con cada toque en ESE piso); Ascensorista y Recolector tienen un solo contador cada uno (no tienen pisos propios, pero automatizados atienden a los 50 pisos completos).
+- Al llegar a nivel 5, se habilita una casilla "Obtener potenciador" en ese piso/rol. Al reclamarla se sortea un potenciador (nivel 1-5 con probabilidades 50/30/16/3/1%, tipo al azar entre 3 tipos). **Con solo obtener CUALQUIER potenciador, ese piso/rol queda automatizado para siempre** — el nivel sorteado no afecta si automatiza o no.
+- El potenciador ganado se guarda en un **almacén/inventario**, no se aplica solo. El jugador también puede comprar potenciadores al azar con Dinero, o (más adelante, Fase 4) conseguirlos viendo anuncios.
+- Desde el almacén, el jugador elige cuándo "usar" un potenciador — activa un buff **temporal** (no permanente), con duración y fuerza según su nivel (tabla: nivel 1 = 2min/+50%, nivel 2 = 10min/+60%, nivel 3 = 15min/+65%, nivel 4 = 20min/+75%, nivel 5 = 30min/+85%).
+- Los 3 tipos de potenciador: **Descuento** (baja el costo de desbloquear pisos, efecto global), **Velocidad** (sube la velocidad de producción/transporte, efecto global), **Efecto** (sube la capacidad del rol específico que lo generó — Minero, Ascensorista o Recolector).
+
+**Decisiones/supuestos tomados por Claude, a falta de que el usuario los precisara (fáciles de ajustar después jugando):**
+- El tipo de potenciador (Descuento/Velocidad/Efecto) sale al azar en partes iguales (33% cada uno) — no especificado por el usuario.
+- Costo de comprar un potenciador al azar con Dinero: 200 (placeholder).
+- Si se usa un potenciador de una categoría que ya tiene un buff activo, el nuevo reemplaza al anterior (no se suman duraciones).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (reescrito: pisos con `tap_level`/`automated`/`potenciador`, roles simplificados a Ascensorista/Recolector, sorteo de potenciadores, almacén, buffs activos con timers, guardado/carga actualizados).
+- `game/scripts/Main.gd` (reescrito: pisos tocables individualmente, casillas de "Obtener potenciador", panel de almacén con botón "Usar" por ítem, resumen de buffs activos, botón de compra de potenciador y botón de "ver anuncio" deshabilitado para Fase 4).
+- `docs/GDD.md` (sección 3 reescrita con el nuevo diseño).
+
+**Cómo verificar:** jugar la versión Web (`https://mina-wiki-idle.gmdmerinot.workers.dev`) una vez publicada esta actualización — tocar pisos hasta nivel 5, reclamar potenciador, ver que el piso queda automático, usar el potenciador desde el almacén y ver el buff activo con su contador.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Falta pulir valores de balance (costo de compra de potenciador, si el tipo debería salir con otras probabilidades, etc.) — se ajusta jugando.
+- Sigue pendiente el arte 2D (lo próximo), y retomar el export a Android más adelante.
+
 ## [2026-08-18] Fase 1 (parte 5) — Publicación Web funcionando: confirmado por el usuario en su celular ✅
 
 **Qué se hizo:**
