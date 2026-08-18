@@ -27,6 +27,25 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Mina Wiki Idle Debug,O=WikiAplicaciones,C=PE"
 
+      - name: Usar ruta absoluta del keystore en el preset de exportación
+        run: sed -i "s#~/.android/debug.keystore#${HOME}/.android/debug.keystore#" game/export_presets.cfg
+
+      - name: Ubicar y preparar plantillas de exportación de Godot
+        run: |
+          DEST=~/.local/share/godot/export_templates
+          mkdir -p "$DEST"
+          if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
+            SRC=/root/.local/share/godot/export_templates/4.3.stable
+          else
+            SRC=$(find / -maxdepth 8 -type d -name "4.3.stable" -path "*export_templates*" 2>/dev/null | head -1)
+          fi
+          if [ -z "$SRC" ]; then
+            echo "::error::No se encontraron plantillas de exportación de Godot en la imagen."
+            exit 1
+          fi
+          echo "Copiando plantillas desde: $SRC"
+          cp -r "$SRC" "$DEST/"
+
       - name: Importar proyecto (genera caché de Godot)
         run: godot --headless --path game --import
 
