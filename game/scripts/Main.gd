@@ -122,6 +122,28 @@ func _show_splash_screen() -> void:
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	splash.add_child(bg)
 
+	# Si mientras el juego estaba cerrado se acumuló ganancia inactiva
+	# (ver GameManager._apply_offline_earnings), se avisa acá — es el
+	# primer momento en que el jugador ve la pantalla, antes de tocar "Jugar".
+	if GameManager.last_offline_earnings > 0.0:
+		var offline_lbl := Label.new()
+		offline_lbl.text = "Mientras no estabas (%s) ganaste %s" % [
+			_format_offline_duration(GameManager.last_offline_seconds),
+			GameManager.format_number(GameManager.last_offline_earnings),
+		]
+		offline_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		offline_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		offline_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+		offline_lbl.anchor_left = 0.5
+		offline_lbl.anchor_right = 0.5
+		offline_lbl.anchor_top = 1.0
+		offline_lbl.anchor_bottom = 1.0
+		offline_lbl.offset_left = -160
+		offline_lbl.offset_right = 160
+		offline_lbl.offset_top = -170
+		offline_lbl.offset_bottom = -120
+		splash.add_child(offline_lbl)
+
 	var play_btn := Button.new()
 	play_btn.text = "Jugar"
 	play_btn.icon = ICON_PICKAXE
@@ -527,6 +549,15 @@ func _reconnect_button(btn: Button, callable: Callable) -> void:
 	for c in btn.pressed.get_connections():
 		btn.pressed.disconnect(c["callable"])
 	btn.pressed.connect(callable)
+
+
+func _format_offline_duration(seconds: float) -> String:
+	var total_min: int = int(seconds) / 60
+	var hours: int = total_min / 60
+	var minutes: int = total_min % 60
+	if hours > 0:
+		return "%dh %dm" % [hours, minutes]
+	return "%dm" % max(1, minutes)
 
 
 func _make_icon(tex: Texture2D) -> TextureRect:

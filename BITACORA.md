@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 3 (parte 1) — Ganancia inactiva real (offline)
+
+**Qué se hizo:**
+Primer punto de la lista de sistemas no visuales. Hasta ahora, si el jugador cerraba el juego, la producción se detenía por completo hasta volver a abrirlo — no había "ganancia inactiva" real, algo básico en un juego idle. Ahora:
+- Al guardar (cada 10 seg, y al cerrar la app), se guarda también la hora exacta.
+- Al volver a abrir el juego, se calcula cuánto tiempo pasó desde ese guardado y se cobra esa producción de una sola vez — **solo si la mina está 100% automatizada** (mismo "cuello de botella" Minero→Ascensorista→Recolector que ya limitaba la producción en vivo).
+- Tiene un tope de **8 horas** (para no romper el balance si alguien deja el juego cerrado una semana) y un mínimo de 30 segundos (para no mostrar el aviso si recién cerró y volvió a abrir).
+- Si había un potenciador temporal activo (Descuento/Velocidad/Efecto) y ya se hubiera vencido durante ese tiempo, se descuenta también — no sigue activo "gratis" al volver.
+- La pantalla de inicio (splash, ver entrada anterior) ahora muestra el aviso "Mientras no estabas (Xh Ym) ganaste $Y" arriba del botón "Jugar", cuando corresponde.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`last_save_time` en el guardado, nueva función `_apply_offline_earnings()` llamada al final de `load_game()`)
+- `game/scripts/Main.gd` (aviso de ganancia inactiva agregado a `_show_splash_screen()`, nueva función `_format_offline_duration()`)
+
+**Cómo verificar:** jugar un rato con todo automatizado, cerrar la pestaña/app, esperar unos minutos, volver a abrir — la pantalla de inicio debería mostrar cuánto se ganó mientras tanto, y el dinero ya debería reflejarlo.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Sigue el punto 3: sistema de prestigio (según el GDD, "reiniciar una mina agotada a cambio de bonificaciones permanentes" — moneda de prestigio: Cristales). AdMob real y guardado en la nube quedan pendientes de que el usuario aporte cuentas/decisiones (ver aviso de la entrada de Fase 2 parte 6).
+
 ## [2026-08-19] Fase 2 (parte 10) — Pantalla de inicio (splash) con el nombre del juego
 
 **Qué se hizo:**

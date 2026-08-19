@@ -58,6 +58,13 @@ const AD_BOOST_DURATION := 30.0 * 60.0    # 30 minutos
 const SAVE_PATH := "user://mina_wiki_idle_save.json"
 const AUTOSAVE_INTERVAL := 10.0
 
+# ---------- Ganancia inactiva (offline) ----------
+# Tope de horas que se pagan de una sola vez al volver a abrir el juego —
+# sin esto, dejar el juego cerrado una semana pagaría una semana entera de
+# golpe, lo cual rompe el balance. Es un valor típico de juegos idle.
+const OFFLINE_EARNINGS_CAP_SECONDS := 8.0 * 3600.0
+const OFFLINE_EARNINGS_MIN_SECONDS := 30.0  # por debajo de esto ni se avisa (recién cerró y volvió a abrir)
+
 const SUFFIXES := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc",
 	"UDc", "DDc", "TDc", "QaDc", "QiDc", "SxDc", "SpDc", "OcDc", "NoDc"]
 
@@ -87,6 +94,12 @@ var buffer_ascensorista: float = 0.0  # material arriba esperando al recolector
 
 var ad_boost_active: bool = false
 var ad_boost_seconds_left: float = 0.0
+
+# Resultado del último cálculo de ganancia inactiva (se llena en load_game(),
+# lo lee Main.gd una sola vez al arrancar para mostrarlo en la pantalla de
+# inicio). No se guarda en el archivo — es solo para avisar esta vez.
+var last_offline_earnings: float = 0.0
+var last_offline_seconds: float = 0.0
 
 var _autosave_accum: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -510,6 +523,7 @@ func save_game() -> void:
 		"active_buffs": active_buffs,
 		"buffer_minero": buffer_minero,
 		"buffer_ascensorista": buffer_ascensorista,
+		"last_save_time": Time.get_unix_time_from_system(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -557,3 +571,38 @@ func load_game() -> void:
 		for key in active_buffs.keys():
 			if saved_buffs.has(key):
 				active_buffs[key] = saved_buffs[key]
+
+	_apply_offline_earnings(parsed.get("last_save_time", 0.0))
+
+
+# Calcula cuánto tiempo pasó desde el último guardado y lo cobra de una sola
+# vez, como si el juego hubiera estado corriendo solo (respeta el mismo
+# "cuello de botella" que ya limita la producción en vivo). Primero descuenta
+# ese tiempo de los potenciadores activos — si ya se habrían vencido estando
+# offline, no siguen sumando cuando volvés.
+func _apply_offline_earnings(last_save_time: float) -> void:
+	last_offline_earnings = 0.0
+	last_offline_seconds = 0.0
+	if last_save_time <= 0.0:
+		return
+	var now := Time.get_unix_time_from_system()
+	var elapsed: float = now - last_save_time
+	if elapsed < OFFLINE_EARNINGS_MIN_SECONDS:
+		return
+	elapsed = min(elapsed, OFFLINE_EARNINGS_CAP_SECONDS)
+
+	for key in active_buffs.keys():
+		var buff: Dictionary = active_buffs[key]
+		if buff["active"]:
+			buff["seconds_left"] -= elapsed
+			if buff["seconds_left"] <= 0.0:
+				buff["active"] = false
+				buff["seconds_left"] = 0.0
+
+	if not is_fully_automatic():
+		return
+	var earnings: float = estimated_rate_per_second() * elapsed
+	if earnings > 0.0:
+		money += earnings
+		last_offline_earnings = earnings
+		last_offline_seconds = elapsed
