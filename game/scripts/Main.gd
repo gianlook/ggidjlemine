@@ -36,6 +36,9 @@ const ICON_TV := preload("res://assets/icons/tv.svg")
 const ICON_LOCK := preload("res://assets/icons/lock.svg")
 const ICON_DICE := preload("res://assets/icons/dice.svg")
 const ICON_SPARKLE := preload("res://assets/icons/sparkle.svg")
+const ICON_POT_DESCUENTO := preload("res://assets/icons/pot_descuento.svg")
+const ICON_POT_VELOCIDAD := preload("res://assets/icons/pot_velocidad.svg")
+const ICON_POT_EFECTO := preload("res://assets/icons/pot_efecto.svg")
 
 # ---------- Animación (Fase 2.5) ----------
 const ROW_HEIGHT := 168.0
@@ -493,6 +496,20 @@ func _make_icon(tex: Texture2D) -> TextureRect:
 	return icon
 
 
+# Cada tipo de potenciador (Descuento/Velocidad/Efecto) tiene su propio
+# dibujo, para distinguirlos de un vistazo en las listas del almacén.
+func _icon_for_potenciador(pot: Dictionary) -> Texture2D:
+	match pot["type"]:
+		"descuento":
+			return ICON_POT_DESCUENTO
+		"velocidad":
+			return ICON_POT_VELOCIDAD
+		"efecto":
+			return ICON_POT_EFECTO
+		_:
+			return ICON_SPARKLE
+
+
 func _refresh_floors() -> void:
 	for child in floors_container.get_children():
 		child.queue_free()
@@ -849,7 +866,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		row.add_child(_make_icon(ICON_SPARKLE))
+		row.add_child(_make_icon(_icon_for_potenciador(pot)))
 		var lbl := Label.new()
 		lbl.text = GameManager.potenciador_label(pot)
 		row.add_child(lbl)
@@ -890,7 +907,7 @@ func _fill_general_popup(container: VBoxContainer) -> void:
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		row.add_child(_make_icon(ICON_SPARKLE))
+		row.add_child(_make_icon(_icon_for_potenciador(pot)))
 		var lbl := Label.new()
 		lbl.text = GameManager.potenciador_label(pot)
 		row.add_child(lbl)
