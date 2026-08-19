@@ -39,6 +39,8 @@ El usuario probó la versión animada en su celular (no en el navegador de escri
 - El comentario de "los movimientos son poco animados" puede deberse en parte a que todo lo demás estaba visualmente roto — conviene revisarlo de nuevo una vez confirmado el arreglo del layout, y si sigue sintiéndose poco, agrandar más el "bailecito" del Minero o la pausa del Ascensorista en cada piso.
 - Se notó también que los emojis (⚡✖️🎁, etc.) no siempre se ven bien en celular (aparecen como cuadraditos) — es una limitación del texto/emoji como ícono placeholder; se resuelve más adelante con íconos propios dibujados, no es urgente.
 
+**Bug nuevo encontrado (mismo día):** con el arreglo de arriba ya publicado, el usuario reportó que el piso 1 no dejaba tocar "Trabajar" — el fondo y el personaje se veían, pero no aparecía nada de texto ni el botón. Causa probable: el `clip_contents = true` que se agregó como "red de seguridad" contra el desborde de texto terminó recortando de más, tapando la tarjeta de texto entera (no solo el sobrante). Se sacó — ya no hacía falta, porque subir `ROW_HEIGHT` a 168 le da lugar de sobra al contenido sin necesitar el recorte.
+
 ## [2026-08-18] Fase 2 (parte 4) — Primeras animaciones: Ascensorista y Recolector en movimiento, 50→30 pisos
 
 **Qué se hizo:**

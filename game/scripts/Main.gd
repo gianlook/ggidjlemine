@@ -404,9 +404,6 @@ func _build_floor_row(i: int) -> Control:
 
 	var row := Control.new()
 	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
-	# Red de seguridad: si algún texto largo pidiera más espacio del que hay,
-	# que se recorte en vez de desbordarse encima del piso de abajo.
-	row.clip_contents = true
 
 	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
