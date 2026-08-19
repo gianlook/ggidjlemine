@@ -65,6 +65,13 @@ const AUTOSAVE_INTERVAL := 10.0
 const OFFLINE_EARNINGS_CAP_SECONDS := 8.0 * 3600.0
 const OFFLINE_EARNINGS_MIN_SECONDS := 30.0  # por debajo de esto ni se avisa (recién cerró y volvió a abrir)
 
+# ---------- Prestigio ----------
+# Según el GDD: al "agotar" la mina (acá: tenerla 100% automatizada), se puede
+# reiniciar su progreso a cambio de Cristales — moneda de prestigio que da un
+# bono PERMANENTE de producción, y se mantiene entre reinicios.
+const PRESTIGE_MONEY_PER_CRYSTAL := 1000000.0  # placeholder, se ajusta jugando
+const PRESTIGE_PCT_PER_CRYSTAL := 2.0          # +2% de producción global por cristal
+
 const SUFFIXES := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc",
 	"UDc", "DDc", "TDc", "QaDc", "QiDc", "SxDc", "SpDc", "OcDc", "NoDc"]
 
@@ -72,6 +79,16 @@ const ROLE_ORDER := ["minero", "ascensorista", "recolector"]
 
 # ---------- Estado ----------
 var money: float = 0.0
+
+# Total histórico ganado en esta "corrida" de la mina — a diferencia de
+# `money`, nunca baja al gastar. Sirve de base para calcular el prestigio
+# (cuánto se produjo en total, no cuánto queda sin gastar).
+var total_money_earned: float = 0.0
+
+# Moneda de prestigio (Cristales). No se pierde al reiniciar la mina — es lo
+# que se conserva a propósito.
+var crystals: float = 0.0
+
 var floors: Array = []
 
 # Ascensorista y Recolector: un solo rol cada uno (no tienen pisos propios),
@@ -164,7 +181,7 @@ func _process(delta: float) -> void:
 		var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * delta)
 		if convert > 0.0:
 			buffer_ascensorista -= convert
-			money += convert * current_multiplier()
+			_add_money(convert * current_multiplier())
 
 	_autosave_accum += delta
 	if _autosave_accum >= AUTOSAVE_INTERVAL:
@@ -217,7 +234,13 @@ func floor_unlock_discount_multiplier() -> float:
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name)
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier()
+
+
+# Bono permanente por Cristales — a diferencia de los potenciadores, nunca
+# se vence ni se pierde (solo crece al prestigiar de nuevo).
+func prestige_multiplier() -> float:
+	return 1.0 + crystals * PRESTIGE_PCT_PER_CRYSTAL / 100.0
 
 
 # Bono PERMANENTE del potenciador instalado en un piso (no confundir con los
@@ -263,6 +286,14 @@ func collector_capacity_per_second() -> float:
 
 func current_multiplier() -> float:
 	return AD_BOOST_MULTIPLIER if ad_boost_active else 1.0
+
+
+# Único punto por donde entra dinero — así `total_money_earned` (base del
+# prestigio) queda siempre correcto sin tener que acordarse de sumarlo
+# manualmente en cada lugar donde se gana plata.
+func _add_money(amount: float) -> void:
+	money += amount
+	total_money_earned += amount
 
 
 func estimated_rate_per_second() -> float:
@@ -311,7 +342,7 @@ func tap_role(role_name: String) -> void:
 		"recolector":
 			var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * MANUAL_TAP_SECONDS)
 			buffer_ascensorista -= convert
-			money += convert * current_multiplier()
+			_add_money(convert * current_multiplier())
 	emit_signal("state_changed")
 
 
@@ -490,6 +521,44 @@ func activate_ad_boost() -> void:
 	emit_signal("state_changed")
 
 
+# ---------- Prestigio ----------
+
+# Cuántos Cristales se ganarían prestigiando AHORA MISMO, sin hacerlo todavía
+# (para mostrarlo en la interfaz antes de que el jugador confirme).
+func prestige_potential_crystals() -> int:
+	return int(floor(sqrt(total_money_earned / PRESTIGE_MONEY_PER_CRYSTAL)))
+
+
+# "Agotada" = 100% automatizada. Recién ahí tiene sentido reiniciarla:
+# antes de eso, reiniciar solo haría perder progreso sin ganar nada útil.
+func can_prestige() -> bool:
+	return is_fully_automatic() and prestige_potential_crystals() >= 1
+
+
+# Reinicia la mina (pisos, roles, inventario, buffs, dinero de esta corrida)
+# y entrega los Cristales ganados, que quedan para siempre como bono
+# permanente de producción (ver prestige_multiplier()).
+func do_prestige() -> bool:
+	if not can_prestige():
+		return false
+	crystals += prestige_potential_crystals()
+
+	money = 0.0
+	total_money_earned = 0.0
+	buffer_minero = 0.0
+	buffer_ascensorista = 0.0
+	inventory.clear()
+	ad_boost_active = false
+	ad_boost_seconds_left = 0.0
+	_init_floors()
+	_init_active_buffs()
+	roles["ascensorista"] = {"tap_level": 0, "automated": false, "potenciador": null}
+	roles["recolector"] = {"tap_level": 0, "automated": false, "potenciador": null}
+
+	emit_signal("state_changed")
+	return true
+
+
 # ---------- Formato de números grandes (90.4as -> aquí 90.4K, etc.) ----------
 
 func format_number(n: float) -> String:
@@ -517,6 +586,8 @@ func format_seconds(total_seconds: float) -> String:
 func save_game() -> void:
 	var data := {
 		"money": money,
+		"total_money_earned": total_money_earned,
+		"crystals": crystals,
 		"floors": floors,
 		"roles": roles,
 		"inventory": inventory,
@@ -544,6 +615,8 @@ func load_game() -> void:
 		return
 
 	money = parsed.get("money", money)
+	total_money_earned = parsed.get("total_money_earned", money)
+	crystals = parsed.get("crystals", 0.0)
 	buffer_minero = parsed.get("buffer_minero", 0.0)
 	buffer_ascensorista = parsed.get("buffer_ascensorista", 0.0)
 	inventory = parsed.get("inventory", [])
@@ -603,6 +676,6 @@ func _apply_offline_earnings(last_save_time: float) -> void:
 		return
 	var earnings: float = estimated_rate_per_second() * elapsed
 	if earnings > 0.0:
-		money += earnings
+		_add_money(earnings)
 		last_offline_earnings = earnings
 		last_offline_seconds = elapsed

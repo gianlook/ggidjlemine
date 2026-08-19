@@ -40,6 +40,7 @@ const ICON_SPARKLE := preload("res://assets/icons/sparkle.svg")
 const ICON_POT_DESCUENTO := preload("res://assets/icons/pot_descuento.svg")
 const ICON_POT_VELOCIDAD := preload("res://assets/icons/pot_velocidad.svg")
 const ICON_POT_EFECTO := preload("res://assets/icons/pot_efecto.svg")
+const ICON_CRYSTAL := preload("res://assets/icons/crystal.svg")
 
 # ---------- Animación (Fase 2.5) ----------
 const ROW_HEIGHT := 168.0
@@ -66,6 +67,7 @@ const MINER_CYCLE_SECONDS := MINER_WORK_SECONDS + MINER_WALK_SECONDS + MINER_DEP
 
 var money_label: Label
 var rate_label: Label
+var crystals_label: Label
 var ad_boost_button: Button
 var buffs_label: Label
 
@@ -318,6 +320,12 @@ func _build_ui() -> void:
 	hud.add_child(money_label)
 	hud.add_child(rate_label)
 
+	crystals_label = Label.new()
+	crystals_label.text = "0"
+	crystals_label.tooltip_text = "Cristales (prestigio)"
+	hud.add_child(_make_icon(ICON_CRYSTAL))
+	hud.add_child(crystals_label)
+
 	var almacen_btn := Button.new()
 	almacen_btn.icon = ICON_BACKPACK
 	almacen_btn.tooltip_text = "Almacén de potenciadores"
@@ -336,6 +344,12 @@ func _build_ui() -> void:
 	ad_boost_button.icon = ICON_TV
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
+
+	var prestige_btn := Button.new()
+	prestige_btn.text = "Prestigio: reiniciar la mina por Cristales"
+	prestige_btn.icon = ICON_CRYSTAL
+	prestige_btn.pressed.connect(func(): _open_prestige_popup())
+	root.add_child(prestige_btn)
 
 	root.add_child(HSeparator.new())
 	root.add_child(_build_role_panel("minero"))
@@ -450,6 +464,7 @@ func _build_floors_section() -> ScrollContainer:
 # sin arriesgar que se pierda un clic en curso.
 func _refresh_labels() -> void:
 	money_label.text = "Dinero: %s" % GameManager.format_number(GameManager.money)
+	crystals_label.text = GameManager.format_number(GameManager.crystals)
 
 	if GameManager.is_fully_automatic():
 		var rate: float = GameManager.estimated_rate_per_second()
@@ -894,6 +909,59 @@ func _open_general_popup() -> void:
 	_open_popup("Almacén de potenciadores", func(container):
 		_fill_general_popup(container)
 	)
+
+
+func _open_prestige_popup() -> void:
+	_open_popup("Prestigio", func(container):
+		_fill_prestige_popup(container)
+	)
+
+
+# Popup de prestigio: explica el trato (reiniciar la mina a cambio de
+# Cristales, que dan un bono permanente para siempre) y deja confirmar
+# solo cuando conviene (mina 100% automatizada y al menos 1 Cristal a ganar).
+func _fill_prestige_popup(container: VBoxContainer) -> void:
+	var bonus_lbl := Label.new()
+	bonus_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	bonus_lbl.text = "Tenés %s Cristales — bono permanente actual: +%.0f%% de producción en toda la mina." % [
+		GameManager.format_number(GameManager.crystals),
+		(GameManager.prestige_multiplier() - 1.0) * 100.0,
+	]
+	container.add_child(bonus_lbl)
+
+	container.add_child(HSeparator.new())
+
+	var explain_lbl := Label.new()
+	explain_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	explain_lbl.text = "Prestigiar reinicia la mina (pisos, roles, potenciadores y el dinero de esta corrida) a cambio de Cristales — que quedan para siempre y suben el bono permanente de arriba. Solo tiene sentido cuando ya tenés la mina 100% automatizada."
+	container.add_child(explain_lbl)
+
+	container.add_child(HSeparator.new())
+
+	var potential := GameManager.prestige_potential_crystals()
+	var status_lbl := Label.new()
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+
+	var confirm_btn := Button.new()
+	confirm_btn.text = "Prestigiar ahora (+%d Cristales)" % potential
+	confirm_btn.icon = ICON_CRYSTAL
+
+	if not GameManager.is_fully_automatic():
+		status_lbl.text = "Todavía falta automatizar toda la mina para poder prestigiar."
+		confirm_btn.disabled = true
+	elif potential < 1:
+		status_lbl.text = "Todavía no acumulaste suficiente producción total para ganar ni 1 Cristal. Seguí jugando un poco más."
+		confirm_btn.disabled = true
+	else:
+		status_lbl.text = "Vas a ganar %d Cristales." % potential
+		confirm_btn.disabled = false
+
+	container.add_child(status_lbl)
+	confirm_btn.pressed.connect(func():
+		if GameManager.do_prestige():
+			_close_popup()
+	)
+	container.add_child(confirm_btn)
 
 
 # Popup de "instalar" — solo potenciadores de tipo Efecto que apliquen a este

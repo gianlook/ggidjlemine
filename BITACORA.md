@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 3 (parte 2) — Sistema de prestigio (Cristales)
+
+**Qué se hizo:**
+Según el GDD: "reiniciar una mina agotada a cambio de bonificaciones permanentes". Se implementó la versión de una mina (la de Carbón, hoy la única que existe) — cuando el sistema de minas múltiples esté armado (punto 2 pendiente), este mismo mecanismo se puede reutilizar por mina.
+
+- Nueva moneda: **Cristales**, que a diferencia del Dinero **nunca se pierde** al reiniciar — es justamente lo que se conserva.
+- Botón "Prestigio" (nuevo, debajo del de anuncio simulado) abre un popup que explica el trato, muestra cuántos Cristales se ganarían ahora mismo, y solo deja confirmar cuando **la mina está 100% automatizada** y hay al menos 1 Cristal para ganar (si no, explica qué falta).
+- Al confirmar: se reinician pisos, roles, potenciadores, inventario y el dinero de esta corrida — pero los Cristales ganados quedan para siempre y dan un **bono permanente de +2% de producción por Cristal**, aplicado a toda la mina (Minero, Ascensorista y Recolector).
+- Los Cristales se calculan en base a la producción TOTAL histórica de la corrida (no el dinero que te queda sin gastar), así que gastar plata en desbloquear pisos no perjudica el prestigio.
+- Se guardan/cargan correctamente entre sesiones.
+
+**Archivos afectados:**
+- `game/assets/icons/crystal.svg` (nuevo)
+- `game/scripts/GameManager.gd` (`total_money_earned`, `crystals`, `_add_money()` centraliza toda ganancia de dinero, `prestige_multiplier()`, `prestige_potential_crystals()`, `can_prestige()`, `do_prestige()`, guardado/cargado de los campos nuevos)
+- `game/scripts/Main.gd` (contador de Cristales en el HUD, botón "Prestigio", popup `_fill_prestige_popup()`)
+
+**Cómo verificar:** jugar hasta automatizar toda la mina (los 30 pisos + Ascensorista + Recolector), tocar "Prestigio" — debería mostrar cuántos Cristales tocan; al confirmar, la mina se reinicia pero el contador de Cristales (arriba, al lado del dinero) no baja, y la producción sale un poco más rápida que antes de prestigiar.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Los valores del prestigio (1 Cristal cada 1.000.000 de Dinero producido, +2% por Cristal) son placeholder — se ajustan jugando, igual que el resto del balance del juego.
+- Queda pendiente lo que sí necesita al usuario: AdMob real (cuenta + IDs) y guardado en la nube (decidir servicio). También sigue pendiente el punto 2 completo (selección de mina, paletas Cobre/Plata) — ahora que el prestigio ya existe, tiene más sentido retomarlo cuando se decida cómo se relacionan las 3 minas entre sí.
+
 ## [2026-08-19] Fase 3 (parte 1) — Ganancia inactiva real (offline)
 
 **Qué se hizo:**
