@@ -11,11 +11,6 @@ const ROLE_NAMES := {
 	"ascensorista": "Ascensorista",
 	"recolector": "Recolector",
 }
-const ROLE_ICONS := {
-	"minero": "⛏",
-	"ascensorista": "🛗",
-	"recolector": "📦",
-}
 const SINGLE_ROLE_ORDER := ["ascensorista", "recolector"]
 
 # ---------- Arte (Fase 2) ----------
@@ -31,6 +26,16 @@ const ROLE_TEXTURES := {
 	"ascensorista": TEX_ASCENSORISTA,
 	"recolector": TEX_RECOLECTOR,
 }
+
+# ---------- Íconos (reemplazan emoji, que no se ven igual en todos los celulares) ----------
+const ICON_PICKAXE := preload("res://assets/icons/pickaxe.svg")
+const ICON_GIFT := preload("res://assets/icons/gift.svg")
+const ICON_SWAP := preload("res://assets/icons/swap.svg")
+const ICON_BACKPACK := preload("res://assets/icons/backpack.svg")
+const ICON_TV := preload("res://assets/icons/tv.svg")
+const ICON_LOCK := preload("res://assets/icons/lock.svg")
+const ICON_DICE := preload("res://assets/icons/dice.svg")
+const ICON_SPARKLE := preload("res://assets/icons/sparkle.svg")
 
 # ---------- Animación (Fase 2.5) ----------
 const ROW_HEIGHT := 168.0
@@ -157,6 +162,8 @@ func _build_theme() -> Theme:
 	t.set_color("font_pressed_color", "Button", amber)
 	t.set_color("font_disabled_color", "Button", Color(paper.r, paper.g, paper.b, 0.4))
 	t.set_font_size("font_size", "Button", 15)
+	t.set_constant("icon_max_width", "Button", 20)
+	t.set_constant("h_separation", "Button", 8)
 
 	t.set_color("font_color", "Label", paper)
 
@@ -211,7 +218,7 @@ func _build_ui() -> void:
 	hud.add_child(rate_label)
 
 	var almacen_btn := Button.new()
-	almacen_btn.text = "🎒"
+	almacen_btn.icon = ICON_BACKPACK
 	almacen_btn.tooltip_text = "Almacén de potenciadores"
 	almacen_btn.pressed.connect(func(): _open_general_popup())
 	hud.add_child(almacen_btn)
@@ -224,7 +231,8 @@ func _build_ui() -> void:
 	root.add_child(buffs_label)
 
 	ad_boost_button = Button.new()
-	ad_boost_button.text = "📺 Ver anuncio (simulado): x2 ganancia 30 min"
+	ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
+	ad_boost_button.icon = ICON_TV
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
 
@@ -255,7 +263,7 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 	header.add_child(icon)
 
 	var title := Label.new()
-	title.text = "%s %s" % [ROLE_ICONS[role_name], ROLE_NAMES[role_name]]
+	title.text = ROLE_NAMES[role_name]
 	title.add_theme_font_size_override("font_size", 20)
 	header.add_child(title)
 
@@ -271,7 +279,8 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 		panel.add_child(action_btn)
 
 		var change_btn := Button.new()
-		change_btn.text = "🔄 Cambiar potenciador"
+		change_btn.text = "Cambiar potenciador"
+		change_btn.icon = ICON_SWAP
 		change_btn.pressed.connect(func(): _open_role_popup(role_name))
 		role_change_buttons[role_name] = change_btn
 		panel.add_child(change_btn)
@@ -350,10 +359,10 @@ func _refresh_labels() -> void:
 	buffs_label.text = _active_buffs_summary()
 
 	if GameManager.ad_boost_active:
-		ad_boost_button.text = "⚡ x2 activo (%s restantes)" % GameManager.format_seconds(GameManager.ad_boost_seconds_left)
+		ad_boost_button.text = "x2 activo (%s restantes)" % GameManager.format_seconds(GameManager.ad_boost_seconds_left)
 		ad_boost_button.disabled = true
 	else:
-		ad_boost_button.text = "📺 Ver anuncio (simulado): x2 ganancia 30 min"
+		ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
 		ad_boost_button.disabled = false
 
 
@@ -375,11 +384,11 @@ func _refresh_ui() -> void:
 func _active_buffs_summary() -> String:
 	var parts: Array = []
 	var display_names := {
-		"descuento": "💸 Descuento",
-		"velocidad": "⚡ Velocidad",
-		"efecto_minero": "✖️ Efecto Minero",
-		"efecto_ascensorista": "✖️ Efecto Ascensorista",
-		"efecto_recolector": "✖️ Efecto Recolector",
+		"descuento": "Descuento",
+		"velocidad": "Velocidad",
+		"efecto_minero": "Efecto Minero",
+		"efecto_ascensorista": "Efecto Ascensorista",
+		"efecto_recolector": "Efecto Recolector",
 	}
 	for key in ["descuento", "velocidad", "efecto_minero", "efecto_ascensorista", "efecto_recolector"]:
 		var buff: Dictionary = GameManager.active_buffs[key]
@@ -411,9 +420,9 @@ func _refresh_single_role_panel(role_name: String) -> void:
 	if role.get("automated", false):
 		var pot = role.get("potenciador")
 		if pot == null:
-			status.text = "✅ Automático — sin potenciador instalado"
+			status.text = "Automático — sin potenciador instalado"
 		else:
-			status.text = "✅ Automático — %s" % GameManager.potenciador_label(pot)
+			status.text = "Automático — %s" % GameManager.potenciador_label(pot)
 		action_btn.visible = false
 		change_btn.visible = true
 		return
@@ -425,11 +434,13 @@ func _refresh_single_role_panel(role_name: String) -> void:
 
 	if tap_level >= threshold:
 		status.text = "Nivel %d — ¡listo para obtener potenciador!" % tap_level
-		action_btn.text = "🎁 Obtener potenciador"
+		action_btn.text = "Obtener potenciador"
+		action_btn.icon = ICON_GIFT
 		_reconnect_button(action_btn, func(): GameManager.claim_role_potenciador(role_name))
 	else:
 		status.text = "Nivel %d/%d — modo manual (toca 'Trabajar')" % [tap_level, threshold]
-		action_btn.text = "%s Trabajar" % ROLE_ICONS[role_name]
+		action_btn.text = "Trabajar"
+		action_btn.icon = ICON_PICKAXE
 		_reconnect_button(action_btn, func(): GameManager.tap_role(role_name))
 
 
@@ -437,6 +448,15 @@ func _reconnect_button(btn: Button, callable: Callable) -> void:
 	for c in btn.pressed.get_connections():
 		btn.pressed.disconnect(c["callable"])
 	btn.pressed.connect(callable)
+
+
+func _make_icon(tex: Texture2D) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = tex
+	icon.custom_minimum_size = Vector2(20, 20)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	return icon
 
 
 func _refresh_floors() -> void:
@@ -530,6 +550,7 @@ func _build_floor_row(i: int) -> Control:
 		inner.add_child(label)
 		var unlock_btn := Button.new()
 		unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier())
+		unlock_btn.icon = ICON_LOCK
 		unlock_btn.disabled = GameManager.money < f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
 		var idx := i
 		unlock_btn.pressed.connect(func(): GameManager.unlock_floor(idx))
@@ -541,10 +562,11 @@ func _build_floor_row(i: int) -> Control:
 		if pot == null:
 			label.text = "Piso %d — produce %s/seg — sin potenciador instalado" % [i + 1, GameManager.format_number(f["production"])]
 		else:
-			label.text = "Piso %d — produce %s/seg — ✅ %s" % [i + 1, GameManager.format_number(f["production"]), GameManager.potenciador_label(pot)]
+			label.text = "Piso %d — produce %s/seg — %s" % [i + 1, GameManager.format_number(f["production"]), GameManager.potenciador_label(pot)]
 		inner.add_child(label)
 		var change_btn := Button.new()
-		change_btn.text = "🔄 Cambiar potenciador"
+		change_btn.text = "Cambiar potenciador"
+		change_btn.icon = ICON_SWAP
 		var idx4 := i
 		change_btn.pressed.connect(func(): _open_floor_popup(idx4))
 		inner.add_child(change_btn)
@@ -557,13 +579,15 @@ func _build_floor_row(i: int) -> Control:
 
 	if tap_level >= threshold:
 		var claim_btn := Button.new()
-		claim_btn.text = "🎁 Obtener potenciador"
+		claim_btn.text = "Obtener potenciador"
+		claim_btn.icon = ICON_GIFT
 		var idx2 := i
 		claim_btn.pressed.connect(func(): GameManager.claim_floor_potenciador(idx2))
 		inner.add_child(claim_btn)
 	else:
 		var work_btn := Button.new()
-		work_btn.text = "⛏ Trabajar"
+		work_btn.text = "Trabajar"
+		work_btn.icon = ICON_PICKAXE
 		var idx3 := i
 		work_btn.pressed.connect(func(): GameManager.tap_floor(idx3))
 		inner.add_child(work_btn)
@@ -731,19 +755,19 @@ func _close_popup() -> void:
 
 
 func _open_floor_popup(floor_index: int) -> void:
-	_open_popup("⛏ Piso %d — Minero" % (floor_index + 1), func(container):
+	_open_popup("Piso %d — Minero" % (floor_index + 1), func(container):
 		_fill_install_popup(container, "minero", floor_index)
 	)
 
 
 func _open_role_popup(role_name: String) -> void:
-	_open_popup("%s %s" % [ROLE_ICONS[role_name], ROLE_NAMES[role_name]], func(container):
+	_open_popup(ROLE_NAMES[role_name], func(container):
 		_fill_install_popup(container, role_name, -1)
 	)
 
 
 func _open_general_popup() -> void:
-	_open_popup("🎒 Almacén de potenciadores", func(container):
+	_open_popup("Almacén de potenciadores", func(container):
 		_fill_general_popup(container)
 	)
 
@@ -791,8 +815,9 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.add_child(_make_icon(ICON_SPARKLE))
 		var lbl := Label.new()
-		lbl.text = "✨ %s" % GameManager.potenciador_label(pot)
+		lbl.text = GameManager.potenciador_label(pot)
 		row.add_child(lbl)
 
 		var install_btn := Button.new()
@@ -831,8 +856,9 @@ func _fill_general_popup(container: VBoxContainer) -> void:
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.add_child(_make_icon(ICON_SPARKLE))
 		var lbl := Label.new()
-		lbl.text = "✨ %s" % GameManager.potenciador_label(pot)
+		lbl.text = GameManager.potenciador_label(pot)
 		row.add_child(lbl)
 
 		var use_btn := Button.new()
@@ -857,14 +883,16 @@ func _fill_general_popup(container: VBoxContainer) -> void:
 	_add_buy_button(container)
 
 	var watch_ad_btn := Button.new()
-	watch_ad_btn.text = "📺 Ver anuncio → potenciador (próximamente)"
+	watch_ad_btn.text = "Ver anuncio → potenciador (próximamente)"
+	watch_ad_btn.icon = ICON_TV
 	watch_ad_btn.disabled = true
 	container.add_child(watch_ad_btn)
 
 
 func _add_buy_button(container: VBoxContainer) -> void:
 	var buy_btn := Button.new()
-	buy_btn.text = "🎲 Comprar potenciador al azar (costo: %s)" % GameManager.format_number(GameManager.POTENCIADOR_BUY_COST)
+	buy_btn.text = "Comprar potenciador al azar (costo: %s)" % GameManager.format_number(GameManager.POTENCIADOR_BUY_COST)
+	buy_btn.icon = ICON_DICE
 	buy_btn.disabled = GameManager.money < GameManager.POTENCIADOR_BUY_COST
 	buy_btn.pressed.connect(func():
 		GameManager.buy_potenciador()

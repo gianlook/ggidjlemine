@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 2 (parte 7) — Íconos propios en vez de emoji
+
+**Qué se hizo:**
+Segundo paso del punto 1 de la lista de pulido (ver entrada anterior). Se reemplazaron todos los emoji de la interfaz (⛏🛗📦🎁🔄🎒📺🔒🎲✨✅) por íconos propios dibujados a mano en SVG, con el mismo estilo (relleno ámbar sólido, sin degradados) que el resto del arte. El motivo: los emoji no se ven igual en todos los celulares (algunos muestran un cuadrado vacío en vez del dibujo).
+
+Se tocaron: los botones de "Trabajar" (pico), "Obtener potenciador" (regalo), "Cambiar potenciador" (flechas), "Desbloquear piso" (candado), el botón del almacén en el HUD (mochila), el botón de anuncio simulado (TV), el botón de comprar potenciador al azar (dado), y las filas de la lista de inventario en los popups (chispa). También se sacaron los emoji sueltos que quedaban en textos de estado (por ejemplo el "✅" antes de "Automático — ...").
+
+De paso se encontró y corrigió un bug real: `_open_role_popup` todavía usaba el diccionario `ROLE_ICONS`, que ya se había borrado — se dejó el título del popup solo con el nombre del rol.
+
+**Archivos afectados:**
+- `game/assets/icons/pickaxe.svg`, `gift.svg`, `swap.svg`, `backpack.svg`, `tv.svg`, `lock.svg`, `dice.svg`, `sparkle.svg` (nuevos)
+- `game/scripts/Main.gd` (`_build_theme()` ajustado para el espacio ícono+texto de los botones, nueva función `_make_icon()`, y todos los puntos donde antes había un emoji)
+
+**Cómo verificar:** jugar la versión Web — los botones y la lista del almacén deberían mostrar dibujos ámbar en vez de emoji (o cuadrados vacíos).
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Sigue el punto 1: animación del Minero más "real" (entra/sale del túnel — necesita arte nuevo) y ajuste fino de las animaciones del Ascensorista/Recolector.
+
 ## [2026-08-19] Fase 2 (parte 6) — Plan de pulido acordado + primer paso: tema visual propio para los botones
 
 **Qué se hizo:**
