@@ -1,11 +1,12 @@
 name: Compilar APK de prueba (Android)
 
+# NOTA (2026-08-19): se desactivó el disparo automático por push — el export
+# a Android sigue bloqueado por un error de Godot en modo headless que no
+# muestra el detalle (ver BITACORA.md, Fase 4). Queda solo manual
+# (workflow_dispatch) para no ensuciar cada push con una X roja, pero el
+# preset "Android" se mantiene en export_presets.cfg para retomarlo cuando
+# haya una pista nueva (otra versión de Godot, otra acción de CI, etc.).
 on:
-  push:
-    branches: [ master ]
-    paths:
-      - 'game/**'
-      - '.github/workflows/build-android.yml'
   workflow_dispatch: {}
 
 env:

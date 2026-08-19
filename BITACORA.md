@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 4 — Se reintentó el export a Android, sigue bloqueado (con evidencia nueva)
+
+**Qué se hizo:**
+Punto 4 de la lista (fuera del juego). Se retomó el export a Android, que había quedado pendiente de una sesión anterior por un error de compilación sin detalle. Se volvió a agregar el preset "Android" en `export_presets.cfg` (junto al de Web, sin tocarlo) con el esquema completo y actual de Godot 4.2.2, y se probó el workflow `build-android.yml` que ya existía en el repo (genera su propio keystore de depuración en el CI, con Xvfb para el editor headless).
+
+**Resultado — sigue sin funcionar, pero ahora con un dato importante:**
+- ✅ **Se descartó la teoría anterior** ("tener el preset de Android junto al de Web rompe la exportación Web"): con ambos presets en el mismo archivo, **la Web se sigue exportando y publicando sin problema** (se verificó en 2 builds seguidas).
+- ❌ El export a Android específicamente sigue fallando, siempre con el mismo mensaje sin ningún detalle debajo:
+  ```
+  ERROR: Cannot export project with preset "Android" due to configuration errors:
+  ERROR: Project export for preset "Android" failed.
+  ```
+  (la lista de errores concretos que debería aparecer después de "due to configuration errors:" viene vacía). Se probó agregando los campos `keystore/release*` que faltaban en el preset, por si la validación los pedía igual — mismo resultado exacto.
+- Esto coincide con un problema conocido de Godot 4.2.x: esa lista de errores de configuración se arma para mostrarse en un diálogo de la interfaz gráfica del editor, y en modo `--headless` (obligatorio en CI, sin pantalla) ese texto no llega a la consola — por eso nunca se ve *cuál* es el problema real (SDK, NDK, alguna versión de build-tools faltante, etc.), solo que "hay uno".
+
+**Decisión:** se desactivó el disparo automático de `build-android.yml` (ya no corre en cada push, para no dejar una X roja permanente) — queda como **manual** (`workflow_dispatch`, se puede correr a mano desde la pestaña Actions de GitHub). El preset de Android se deja guardado en `export_presets.cfg` para no perder el trabajo. La Web sigue siendo la única vía de prueba funcionando, tal como ya se venía usando.
+
+**Archivos afectados:**
+- `game/export_presets.cfg` (preset "Android" agregado de nuevo, como `[preset.1]`)
+- `.github/workflows/build-android.yml` (disparo automático desactivado, queda manual)
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- ⚠️ Este ítem queda bloqueado por una limitación real de Godot en CI headless, no por un error de configuración que se pueda simplemente corregir a mano — ya se probaron: preset mínimo, preset con esquema completo, con/sin keystore, con/sin campos de release, aislado del preset Web y junto a él. Para destrabarlo de verdad haría falta alguna de estas (ninguna trivial): (a) probar con otra versión de Godot por si una más nueva corrige el log vacío, (b) probar con otra acción de CI para exportar Android (ej. `firebelley/godot-export`, ya descartada antes por otro motivo, se podría reintentar), o (c) exportar una vez desde una instalación local de Godot para ver el error real en la ventana del editor — esto último rompe la regla de "todo se hace sin instalar el motor localmente", así que solo se haría si el usuario lo pide explícitamente.
+- No bloquea el resto del juego: la Web sigue siendo 100% funcional y es la vía de prueba actual. Este ítem se retoma más adelante si hace falta.
+
 ## [2026-08-19] Fase 3 (parte 2) — Sistema de prestigio (Cristales)
 
 **Qué se hizo:**
