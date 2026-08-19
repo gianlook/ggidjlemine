@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 2 (parte 6) — Plan de pulido acordado + primer paso: tema visual propio para los botones
+
+**Qué se hizo:**
+El usuario confirmó que el juego ya es jugable (el bug del piso 1 quedó resuelto) y pidió un resumen de todo lo que falta para que se sienta "más real", dándome libertad para decidir el orden y avanzar por mi cuenta, actualizando esta bitácora en cada paso (sin pedir aprobación en cada ítem chico — la aprobación general ya la dio acá).
+
+**Lista acordada de pendientes (orden elegido):**
+1. **Pulido de lo ya construido:** tema visual propio para botones (✅ este paso), íconos propios en vez de emoji, animación del Minero más "real" (entra/sale del túnel), ajuste fino de las animaciones del Ascensorista/Recolector.
+2. **Arte nuevo:** pantalla de selección de mina, paletas de Cobre y Plata, íconos de los 3 tipos de potenciador, pantalla/splash de inicio.
+3. **Mecánica/sistemas (no visual):** prestigio, ganancia inactiva real, anuncios reales (AdMob), guardado en la nube.
+4. **Fuera del juego:** retomar export a Android, cuenta y publicación en Google Play.
+
+**Aviso importante:** los puntos 3 y 4 tienen partes que **no puedo terminar solo** — necesitan que el usuario haga cosas puntuales (crear cuenta de AdMob y pegarme los IDs, decidir qué servicio de guardado en la nube usar, verificar su cuenta de Google Play, etc.). Cuando llegue a esos puntos, se lo aviso puntualmente en vez de asumir que se pueden completar sin él.
+
+**Primer paso hecho — tema visual:** se armó un `Theme` de Godot con la paleta de la mina (tonos de carbón + acento ámbar) y se aplicó una sola vez en la raíz de la interfaz — así **todos** los botones del juego (Trabajar, Desbloquear, Obtener/Cambiar potenciador, Usar, Instalar, Comprar, Cerrar, etc.) se ven consistentes de una sola vez, con sus 4 estados (normal/hover/presionado/deshabilitado), en vez del gris genérico de Godot.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_theme()`, aplicado en `_build_ui()`)
+
+**Cómo verificar:** jugar la versión Web — todos los botones deberían verse con fondo oscuro/marrón, esquinas redondeadas, y texto ámbar al pasar el dedo/mouse.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Sigue el punto 1 (íconos propios, animación del Minero, ajuste de animaciones) antes de pasar al punto 2.
+
 ## [2026-08-19] Fase 2 (parte 5) — Bug encontrado en celular real: filas de piso muy bajas, texto desbordado, arte apenas visible
 
 **Qué se hizo:**

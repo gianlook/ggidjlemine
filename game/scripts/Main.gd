@@ -113,7 +113,59 @@ func _update_miner_bob() -> void:
 			sprite.position.x = entry["base_x"] + sin(t * MINER_BOB_SPEED) * MINER_BOB_AMPLITUDE
 
 
+# Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
+# genérico de Godot. Un solo Theme aplicado en la raíz alcanza para vestir
+# TODOS los botones/labels del juego, sin tocar cada uno por separado.
+func _build_theme() -> Theme:
+	var t := Theme.new()
+
+	var paper := Color(0.953, 0.925, 0.878)
+	var amber := Color(1.0, 0.812, 0.510)
+
+	var btn_normal := StyleBoxFlat.new()
+	btn_normal.bg_color = Color(0.271, 0.227, 0.180)
+	btn_normal.corner_radius_top_left = 10
+	btn_normal.corner_radius_top_right = 10
+	btn_normal.corner_radius_bottom_left = 10
+	btn_normal.corner_radius_bottom_right = 10
+	btn_normal.content_margin_left = 14
+	btn_normal.content_margin_right = 14
+	btn_normal.content_margin_top = 8
+	btn_normal.content_margin_bottom = 8
+	btn_normal.border_width_bottom = 3
+	btn_normal.border_color = Color(0.086, 0.071, 0.059)
+
+	var btn_hover := btn_normal.duplicate()
+	btn_hover.bg_color = Color(0.353, 0.298, 0.235)
+
+	var btn_pressed := btn_normal.duplicate()
+	btn_pressed.bg_color = Color(0.176, 0.145, 0.114)
+	btn_pressed.border_width_bottom = 0
+	btn_pressed.content_margin_top = 10
+
+	var btn_disabled := btn_normal.duplicate()
+	btn_disabled.bg_color = Color(0.192, 0.160, 0.129)
+	btn_disabled.border_color = Color(0.086, 0.071, 0.059, 0.4)
+
+	t.set_stylebox("normal", "Button", btn_normal)
+	t.set_stylebox("hover", "Button", btn_hover)
+	t.set_stylebox("pressed", "Button", btn_pressed)
+	t.set_stylebox("focus", "Button", btn_normal)
+	t.set_stylebox("disabled", "Button", btn_disabled)
+	t.set_color("font_color", "Button", paper)
+	t.set_color("font_hover_color", "Button", amber)
+	t.set_color("font_pressed_color", "Button", amber)
+	t.set_color("font_disabled_color", "Button", Color(paper.r, paper.g, paper.b, 0.4))
+	t.set_font_size("font_size", "Button", 15)
+
+	t.set_color("font_color", "Label", paper)
+
+	return t
+
+
 func _build_ui() -> void:
+	theme = _build_theme()
+
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 20)
