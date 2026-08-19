@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 2 (parte 5) — Bug encontrado en celular real: filas de piso muy bajas, texto desbordado, arte apenas visible
+
+**Qué se hizo:**
+El usuario probó la versión animada en su celular (no en el navegador de escritorio) y mandó una captura: las filas de los pisos se veían amontonadas, con texto y botones superpuestos entre un piso y el siguiente, y el fondo de roca/madera casi no se distinguía (se veía todo oscuro y plano).
+
+**Causa:** la altura fija de cada fila (`ROW_HEIGHT = 96`) quedó corta para todo lo que ahora tiene que entrar ahí: el nombre del piso, la producción, el potenciador instalado (que puede envolver a 2-3 líneas), el botón, y el personaje. Como las filas no tenían "recorte" (`clip_contents`), ese contenido de más se desbordaba visualmente encima de la fila de abajo — de ahí el amontonamiento. Además, al ser tan baja, la imagen de fondo (pensada para una altura mayor) quedaba muy aplastada verticalmente y perdía casi todo el detalle visible.
+
+**Corrección aplicada:**
+- Se subió `ROW_HEIGHT` de 96 a 168 (más lugar para el texto/botón y menos aplastamiento del arte de fondo).
+- Se agregó `clip_contents = true` a cada fila como red de seguridad — si en el futuro un texto pidiera más espacio del que hay, se recorta en vez de invadir la fila de abajo.
+- Se agrandaron un poco los personajes del Minero, Ascensorista y Recolector para que se vean mejor en filas más altas.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`
+
+**Cómo verificar:** volver a probar en el celular — las filas deberían verse separadas y prolijas, con el fondo de roca/madera visible.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Falta confirmar en el celular real que se vea bien ahora.
+- El comentario de "los movimientos son poco animados" puede deberse en parte a que todo lo demás estaba visualmente roto — conviene revisarlo de nuevo una vez confirmado el arreglo del layout, y si sigue sintiéndose poco, agrandar más el "bailecito" del Minero o la pausa del Ascensorista en cada piso.
+- Se notó también que los emojis (⚡✖️🎁, etc.) no siempre se ven bien en celular (aparecen como cuadraditos) — es una limitación del texto/emoji como ícono placeholder; se resuelve más adelante con íconos propios dibujados, no es urgente.
+
 ## [2026-08-18] Fase 2 (parte 4) — Primeras animaciones: Ascensorista y Recolector en movimiento, 50→30 pisos
 
 **Qué se hizo:**

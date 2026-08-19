@@ -33,15 +33,15 @@ const ROLE_TEXTURES := {
 }
 
 # ---------- Animación (Fase 2.5) ----------
-const ROW_HEIGHT := 96.0
+const ROW_HEIGHT := 168.0
 
-const ELEVATOR_SPRITE_SIZE := Vector2(46, 50)
+const ELEVATOR_SPRITE_SIZE := Vector2(58, 63)
 const ELEVATOR_BASE_PASS_SECONDS := 6.0    # duración de un tramo (ida) a capacidad base
 const ELEVATOR_MIN_PASS_SECONDS := 1.5
 const ELEVATOR_MAX_PASS_SECONDS := 10.0
 const ELEVATOR_STOP_SECONDS := 0.25        # pausa al "recoger" en un piso automático
 
-const COLLECTOR_SPRITE_SIZE := Vector2(46, 50)
+const COLLECTOR_SPRITE_SIZE := Vector2(58, 63)
 const COLLECTOR_TRACK_WIDTH := 330.0
 const COLLECTOR_BASE_PASS_SECONDS := 1.6
 const COLLECTOR_MIN_PASS_SECONDS := 0.5
@@ -231,7 +231,7 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 # viene de lado a lado, como entregando al almacén.
 func _build_collector_strip() -> Control:
 	var strip := Control.new()
-	strip.custom_minimum_size = Vector2(0, 74)
+	strip.custom_minimum_size = Vector2(0, 84)
 	strip.clip_contents = true
 
 	var bg := ColorRect.new()
@@ -404,6 +404,9 @@ func _build_floor_row(i: int) -> Control:
 
 	var row := Control.new()
 	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
+	# Red de seguridad: si algún texto largo pidiera más espacio del que hay,
+	# que se recorte en vez de desbordarse encima del piso de abajo.
+	row.clip_contents = true
 
 	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -417,11 +420,11 @@ func _build_floor_row(i: int) -> Control:
 		bg.texture = TEX_FLOOR_EMPTY
 		var miner_sprite := TextureRect.new()
 		miner_sprite.texture = TEX_MINERO
-		miner_sprite.custom_minimum_size = Vector2(60, 66)
+		miner_sprite.custom_minimum_size = Vector2(74, 81)
 		miner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		var miner_base_x := 64.0
-		miner_sprite.position = Vector2(miner_base_x, ROW_HEIGHT - 70.0)
+		var miner_base_x := 62.0
+		miner_sprite.position = Vector2(miner_base_x, ROW_HEIGHT - 90.0)
 		row.add_child(miner_sprite)
 
 		if f.get("automated", false):
