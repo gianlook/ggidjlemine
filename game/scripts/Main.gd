@@ -21,6 +21,7 @@ const TEX_BANNER := preload("res://assets/mine/entrance_banner.svg")
 const TEX_FLOOR_LOCKED := preload("res://assets/mine/floor_locked.svg")
 const TEX_FLOOR_EMPTY := preload("res://assets/mine/floor_empty.svg")
 const TEX_FLOOR_AUTO_FX := preload("res://assets/mine/floor_auto_fx.svg")
+const TEX_SPLASH := preload("res://assets/mine/splash_art.svg")
 const ROLE_TEXTURES := {
 	"minero": TEX_MINERO,
 	"ascensorista": TEX_ASCENSORISTA,
@@ -101,6 +102,47 @@ func _ready() -> void:
 	_refresh_ui()
 	_run_elevator_loop()
 	_run_collector_loop()
+	_show_splash_screen()
+
+
+# Pantalla de inicio con el nombre del juego, mostrada encima de todo lo
+# demás apenas arranca. Un solo botón "Jugar" la saca de encima con un
+# fundido corto. Se agrega como el último hijo de la raíz, así queda
+# dibujada por encima del resto de la interfaz sin tocar su estructura.
+func _show_splash_screen() -> void:
+	var splash := Control.new()
+	splash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	splash.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(splash)
+
+	var bg := TextureRect.new()
+	bg.texture = TEX_SPLASH
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	splash.add_child(bg)
+
+	var play_btn := Button.new()
+	play_btn.text = "Jugar"
+	play_btn.icon = ICON_PICKAXE
+	play_btn.anchor_left = 0.5
+	play_btn.anchor_right = 0.5
+	play_btn.anchor_top = 1.0
+	play_btn.anchor_bottom = 1.0
+	play_btn.offset_left = -80
+	play_btn.offset_right = 80
+	play_btn.offset_top = -110
+	play_btn.offset_bottom = -60
+	play_btn.add_theme_font_size_override("font_size", 20)
+	splash.add_child(play_btn)
+
+	play_btn.pressed.connect(func():
+		play_btn.disabled = true
+		var tween := create_tween()
+		tween.tween_property(splash, "modulate:a", 0.0, 0.35)
+		await tween.finished
+		splash.queue_free()
+	)
 
 
 func _process(delta: float) -> void:

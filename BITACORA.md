@@ -15,6 +15,22 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 2 (parte 10) — Pantalla de inicio (splash) con el nombre del juego
+
+**Qué se hizo:**
+Se agregó una pantalla de bienvenida que se ve apenas arranca el juego: fondo ilustrado (cielo de atardecer, cerros, entrada de la mina) con un cartel de madera que dice "MINA WIKI IDLE", y un botón "Jugar" abajo. Al tocarlo, se hace un fundido corto y se pasa a la interfaz normal del juego (que ya venía cargada atrás, no hay pantalla de carga aparte).
+
+**Archivos afectados:**
+- `game/assets/mine/splash_art.svg` (nuevo)
+- `game/scripts/Main.gd` (nueva función `_show_splash_screen()`, llamada al final de `_ready()`)
+
+**Cómo verificar:** abrir la versión Web — lo primero que debería aparecer es la pantalla con el nombre del juego y el botón "Jugar", no la interfaz de pisos directamente.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Queda pendiente del punto 2: selección de mina y paletas de Cobre/Plata — depende de construir primero el sistema de mina múltiple (punto 3, ligado al prestigio). Se sigue con el punto 3: ganancia inactiva real (offline) y prestigio.
+
 ## [2026-08-19] Fase 2 (parte 9) — Íconos distintos por tipo de potenciador
 
 **Qué se hizo:**
