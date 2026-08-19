@@ -77,6 +77,17 @@ const SUFFIXES := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "
 
 const ROLE_ORDER := ["minero", "ascensorista", "recolector"]
 
+# ---------- Minas (Fase 4) ----------
+# Las 3 minas del MVP (GDD sección 5). Se desbloquean en orden: cada una se
+# habilita al prestigiar la anterior por primera vez. Comparten Dinero,
+# Cristales e inventario — lo que NO comparten es el progreso de pisos/roles
+# de cada una (eso se guarda por separado, ver mine_states).
+const MINES := [
+	{"id": "carbon", "name": "Mina de Carbón"},
+	{"id": "cobre", "name": "Mina de Cobre"},
+	{"id": "plata", "name": "Mina de Plata"},
+]
+
 # ---------- Estado ----------
 var money: float = 0.0
 
@@ -90,6 +101,14 @@ var total_money_earned: float = 0.0
 var crystals: float = 0.0
 
 var floors: Array = []
+
+# Mina activa en este momento (índice en MINES). `floors`/`roles`/
+# `buffer_minero`/`buffer_ascensorista` de arriba SIEMPRE reflejan la mina
+# activa — el resto de las minas quedan "congeladas" (no producen) mientras
+# no son la activa, guardadas acá. null = todavía no se jugó esa mina.
+var current_mine: int = 0
+var mines_unlocked: Array = [true, false, false]
+var mine_states: Array = [null, null, null]
 
 # Ascensorista y Recolector: un solo rol cada uno (no tienen pisos propios),
 # pero una vez automatizados atienden a los pisos de la mina completa.
@@ -521,6 +540,82 @@ func activate_ad_boost() -> void:
 	emit_signal("state_changed")
 
 
+# ---------- Minas ----------
+
+func can_switch_to_mine(index: int) -> bool:
+	return index >= 0 and index < MINES.size() and index < mines_unlocked.size() and mines_unlocked[index]
+
+
+# Cambia la mina activa: guarda el progreso de la mina actual (pisos, roles,
+# buffers) y carga el de la nueva (o la inicializa vacía, si es la primera
+# vez que se entra a esa mina). Dinero, Cristales e inventario no cambian —
+# son compartidos entre las 3 minas.
+func switch_mine(new_index: int) -> bool:
+	if new_index == current_mine or not can_switch_to_mine(new_index):
+		return false
+	_save_current_mine_state()
+	current_mine = new_index
+	_load_mine_state(current_mine)
+	emit_signal("state_changed")
+	return true
+
+
+func _save_current_mine_state() -> void:
+	while mine_states.size() <= current_mine:
+		mine_states.append(null)
+	mine_states[current_mine] = {
+		"floors": floors.duplicate(true),
+		"roles": roles.duplicate(true),
+		"buffer_minero": buffer_minero,
+		"buffer_ascensorista": buffer_ascensorista,
+	}
+
+
+func _load_mine_state(index: int) -> void:
+	var st = mine_states[index] if index < mine_states.size() else null
+	if typeof(st) == TYPE_DICTIONARY:
+		_apply_mine_state_dict(st)
+	else:
+		_init_floors()
+		roles = {
+			"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
+			"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
+		}
+		buffer_minero = 0.0
+		buffer_ascensorista = 0.0
+
+
+# Aplica un estado guardado (de una mina, o del formato viejo de una sola
+# mina) a las variables "en vivo" floors/roles/buffer_*. Con valores por
+# defecto para cualquier campo faltante, igual que hacía load_game() antes.
+func _apply_mine_state_dict(state: Dictionary) -> void:
+	_init_floors()
+	if state.has("floors"):
+		var saved_floors: Array = state["floors"]
+		for i in range(min(saved_floors.size(), floors.size())):
+			var sf: Dictionary = saved_floors[i]
+			floors[i]["unlocked"] = sf.get("unlocked", floors[i]["unlocked"])
+			floors[i]["tap_level"] = sf.get("tap_level", 0)
+			floors[i]["automated"] = sf.get("automated", false)
+			floors[i]["potenciador"] = sf.get("potenciador", null)
+
+	roles = {
+		"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
+		"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
+	}
+	if state.has("roles"):
+		var saved_roles: Dictionary = state["roles"]
+		for role_name in roles.keys():
+			if saved_roles.has(role_name):
+				var sr: Dictionary = saved_roles[role_name]
+				roles[role_name]["tap_level"] = sr.get("tap_level", 0)
+				roles[role_name]["automated"] = sr.get("automated", false)
+				roles[role_name]["potenciador"] = sr.get("potenciador", null)
+
+	buffer_minero = state.get("buffer_minero", 0.0)
+	buffer_ascensorista = state.get("buffer_ascensorista", 0.0)
+
+
 # ---------- Prestigio ----------
 
 # Cuántos Cristales se ganarían prestigiando AHORA MISMO, sin hacerlo todavía
@@ -535,9 +630,11 @@ func can_prestige() -> bool:
 	return is_fully_automatic() and prestige_potential_crystals() >= 1
 
 
-# Reinicia la mina (pisos, roles, inventario, buffs, dinero de esta corrida)
-# y entrega los Cristales ganados, que quedan para siempre como bono
-# permanente de producción (ver prestige_multiplier()).
+# Reinicia la mina ACTIVA (pisos, roles, inventario, buffs, dinero de esta
+# corrida) y entrega los Cristales ganados, que quedan para siempre como
+# bono permanente de producción (ver prestige_multiplier()). Si hay una
+# mina siguiente en la lista, prestigiar la desbloquea (GDD: "cada una se
+# desbloquea al completar cierto progreso en la anterior").
 func do_prestige() -> bool:
 	if not can_prestige():
 		return false
@@ -545,15 +642,21 @@ func do_prestige() -> bool:
 
 	money = 0.0
 	total_money_earned = 0.0
-	buffer_minero = 0.0
-	buffer_ascensorista = 0.0
 	inventory.clear()
 	ad_boost_active = false
 	ad_boost_seconds_left = 0.0
-	_init_floors()
 	_init_active_buffs()
-	roles["ascensorista"] = {"tap_level": 0, "automated": false, "potenciador": null}
-	roles["recolector"] = {"tap_level": 0, "automated": false, "potenciador": null}
+	_init_floors()
+	buffer_minero = 0.0
+	buffer_ascensorista = 0.0
+	roles = {
+		"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
+		"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
+	}
+
+	var next_mine := current_mine + 1
+	if next_mine < MINES.size() and next_mine < mines_unlocked.size():
+		mines_unlocked[next_mine] = true
 
 	emit_signal("state_changed")
 	return true
@@ -584,16 +687,16 @@ func format_seconds(total_seconds: float) -> String:
 # ---------- Guardado local (para no perder progreso al cerrar la app) ----------
 
 func save_game() -> void:
+	_save_current_mine_state()
 	var data := {
 		"money": money,
 		"total_money_earned": total_money_earned,
 		"crystals": crystals,
-		"floors": floors,
-		"roles": roles,
+		"current_mine": current_mine,
+		"mines_unlocked": mines_unlocked,
+		"mine_states": mine_states,
 		"inventory": inventory,
 		"active_buffs": active_buffs,
-		"buffer_minero": buffer_minero,
-		"buffer_ascensorista": buffer_ascensorista,
 		"last_save_time": Time.get_unix_time_from_system(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -617,27 +720,24 @@ func load_game() -> void:
 	money = parsed.get("money", money)
 	total_money_earned = parsed.get("total_money_earned", money)
 	crystals = parsed.get("crystals", 0.0)
-	buffer_minero = parsed.get("buffer_minero", 0.0)
-	buffer_ascensorista = parsed.get("buffer_ascensorista", 0.0)
 	inventory = parsed.get("inventory", [])
 
-	if parsed.has("floors"):
-		var saved_floors: Array = parsed["floors"]
-		for i in range(min(saved_floors.size(), floors.size())):
-			var sf: Dictionary = saved_floors[i]
-			floors[i]["unlocked"] = sf.get("unlocked", floors[i]["unlocked"])
-			floors[i]["tap_level"] = sf.get("tap_level", 0)
-			floors[i]["automated"] = sf.get("automated", false)
-			floors[i]["potenciador"] = sf.get("potenciador", null)
-
-	if parsed.has("roles"):
-		var saved_roles: Dictionary = parsed["roles"]
-		for role_name in roles.keys():
-			if saved_roles.has(role_name):
-				var sr: Dictionary = saved_roles[role_name]
-				roles[role_name]["tap_level"] = sr.get("tap_level", 0)
-				roles[role_name]["automated"] = sr.get("automated", false)
-				roles[role_name]["potenciador"] = sr.get("potenciador", null)
+	if parsed.has("mine_states"):
+		# Guardado nuevo (multi-mina).
+		current_mine = clampi(int(parsed.get("current_mine", 0)), 0, MINES.size() - 1)
+		var saved_unlocked: Array = parsed.get("mines_unlocked", [true])
+		for i in range(MINES.size()):
+			mines_unlocked[i] = i == 0 or (i < saved_unlocked.size() and saved_unlocked[i])
+		var saved_states: Array = parsed["mine_states"]
+		mine_states = []
+		for i in range(MINES.size()):
+			mine_states.append(saved_states[i] if i < saved_states.size() else null)
+		_load_mine_state(current_mine)
+	else:
+		# Guardado viejo (una sola mina, de antes de que existiera este
+		# sistema) — se migra como el progreso de la mina 0 (Carbón).
+		current_mine = 0
+		_apply_mine_state_dict(parsed)
 
 	if parsed.has("active_buffs"):
 		var saved_buffs: Dictionary = parsed["active_buffs"]

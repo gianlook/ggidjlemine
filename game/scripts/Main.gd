@@ -17,11 +17,32 @@ const SINGLE_ROLE_ORDER := ["ascensorista", "recolector"]
 const TEX_MINERO := preload("res://assets/characters/minero.svg")
 const TEX_ASCENSORISTA := preload("res://assets/characters/ascensorista.svg")
 const TEX_RECOLECTOR := preload("res://assets/characters/recolector.svg")
-const TEX_BANNER := preload("res://assets/mine/entrance_banner.svg")
-const TEX_FLOOR_LOCKED := preload("res://assets/mine/floor_locked.svg")
-const TEX_FLOOR_EMPTY := preload("res://assets/mine/floor_empty.svg")
-const TEX_FLOOR_AUTO_FX := preload("res://assets/mine/floor_auto_fx.svg")
 const TEX_SPLASH := preload("res://assets/mine/splash_art.svg")
+
+# Paleta de fondo/ambiente por mina (Fase 4 — sistema de minas múltiples).
+# El arte de los personajes (Minero/Ascensorista/Recolector) es el mismo en
+# las 3, solo cambia el entorno — así se mantiene "la misma línea de estilo"
+# que pide el GDD, con mucho menos arte nuevo por mina.
+const MINE_PALETTES := {
+	"carbon": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/floor_empty.svg"),
+		"floor_locked": preload("res://assets/mine/floor_locked.svg"),
+		"floor_auto_fx": preload("res://assets/mine/floor_auto_fx.svg"),
+	},
+	"cobre": {
+		"banner": preload("res://assets/mine/copper/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/copper/floor_empty.svg"),
+		"floor_locked": preload("res://assets/mine/copper/floor_locked.svg"),
+		"floor_auto_fx": preload("res://assets/mine/copper/floor_auto_fx.svg"),
+	},
+	"plata": {
+		"banner": preload("res://assets/mine/silver/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/silver/floor_empty.svg"),
+		"floor_locked": preload("res://assets/mine/silver/floor_locked.svg"),
+		"floor_auto_fx": preload("res://assets/mine/silver/floor_auto_fx.svg"),
+	},
+}
 const ROLE_TEXTURES := {
 	"minero": TEX_MINERO,
 	"ascensorista": TEX_ASCENSORISTA,
@@ -68,6 +89,7 @@ const MINER_CYCLE_SECONDS := MINER_WORK_SECONDS + MINER_WALK_SECONDS + MINER_DEP
 var money_label: Label
 var rate_label: Label
 var crystals_label: Label
+var banner_rect: TextureRect
 var ad_boost_button: Button
 var buffs_label: Label
 
@@ -297,12 +319,12 @@ func _build_ui() -> void:
 	hud_wrap.custom_minimum_size = Vector2(0, 130)
 	root.add_child(hud_wrap)
 
-	var banner := TextureRect.new()
-	banner.texture = TEX_BANNER
-	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	banner.stretch_mode = TextureRect.STRETCH_SCALE
-	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hud_wrap.add_child(banner)
+	banner_rect = TextureRect.new()
+	banner_rect.texture = _mine_tex("banner")
+	banner_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	banner_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	banner_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hud_wrap.add_child(banner_rect)
 
 	var hud := HBoxContainer.new()
 	hud.add_theme_constant_override("separation", 16)
@@ -350,6 +372,12 @@ func _build_ui() -> void:
 	prestige_btn.icon = ICON_CRYSTAL
 	prestige_btn.pressed.connect(func(): _open_prestige_popup())
 	root.add_child(prestige_btn)
+
+	var mine_btn := Button.new()
+	mine_btn.text = "Cambiar de mina"
+	mine_btn.icon = ICON_SWAP
+	mine_btn.pressed.connect(func(): _open_mine_popup())
+	root.add_child(mine_btn)
 
 	root.add_child(HSeparator.new())
 	root.add_child(_build_role_panel("minero"))
@@ -488,6 +516,7 @@ func _refresh_labels() -> void:
 # El popup (si está abierto) NO se toca acá a propósito, por la misma razón:
 # reconstruirlo cada 1 seg podría romper un clic en curso dentro de él.
 func _refresh_ui() -> void:
+	banner_rect.texture = _mine_tex("banner")
 	_refresh_labels()
 	_refresh_minero_panel()
 
@@ -575,6 +604,14 @@ func _format_offline_duration(seconds: float) -> String:
 	return "%dm" % max(1, minutes)
 
 
+func _current_mine_id() -> String:
+	return GameManager.MINES[GameManager.current_mine]["id"]
+
+
+func _mine_tex(key: String) -> Texture2D:
+	return MINE_PALETTES[_current_mine_id()][key]
+
+
 func _make_icon(tex: Texture2D) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.texture = tex
@@ -625,7 +662,7 @@ func _build_floor_row(i: int) -> Control:
 	# El minero ya no viene "horneado" en el fondo — es un sprite aparte,
 	# superpuesto, para poder animarlo (bailecito de "trabajando").
 	if f["unlocked"]:
-		bg.texture = TEX_FLOOR_EMPTY
+		bg.texture = _mine_tex("floor_empty")
 		var miner_sprite := TextureRect.new()
 		miner_sprite.texture = TEX_MINERO
 		miner_sprite.custom_minimum_size = Vector2(74, 81)
@@ -638,13 +675,13 @@ func _build_floor_row(i: int) -> Control:
 		if f.get("automated", false):
 			_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x})
 			var fx := TextureRect.new()
-			fx.texture = TEX_FLOOR_AUTO_FX
+			fx.texture = _mine_tex("floor_auto_fx")
 			fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 			fx.stretch_mode = TextureRect.STRETCH_SCALE
 			fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			row.add_child(fx)
 	else:
-		bg.texture = TEX_FLOOR_LOCKED
+		bg.texture = _mine_tex("floor_locked")
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
 	# ilustrado, sin importar qué parte de la roca/personaje quede detrás.
@@ -917,6 +954,57 @@ func _open_prestige_popup() -> void:
 	)
 
 
+func _open_mine_popup() -> void:
+	_open_popup("Elegir mina", func(container):
+		_fill_mine_popup(container)
+	)
+
+
+# Lista las 3 minas del juego. La activa se marca, las bloqueadas explican
+# qué falta (prestigiar la anterior) y no se pueden tocar todavía.
+func _fill_mine_popup(container: VBoxContainer) -> void:
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = "Cada mina tiene su propio progreso de pisos — el Dinero y los Cristales son compartidos entre todas."
+	container.add_child(intro)
+	container.add_child(HSeparator.new())
+
+	for i in range(GameManager.MINES.size()):
+		var mine: Dictionary = GameManager.MINES[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+
+		var btn := Button.new()
+		var idx := i
+
+		if i == GameManager.current_mine:
+			lbl.text = "%s (jugando ahora)" % mine["name"]
+			btn.text = "Activa"
+			btn.disabled = true
+		elif GameManager.can_switch_to_mine(i):
+			lbl.text = mine["name"]
+			btn.text = "Entrar"
+			btn.icon = ICON_SWAP
+			btn.pressed.connect(func():
+				if GameManager.switch_mine(idx):
+					_close_popup()
+			)
+		else:
+			lbl.text = "%s — se desbloquea prestigiando la mina anterior" % mine["name"]
+			lbl.modulate = Color(1, 1, 1, 0.5)
+			btn.text = "Bloqueada"
+			btn.icon = ICON_LOCK
+			btn.disabled = true
+
+		row.add_child(lbl)
+		row.add_child(btn)
+		container.add_child(row)
+
+
 # Popup de prestigio: explica el trato (reiniciar la mina a cambio de
 # Cristales, que dan un bono permanente para siempre) y deja confirmar
 # solo cuando conviene (mina 100% automatizada y al menos 1 Cristal a ganar).
@@ -954,6 +1042,9 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 		confirm_btn.disabled = true
 	else:
 		status_lbl.text = "Vas a ganar %d Cristales." % potential
+		var next_mine := GameManager.current_mine + 1
+		if next_mine < GameManager.MINES.size() and not GameManager.mines_unlocked[next_mine]:
+			status_lbl.text += " También desbloqueás %s." % GameManager.MINES[next_mine]["name"]
 		confirm_btn.disabled = false
 
 	container.add_child(status_lbl)

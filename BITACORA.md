@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 4 (parte 2) — Sistema de minas múltiples: Cobre y Plata, selección de mina
+
+**Qué se hizo:**
+Cierra el punto 2 de la lista de pulido (arte nuevo) que había quedado pendiente: pantalla/selección de mina y paletas de Cobre y Plata. Se aprovechó el sistema de prestigio recién armado (entrada anterior) como el "gancho" natural: según el GDD, cada mina "se desbloquea al completar cierto progreso en la anterior" — acá, **prestigiar una mina por primera vez desbloquea la siguiente**.
+
+- **3 minas jugables:** Carbón (la de siempre), Cobre y Plata — mismo personaje y mecánica, pero cada una con su propia paleta de colores para el fondo/ambiente (rocas, vetas, cartel de entrada). Los personajes (Minero/Ascensorista/Recolector) se mantienen iguales en las 3 — así se ahorra arte nuevo sin perder "la misma línea de estilo" que pide el GDD.
+- **Progreso independiente por mina:** cada una tiene sus propios 30 pisos, Ascensorista y Recolector — cambiar de mina no borra lo que tenías en la otra, solo la "pausa" (no sigue produciendo mientras no es la mina activa; ver nota abajo).
+- **Dinero, Cristales e inventario son compartidos** entre las 3 — no hay que empezar de cero en cada una.
+- Botón nuevo "Cambiar de mina" (junto al de Prestigio) abre un popup con las 3, marcando cuál es la activa, cuáles se pueden jugar, y cuál falta desbloquear (con la explicación de qué hace falta).
+- El popup de Prestigio ahora avisa cuándo prestigiar también va a desbloquear la mina siguiente.
+
+**Archivos afectados:**
+- `game/assets/mine/copper/` y `game/assets/mine/silver/` (nuevos: `entrance_banner.svg`, `floor_empty.svg`, `floor_locked.svg`, `floor_auto_fx.svg` en cada una — mismas formas que la de Carbón, solo la paleta de color cambiada)
+- `game/scripts/GameManager.gd` (`MINES`, `current_mine`, `mines_unlocked`, `mine_states`, `switch_mine()`, `can_switch_to_mine()`, guardado/cargado con migración automática de partidas viejas de una sola mina, `do_prestige()` ahora también desbloquea la mina siguiente)
+- `game/scripts/Main.gd` (`MINE_PALETTES`, botón y popup "Cambiar de mina", el cartel de entrada y los pisos usan la paleta de la mina activa)
+
+**Cómo verificar:** jugar la mina de Carbón hasta poder prestigiar (los 30 pisos + Ascensorista + Recolector automatizados) — al confirmar el prestigio, el popup "Cambiar de mina" debería mostrar Cobre ya desbloqueada; al entrar, el cartel de arriba y el fondo de los pisos cambian a la paleta naranja-cobre.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- **Simplificación consciente:** mientras una mina no es la activa, no sigue produciendo en segundo plano (a diferencia de la ganancia inactiva offline, que sí sigue corriendo la mina que SÍ estabas jugando). Si más adelante se quiere que las 3 minas produzcan a la vez, es un cambio más grande (simular todas en cada `_process()`, no sé si conviene para el balance del juego) — se deja para más adelante si hace falta.
+- Los valores de producción/costo son los mismos placeholder en las 3 minas (nada del GDD pedía que fueran distintos todavía) — se ajustan más adelante junto con el resto del balance.
+- Con esto, la lista de "pulido para que se sienta más real" queda así: **Categoría 1 y 2 completas** (con el ajuste fino de animación de Ascensorista/Recolector pendiente de que el usuario lo pida, si hace falta después de ver todo esto en el celular). **Categoría 3:** offline y prestigio hechos; AdMob real y guardado en la nube siguen esperando al usuario. **Categoría 4:** Android sigue bloqueado (ver entrada anterior); Google Play sigue esperando al usuario.
+
 ## [2026-08-19] Fase 4 — Se reintentó el export a Android, sigue bloqueado (con evidencia nueva)
 
 **Qué se hizo:**
