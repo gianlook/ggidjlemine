@@ -15,6 +15,23 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 2 (parte 8) — Animación del Minero: camina al fondo del túnel, pica, y vuelve a depositar
+
+**Qué se hizo:**
+Se reemplazó el pequeño "temblor" fijo del Minero por un ciclo de 4 etapas, tal como lo pidió el usuario originalmente ("entra a picar y después regresa a depositar"): camina hacia el fondo del túnel (a la derecha) → pica un rato (con un temblor rápido simulando el picazo) → camina de vuelta a la entrada (a la izquierda, usando `flip_h` para que se vea que dio la vuelta) → pausa corta "depositando" el carbón → repite.
+
+No se necesitó arte nuevo: se reutiliza el mismo dibujo del Minero (de frente), solo espejado horizontalmente según hacia dónde "camina". Como ya era costumbre en esta fase, todo el ciclo se calcula a partir del reloj global del juego (no hay una variable por minero que diga "en qué paso va"), así que sigue sobreviviendo sin problema a que la fila se reconstruya cada 1 segundo.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (nuevas constantes `MINER_WALK_*`/`MINER_PICK_*`/`MINER_DEPOSIT_*`/`MINER_CYCLE_SECONDS`, función `_update_miner_bob()` reescrita)
+
+**Cómo verificar:** jugar la versión Web y mirar cualquier piso con Minero automatizado — debería verse caminando hacia adentro, picando con un temblor rápido, y caminando de vuelta hacia la entrada (mirando para el otro lado).
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Punto 1 de la lista de pulido queda terminado por ahora (tema visual ✅, íconos ✅, animación del Minero ✅). Falta el "ajuste fino" de Ascensorista/Recolector si el usuario lo pide después de ver esto en su celular — por ahora se pasa al punto 2 (arte nuevo: selección de mina, paletas Cobre/Plata, íconos de potenciador, splash de inicio).
+
 ## [2026-08-19] Fase 2 (parte 7) — Íconos propios en vez de emoji
 
 **Qué se hizo:**

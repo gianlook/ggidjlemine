@@ -52,8 +52,13 @@ const COLLECTOR_BASE_PASS_SECONDS := 1.6
 const COLLECTOR_MIN_PASS_SECONDS := 0.5
 const COLLECTOR_MAX_PASS_SECONDS := 3.0
 
-const MINER_BOB_AMPLITUDE := 6.0
-const MINER_BOB_SPEED := 2.4               # radianes/seg, aprox.
+const MINER_WALK_DISTANCE := 40.0          # cuánto camina hacia el fondo del túnel, en píxeles
+const MINER_WORK_SECONDS := 2.2            # tiempo picando en el fondo
+const MINER_WALK_SECONDS := 0.5            # tiempo caminando (ida o vuelta)
+const MINER_DEPOSIT_SECONDS := 0.6         # pausa en la entrada, "depositando" el carbón
+const MINER_PICK_AMPLITUDE := 4.0          # temblor del picazo mientras trabaja
+const MINER_PICK_SPEED := 9.0              # radianes/seg del temblor
+const MINER_CYCLE_SECONDS := MINER_WORK_SECONDS + MINER_WALK_SECONDS + MINER_DEPOSIT_SECONDS + MINER_WALK_SECONDS
 
 var money_label: Label
 var rate_label: Label
@@ -104,18 +109,47 @@ func _process(delta: float) -> void:
 		_refresh_ui()
 
 
-# El "bailecito" del minero se calcula con el tiempo global del reloj, no con
-# un Tween propio del nodo — así, si la fila se reconstruye (pasa hasta 1 vez
-# por segundo), el nuevo sprite retoma la animación en la fase correcta, en
-# vez de reiniciarse y verse con un salto.
+# Ciclo del minero: camina hacia el fondo del túnel, pica un rato (temblor),
+# camina de vuelta a la entrada, hace una pausa corta ("deposita" el carbón),
+# y repite. Todo se calcula a partir del tiempo global del reloj (una sola
+# fórmula, sin guardar "en qué paso va" cada minero) — así, si la fila se
+# reconstruye (pasa hasta 1 vez por segundo), el nuevo sprite retoma la
+# animación en la fase exacta que le toca, sin saltos ni reinicios.
 func _update_miner_bob() -> void:
 	if _active_miner_sprites.is_empty():
 		return
 	var t := Time.get_ticks_msec() / 1000.0
+	var cycle := fmod(t, MINER_CYCLE_SECONDS)
+	var offset := 0.0
+	var flip := false
+	if cycle < MINER_WORK_SECONDS:
+		# Picando en el fondo del túnel: mira hacia la roca (a la derecha).
+		offset = MINER_WALK_DISTANCE + sin(cycle * MINER_PICK_SPEED) * MINER_PICK_AMPLITUDE
+		flip = false
+	else:
+		cycle -= MINER_WORK_SECONDS
+		if cycle < MINER_WALK_SECONDS:
+			# Camina de vuelta hacia la entrada (a la izquierda).
+			var p := cycle / MINER_WALK_SECONDS
+			offset = MINER_WALK_DISTANCE * (1.0 - p)
+			flip = true
+		else:
+			cycle -= MINER_WALK_SECONDS
+			if cycle < MINER_DEPOSIT_SECONDS:
+				# Pausa en la entrada, depositando el carbón.
+				offset = 0.0
+				flip = true
+			else:
+				cycle -= MINER_DEPOSIT_SECONDS
+				# Camina de nuevo hacia el fondo (a la derecha).
+				var p := cycle / MINER_WALK_SECONDS
+				offset = MINER_WALK_DISTANCE * p
+				flip = false
 	for entry in _active_miner_sprites:
 		var sprite: TextureRect = entry["sprite"]
 		if is_instance_valid(sprite):
-			sprite.position.x = entry["base_x"] + sin(t * MINER_BOB_SPEED) * MINER_BOB_AMPLITUDE
+			sprite.position.x = entry["base_x"] + offset
+			sprite.flip_h = flip
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
