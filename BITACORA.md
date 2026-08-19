@@ -15,6 +15,22 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-19] Fase 2 (parte 9) — Íconos distintos por tipo de potenciador
+
+**Qué se hizo:**
+Primer paso del punto 2 de la lista de pulido (arte nuevo). Antes, las listas del almacén mostraban una simple "chispa" (✨) para cualquier potenciador. Ahora cada tipo tiene su propio dibujo: una moneda con flecha hacia abajo para **Descuento**, un rayo para **Velocidad**, y un engranaje para **Efecto** (el que va atado a un rol/piso). Así se puede reconocer el tipo de un vistazo, sin tener que leer el texto.
+
+**Archivos afectados:**
+- `game/assets/icons/pot_descuento.svg`, `pot_velocidad.svg`, `pot_efecto.svg` (nuevos)
+- `game/scripts/Main.gd` (nueva función `_icon_for_potenciador()`, usada en las dos listas de inventario)
+
+**Cómo verificar:** abrir el almacén (ícono de mochila del HUD) o el popup de un piso/rol con potenciadores en el inventario — cada fila debería mostrar el ícono correspondiente a su tipo, no siempre el mismo.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Sigue el punto 2: pantalla de selección de mina, paletas de Cobre/Plata, splash de inicio. La selección de mina y las paletas de Cobre/Plata en realidad dependen de tener el **sistema de mina múltiple** funcionando (guardado separado por mina, condición de desbloqueo) — que hoy no existe en `GameManager.gd` (solo hay una mina de Carbón). Antes de dibujar esas pantallas sin que sirvan para nada, conviene resolver primero esa parte del punto 3 (prestigio, que según el GDD está ligado a "reiniciar una mina agotada"). Por eso se sigue con el splash de inicio (que sí es independiente) y después se salta al punto 3.
+
 ## [2026-08-19] Fase 2 (parte 8) — Animación del Minero: camina al fondo del túnel, pica, y vuelve a depositar
 
 **Qué se hizo:**
