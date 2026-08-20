@@ -73,7 +73,10 @@ const ELEVATOR_MAX_PASS_SECONDS := 10.0
 const ELEVATOR_STOP_SECONDS := 0.25        # pausa al "recoger" en un piso automático
 
 const COLLECTOR_SPRITE_SIZE := Vector2(58, 63)
-const COLLECTOR_TRACK_WIDTH := 330.0
+# Se achicó de 330 a 220 para dejarle sitio, a la derecha de la franja, al
+# indicador fijo del Ascensorista (ver _build_collector_strip) sin que el
+# Recolector le pase por encima en su tramo más a la derecha.
+const COLLECTOR_TRACK_WIDTH := 220.0
 const COLLECTOR_BASE_PASS_SECONDS := 1.6
 const COLLECTOR_MIN_PASS_SECONDS := 0.5
 const COLLECTOR_MAX_PASS_SECONDS := 3.0
@@ -101,6 +104,15 @@ var role_change_buttons: Dictionary = {}
 var floors_container: VBoxContainer
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
+var elevator_status_label: Label
+
+# El carril real del Ascensorista mide 30 pisos de alto (bastante más que lo
+# que entra en pantalla sin hacer scroll), así que casi nunca se lo ve
+# moverse en la práctica. Estas dos variables alimentan un indicador SIEMPRE
+# visible (franja fija, junto al Recolector) para que igual se note que
+# sigue trabajando aunque el sprite del carril esté fuera de vista.
+var _elevator_display_floor: int = 1
+var _elevator_going_down: bool = true
 
 # Mineros con animación de "trabajando" activa en este momento (se reconstruye
 # cada vez que se reconstruyen los pisos). Cada ítem: {"sprite": ..., "base_x": ...}
@@ -463,6 +475,34 @@ func _build_collector_strip() -> Control:
 	collector_sprite.position = Vector2(0, 4)
 	strip.add_child(collector_sprite)
 
+	# Indicador del Ascensorista SIEMPRE visible (no scrollea): su animación
+	# real recorre los 30 pisos de la sección de abajo, que casi nunca
+	# coincide con lo que entra en pantalla sin hacer scroll exacto a ese
+	# punto — esto confirma que sigue trabajando aunque no se lo vea ahí.
+	var elevator_mini_icon := TextureRect.new()
+	elevator_mini_icon.texture = TEX_ASCENSORISTA
+	elevator_mini_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	elevator_mini_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	elevator_mini_icon.anchor_left = 1.0
+	elevator_mini_icon.anchor_right = 1.0
+	elevator_mini_icon.offset_left = -138
+	elevator_mini_icon.offset_right = -102
+	elevator_mini_icon.offset_top = 8
+	elevator_mini_icon.offset_bottom = 47
+	strip.add_child(elevator_mini_icon)
+
+	elevator_status_label = Label.new()
+	elevator_status_label.text = "Piso 1/%d" % GameManager.NUM_FLOORS
+	elevator_status_label.add_theme_font_size_override("font_size", 13)
+	elevator_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	elevator_status_label.anchor_left = 1.0
+	elevator_status_label.anchor_right = 1.0
+	elevator_status_label.offset_left = -96
+	elevator_status_label.offset_right = -6
+	elevator_status_label.offset_top = 20
+	elevator_status_label.offset_bottom = 60
+	strip.add_child(elevator_status_label)
+
 	return strip
 
 
@@ -506,6 +546,11 @@ func _refresh_labels() -> void:
 	money_label.text = "Dinero: %s" % GameManager.format_number(GameManager.money)
 	prestige_btn.text = "Prestigio (%s)" % GameManager.format_number(GameManager.crystals)
 	mine_btn.text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
+	elevator_status_label.text = "Piso %d/%d %s" % [
+		_elevator_display_floor,
+		GameManager.NUM_FLOORS,
+		"bajando ↓" if _elevator_going_down else "subiendo ↑",
+	]
 
 	if GameManager.is_fully_automatic():
 		var rate: float = GameManager.estimated_rate_per_second()
@@ -817,6 +862,8 @@ func _elevator_pass(going_down: bool) -> void:
 	for i in order:
 		if not is_inside_tree() or not is_instance_valid(elevator_sprite):
 			return
+		_elevator_display_floor = i + 1
+		_elevator_going_down = going_down
 		var target_y: float = i * ROW_HEIGHT + ROW_HEIGHT / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
 		var tween := create_tween()
 		tween.tween_property(elevator_sprite, "position:y", target_y, leg_duration)

@@ -15,6 +15,25 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-20] Fase 5 (parte 2) — Encontrada la causa real de "no se ven las animaciones": el carril del Ascensorista
+
+**Qué se hizo:**
+Siguiendo con la revisión de UX de la entrada anterior, se encontró la causa concreta de que las animaciones "no se vean reales": el Ascensorista sí se mueve (el código nunca dejó de correr), pero su carril recorre la altura completa de los 30 pisos (30 × 168px ≈ 5000px), mientras que la ventana de scroll donde vive ese carril solo muestra ~320px por vez. En la práctica, el Ascensorista está la enorme mayoría del tiempo fuera de la parte de la pantalla que se ve sin hacer scroll hasta el punto exacto donde él está en ese momento — por eso "no se ve".
+
+**Corrección:** en vez de rehacer todo el sistema de scroll (riesgo alto para un cambio de este tamaño), se agregó un indicador SIEMPRE visible junto al Recolector, en la franja fija que no scrollea: un ícono chico del Ascensorista + el texto "Piso X/30, bajando ↓ / subiendo ↑", actualizado en vivo. La animación real del carril se mantiene igual (se sigue viendo bien cuando se hace scroll hasta ese piso), pero ahora también hay una confirmación visual inmediata y constante de que sigue trabajando, sin necesidad de encontrar el piso exacto.
+
+De paso se achicó el recorrido del Recolector (`COLLECTOR_TRACK_WIDTH` de 330 a 220) para que no le pase por encima al nuevo indicador en su tramo más a la derecha.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`elevator_status_label`, `_elevator_display_floor`/`_elevator_going_down` actualizados en `_elevator_pass()`, indicador agregado en `_build_collector_strip()`, `COLLECTOR_TRACK_WIDTH` reducido)
+
+**Cómo verificar:** sin tocar nada, mirar la franja oscura arriba de los pisos (donde está el Recolector) — a la derecha debería verse un ícono chico del Ascensorista con el texto del piso cambiando cada pocos segundos, sin tener que hacer scroll.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Esta es la corrección más importante de la revisión de UX. El plan completo (indicador ✅ hecho, resto propuesto) se le compartió al usuario por chat en esta fecha — queda pendiente de su lectura/aprobación para las partes más grandes (menos scroll con un layout de pestañas, "sensación de impacto" al tocar un piso).
+
 ## [2026-08-20] Fase 5 — Revisión de UX: se encontró y corrigió un desborde real en el HUD
 
 **Qué se hizo:**
