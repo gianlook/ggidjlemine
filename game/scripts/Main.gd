@@ -88,8 +88,9 @@ const MINER_CYCLE_SECONDS := MINER_WORK_SECONDS + MINER_WALK_SECONDS + MINER_DEP
 
 var money_label: Label
 var rate_label: Label
-var crystals_label: Label
 var banner_rect: TextureRect
+var prestige_btn: Button
+var mine_btn: Button
 var ad_boost_button: Button
 var buffs_label: Label
 
@@ -336,17 +337,15 @@ func _build_ui() -> void:
 	hud.offset_right = -16
 	money_label = Label.new()
 	money_label.text = "Dinero: 0"
-	money_label.add_theme_font_size_override("font_size", 22)
+	money_label.add_theme_font_size_override("font_size", 20)
+	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	money_label.clip_text = true
 	rate_label = Label.new()
 	rate_label.text = "modo manual"
+	rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rate_label.clip_text = true
 	hud.add_child(money_label)
 	hud.add_child(rate_label)
-
-	crystals_label = Label.new()
-	crystals_label.text = "0"
-	crystals_label.tooltip_text = "Cristales (prestigio)"
-	hud.add_child(_make_icon(ICON_CRYSTAL))
-	hud.add_child(crystals_label)
 
 	var almacen_btn := Button.new()
 	almacen_btn.icon = ICON_BACKPACK
@@ -367,17 +366,30 @@ func _build_ui() -> void:
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
 
-	var prestige_btn := Button.new()
-	prestige_btn.text = "Prestigio: reiniciar la mina por Cristales"
-	prestige_btn.icon = ICON_CRYSTAL
-	prestige_btn.pressed.connect(func(): _open_prestige_popup())
-	root.add_child(prestige_btn)
+	# Fila compacta (uno al lado del otro, no cada uno ocupando el ancho
+	# completo) — con el tema visual + la escena animada, la interfaz ya
+	# tiende a necesitar mucho scroll; menos filas de botones ayuda a que
+	# se llegue antes a los pisos, que es donde está el juego en sí.
+	var utility_row := HBoxContainer.new()
+	utility_row.add_theme_constant_override("separation", 10)
 
-	var mine_btn := Button.new()
-	mine_btn.text = "Cambiar de mina"
+	prestige_btn = Button.new()
+	prestige_btn.text = "Prestigio"
+	prestige_btn.icon = ICON_CRYSTAL
+	prestige_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prestige_btn.clip_text = true
+	prestige_btn.pressed.connect(func(): _open_prestige_popup())
+	utility_row.add_child(prestige_btn)
+
+	mine_btn = Button.new()
+	mine_btn.text = "Mina"
 	mine_btn.icon = ICON_SWAP
+	mine_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mine_btn.clip_text = true
 	mine_btn.pressed.connect(func(): _open_mine_popup())
-	root.add_child(mine_btn)
+	utility_row.add_child(mine_btn)
+
+	root.add_child(utility_row)
 
 	root.add_child(HSeparator.new())
 	root.add_child(_build_role_panel("minero"))
@@ -492,7 +504,8 @@ func _build_floors_section() -> ScrollContainer:
 # sin arriesgar que se pierda un clic en curso.
 func _refresh_labels() -> void:
 	money_label.text = "Dinero: %s" % GameManager.format_number(GameManager.money)
-	crystals_label.text = GameManager.format_number(GameManager.crystals)
+	prestige_btn.text = "Prestigio (%s)" % GameManager.format_number(GameManager.crystals)
+	mine_btn.text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
 
 	if GameManager.is_fully_automatic():
 		var rate: float = GameManager.estimated_rate_per_second()

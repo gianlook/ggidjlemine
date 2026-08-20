@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-20] Fase 5 — Revisión de UX: se encontró y corrigió un desborde real en el HUD
+
+**Qué se hizo:**
+El usuario reportó sensación de "descuadrado" y que las animaciones no se ven, y pidió revisar la experiencia de usuario a fondo. Intenté abrir la versión Web publicada yo mismo (con un navegador automatizado) para diagnosticar a partir de una captura real, pero la política de red de este entorno no deja llegar a `workers.dev` desde acá (bloqueo de la organización, no algo que se pueda resolver reintentando). Sin esa captura, se hizo una revisión del código de la interfaz calculando anchos disponibles vs. contenido, y apareció un bug concreto:
+
+- **Desborde confirmado en la barra superior (HUD):** al agregar el contador de Cristales en la sesión anterior, la fila de arriba (Dinero + producción/seg + Cristales + botón del almacén) pedía más ancho del que el celular tiene disponible — con textos largos (ej. "toca cada trabajador para producir" o números grandes de dinero), el contenido se salía de la pantalla. Esto explica bien la sensación de "descuadrado". Corregido: `money_label` y `rate_label` ahora se reparten el espacio disponible y se recortan en vez de desbordar (`size_flags_horizontal` + `clip_text`), y el contador de Cristales se sacó de esa fila (ver abajo).
+- **Regresión de scroll:** los dos botones nuevos de la sesión anterior (Prestigio, Cambiar de mina) se habían agregado como filas separadas de ancho completo, cada una — sumando más scroll antes de llegar a la mina en sí (los pisos, donde están las animaciones). Esto es justo el problema que el usuario ya había marcado antes ("todo es scroll") y que se había mejorado — sin querer, se volvió a empeorar. Corregido: ahora comparten una sola fila compacta, uno al lado del otro. El contador de Cristales pasó a mostrarse directamente en el texto del botón "Prestigio (N)", y el botón "Mina" ahora muestra el nombre de la mina activa ("Mina: Carbón"/"Cobre"/"Plata") en vez de un texto fijo — así se recuperó la visibilidad que tenía el contador aparte, sin gastar una fila extra.
+- **Se descartó una sospecha** (caché vieja sirviendo una versión desactualizada): el Worker ya manda `cache-control: no-cache` y no usa caché de borde de Cloudflare, así que cada visita debería traer siempre la versión más nueva.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (HUD: `money_label`/`rate_label` con `clip_text`, Cristales fuera de esa fila; Prestigio + Cambiar de mina fusionados en una fila compacta con texto dinámico)
+
+**Cómo verificar:** en un celular real (donde se notó el problema), comprobar que la barra de arriba nunca se corta ni se sale de la pantalla, sin importar cuánto dinero se tenga acumulado; y que se llega a los pisos con menos scroll que antes.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Esto es la primera pasada, basada en revisión de código (sin poder ver una captura real del celular del usuario). Falta confirmar con una captura de pantalla si el problema de "descuadrado" queda resuelto del todo, o si hay algo más específico del dispositivo que todavía haga falta ajustar.
+- Queda un plan más amplio de UX propuesto (ver el mensaje de chat de esta fecha): reducir aún más la dependencia del scroll con un layout de pestañas/navegación fija, y confirmar que las animaciones (Minero, Ascensorista, Recolector) se estén viendo bien en la práctica.
+
 ## [2026-08-19] Fase 4 (parte 2) — Sistema de minas múltiples: Cobre y Plata, selección de mina
 
 **Qué se hizo:**
