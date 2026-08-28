@@ -333,36 +333,46 @@ func is_fully_automatic() -> bool:
 
 # Minero: cada piso se toca individualmente. El toque produce material Y suma
 # un "clic" al contador de ese piso (hasta que se habilite su casilla de potenciador).
-func tap_floor(index: int) -> void:
+# Devuelve cuánto material se produjo con este toque — lo usa Main.gd para
+# mostrar un "+N" flotante al tocar (nada más, no afecta la lógica).
+func tap_floor(index: int) -> float:
 	if index < 0 or index >= floors.size():
-		return
+		return 0.0
 	var f: Dictionary = floors[index]
 	if not f["unlocked"] or f.get("automated", false):
-		return
+		return 0.0
 	f["tap_level"] = int(f.get("tap_level", 0)) + 1
 	var produced: float = f["production"] * _speed_and_effect_multiplier("minero") * MANUAL_TAP_SECONDS
 	buffer_minero += produced
 	emit_signal("state_changed")
+	return produced
 
 
-# Ascensorista / Recolector: un solo rol, sin pisos.
-func tap_role(role_name: String) -> void:
+# Ascensorista / Recolector: un solo rol, sin pisos. Devuelve cuánto se
+# movió (Ascensorista, en unidades de material) o ganó (Recolector, en
+# Dinero) con este toque — mismo motivo que en tap_floor().
+func tap_role(role_name: String) -> float:
 	if role_name == "minero":
-		return  # el Minero se trabaja piso por piso con tap_floor()
+		return 0.0  # el Minero se trabaja piso por piso con tap_floor()
 	var role: Dictionary = roles[role_name]
 	if role.get("automated", false):
-		return
+		return 0.0
 	role["tap_level"] = int(role.get("tap_level", 0)) + 1
+	var result := 0.0
 	match role_name:
 		"ascensorista":
 			var move: float = min(buffer_minero, elevator_capacity_per_second() * MANUAL_TAP_SECONDS)
 			buffer_minero -= move
 			buffer_ascensorista += move
+			result = move
 		"recolector":
 			var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * MANUAL_TAP_SECONDS)
 			buffer_ascensorista -= convert
-			_add_money(convert * current_multiplier())
+			var gained := convert * current_multiplier()
+			_add_money(gained)
+			result = gained
 	emit_signal("state_changed")
+	return result
 
 
 # ---------- Sorteo y obtención de potenciadores ----------

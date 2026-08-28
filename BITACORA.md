@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-20] Fase 5 (parte 3) — Menos scroll (pisos bloqueados compactos) + "sensación de impacto" al tocar
+
+**Qué se hizo:**
+Siguen los dos puntos que quedaban del plan de UX propuesto.
+
+**1. Menos scroll — pisos bloqueados ahora ocupan una fila chica.** Antes, los 30 pisos medían siempre 168px cada uno (arte grande + tarjeta), incluso los que todavía ni se pudieron tocar — con 20+ pisos bloqueados de una, eso eran miles de píxeles de scroll sin nada que ver todavía. Ahora un piso bloqueado se muestra en una fila compacta (candado + nombre + botón de desbloquear, ~56px), y recién pasa a la fila grande con el arte animado cuando se desbloquea. Como los pisos ya no miden todos lo mismo, el carril del Ascensorista (que necesita saber la posición Y exacta de cada piso) se recalculó para usar la posición real de cada fila en vez de un cálculo fijo — no se tocó el alto de los pisos desbloqueados (168px), así que no se repite el bug viejo de texto/botón tapado.
+
+**2. "Sensación de impacto" al tocar.** Tocar "Trabajar" (en un piso, o en el Ascensorista/Recolector en modo manual) antes no daba ninguna señal más que el número de Dinero/producción cambiando en el HUD — se sentía plano. Ahora aparece un "+N" flotante justo donde tocaste, que sube y se desvanece. Para que sobreviva a la reconstrucción de la fila (que pasa casi al instante después de tocar, por la señal `state_changed`), el texto flotante vive en una capa aparte que nunca se destruye — el mismo truco que ya se usaba para los popups.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_locked_floor_row()` nueva, `_floor_row_height()`, `_floor_y_offsets` para el carril del Ascensorista, `fx_layer`/`_spawn_floating_text()` para el "+N")
+- `game/scripts/GameManager.gd` (`tap_floor()` y `tap_role()` ahora devuelven cuánto se produjo/ganó, antes no devolvían nada)
+
+**Cómo verificar:** con varios pisos todavía bloqueados, deberían verse chicos (una línea, candado + botón) hasta desbloquearlos — mucho menos scroll para llegar al piso que sí importa. Al tocar "Trabajar" en cualquier lado, debería aparecer un "+N" ámbar que sube y se desvanece.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Con esto se completa el plan de UX propuesto en esta fecha (desborde del HUD, indicador del Ascensorista, menos scroll, sensación de impacto). Queda pendiente que el usuario lo pruebe en su celular real y confirme si mejoró — una captura de pantalla ayudaría mucho para seguir afinando si hace falta.
+- Los pisos ya desbloqueados y automatizados siguen midiendo 168px (con toda su animación) — no se los compactó a propósito, para no perder la animación del Minero que se armó en una fase anterior. Si en la práctica sigue habiendo demasiado scroll incluso con muchos pisos automatizados, ese sería el próximo lugar donde recortar (con más cuidado, porque ROW_HEIGHT ya tuvo un bug de contenido tapado en el pasado).
+
 ## [2026-08-20] Fase 5 (parte 2) — Encontrada la causa real de "no se ven las animaciones": el carril del Ascensorista
 
 **Qué se hizo:**

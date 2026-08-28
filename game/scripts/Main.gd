@@ -27,19 +27,16 @@ const MINE_PALETTES := {
 	"carbon": {
 		"banner": preload("res://assets/mine/entrance_banner.svg"),
 		"floor_empty": preload("res://assets/mine/floor_empty.svg"),
-		"floor_locked": preload("res://assets/mine/floor_locked.svg"),
 		"floor_auto_fx": preload("res://assets/mine/floor_auto_fx.svg"),
 	},
 	"cobre": {
 		"banner": preload("res://assets/mine/copper/entrance_banner.svg"),
 		"floor_empty": preload("res://assets/mine/copper/floor_empty.svg"),
-		"floor_locked": preload("res://assets/mine/copper/floor_locked.svg"),
 		"floor_auto_fx": preload("res://assets/mine/copper/floor_auto_fx.svg"),
 	},
 	"plata": {
 		"banner": preload("res://assets/mine/silver/entrance_banner.svg"),
 		"floor_empty": preload("res://assets/mine/silver/floor_empty.svg"),
-		"floor_locked": preload("res://assets/mine/silver/floor_locked.svg"),
 		"floor_auto_fx": preload("res://assets/mine/silver/floor_auto_fx.svg"),
 	},
 }
@@ -65,6 +62,11 @@ const ICON_CRYSTAL := preload("res://assets/icons/crystal.svg")
 
 # ---------- Animación (Fase 2.5) ----------
 const ROW_HEIGHT := 168.0
+# Pisos todavía bloqueados: fila compacta, sin el arte grande (no hay nada
+# animado ahí todavía) — es lo que más recorta el scroll cuando faltan
+# muchos pisos por desbloquear, sin tocar el alto de los pisos activos
+# (ROW_HEIGHT de arriba, ya ajustado antes para que entre todo el contenido).
+const ROW_HEIGHT_LOCKED := 56.0
 
 const ELEVATOR_SPRITE_SIZE := Vector2(58, 63)
 const ELEVATOR_BASE_PASS_SECONDS := 6.0    # duración de un tramo (ida) a capacidad base
@@ -102,9 +104,16 @@ var role_action_buttons: Dictionary = {}
 var role_change_buttons: Dictionary = {}
 
 var floors_container: VBoxContainer
+var floors_stack: Control
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
 var elevator_status_label: Label
+
+# Posición Y (arriba de la fila) de cada piso dentro de floors_stack — hace
+# falta calcularlo a mano porque las filas ya no miden todas lo mismo (los
+# pisos bloqueados son compactos). Se recalcula cada vez que se reconstruyen
+# los pisos, en _refresh_floors().
+var _floor_y_offsets: Array = []
 
 # El carril real del Ascensorista mide 30 pisos de alto (bastante más que lo
 # que entra en pantalla sin hacer scroll), así que casi nunca se lo ve
@@ -124,6 +133,9 @@ var popup_layer: Control
 var popup_panel: PanelContainer
 var popup_content: VBoxContainer
 var _current_popup_open: Callable = Callable()
+
+# Capa para los números "+N" flotantes al tocar (ver _build_fx_layer()).
+var fx_layer: Control
 
 # Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
 # destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
@@ -413,6 +425,34 @@ func _build_ui() -> void:
 		root.add_child(_build_role_panel(role_name))
 
 	_build_popup_layer()
+	_build_fx_layer()
+
+
+# Capa aparte (no scrollea, no bloquea clics) solo para los "+N" flotantes
+# que aparecen al tocar un piso/rol — así sobreviven aunque la fila donde se
+# tocó el botón se reconstruya un instante después (lo que pasa siempre,
+# porque tocar dispara state_changed → _refresh_ui()).
+func _build_fx_layer() -> void:
+	fx_layer = Control.new()
+	fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fx_layer)
+
+
+# pos: posición GLOBAL (no relativa a ningún contenedor) donde se tocó.
+func _spawn_floating_text(pos: Vector2, text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 16)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	fx_layer.add_child(lbl)
+	lbl.global_position = pos + Vector2(-14, -10)
+
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(lbl, "position:y", lbl.position.y - 36, 0.9)
+	tween.tween_property(lbl, "modulate:a", 0.0, 0.9)
+	tween.chain().tween_callback(lbl.queue_free)
 
 
 func _build_role_panel(role_name: String) -> VBoxContainer:
@@ -513,8 +553,10 @@ func _build_floors_section() -> ScrollContainer:
 	# Los 30 pisos entran siempre (ya no hace falta la "ventana" de rendimiento
 	# que usábamos con 50) — así el carril del Ascensorista puede ocupar el
 	# alto total de la mina de una sola vez, sin tener que sincronizarse con
-	# el scroll a mano.
-	var floors_stack := Control.new()
+	# el scroll a mano. El alto real (distinto según cuántos pisos estén
+	# bloqueados) se ajusta en _refresh_floors(), acá arranca con un valor
+	# cualquiera que se corrige enseguida.
+	floors_stack = Control.new()
 	floors_stack.custom_minimum_size = Vector2(0, GameManager.NUM_FLOORS * ROW_HEIGHT)
 	scroll.add_child(floors_stack)
 
@@ -644,7 +686,12 @@ func _refresh_single_role_panel(role_name: String) -> void:
 		status.text = "Nivel %d/%d — modo manual (toca 'Trabajar')" % [tap_level, threshold]
 		action_btn.text = "Trabajar"
 		action_btn.icon = ICON_PICKAXE
-		_reconnect_button(action_btn, func(): GameManager.tap_role(role_name))
+		_reconnect_button(action_btn, func():
+			var spawn_pos: Vector2 = action_btn.global_position + action_btn.size / 2.0
+			var produced: float = GameManager.tap_role(role_name)
+			if produced > 0.0:
+				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+		)
 
 
 func _reconnect_button(btn: Button, callable: Callable) -> void:
@@ -693,6 +740,10 @@ func _icon_for_potenciador(pot: Dictionary) -> Texture2D:
 			return ICON_SPARKLE
 
 
+func _floor_row_height(f: Dictionary) -> float:
+	return ROW_HEIGHT if f["unlocked"] else ROW_HEIGHT_LOCKED
+
+
 func _refresh_floors() -> void:
 	for child in floors_container.get_children():
 		child.queue_free()
@@ -701,12 +752,65 @@ func _refresh_floors() -> void:
 	# Ya no hace falta "ventana" de rendimiento (eran 50 pisos, ahora son 30):
 	# se listan todos siempre, así el carril del Ascensorista coincide 1 a 1
 	# con la posición real de cada piso sin cálculos de scroll aparte.
+	_floor_y_offsets.clear()
+	var y := 0.0
 	for i in range(GameManager.floors.size()):
+		_floor_y_offsets.append(y)
 		floors_container.add_child(_build_floor_row(i))
+		y += _floor_row_height(GameManager.floors[i])
+	floors_stack.custom_minimum_size = Vector2(0, y)
+
+
+# Fila compacta para pisos todavía no desbloqueados — no hay nada animado
+# ahí todavía, así que no hace falta el arte grande ni la tarjeta de texto.
+# Es lo que más recorta el scroll cuando faltan muchos pisos por desbloquear.
+func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
+	var row := Control.new()
+	row.custom_minimum_size = Vector2(0, ROW_HEIGHT_LOCKED)
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.078, 0.063, 0.051, 0.65)
+	sb.corner_radius_top_left = 8
+	sb.corner_radius_top_right = 8
+	sb.corner_radius_bottom_left = 8
+	sb.corner_radius_bottom_right = 8
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.add_theme_stylebox_override("panel", sb)
+	row.add_child(panel)
+
+	var inner := HBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	panel.add_child(inner)
+
+	inner.add_child(_make_icon(ICON_LOCK))
+
+	var label := Label.new()
+	label.text = "Piso %d" % (i + 1)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_child(label)
+
+	var unlock_btn := Button.new()
+	unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier())
+	unlock_btn.clip_text = true
+	unlock_btn.disabled = GameManager.money < f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
+	var idx := i
+	unlock_btn.pressed.connect(func(): GameManager.unlock_floor(idx))
+	inner.add_child(unlock_btn)
+
+	return row
 
 
 func _build_floor_row(i: int) -> Control:
 	var f: Dictionary = GameManager.floors[i]
+
+	if not f["unlocked"]:
+		return _build_locked_floor_row(i, f)
 
 	var row := Control.new()
 	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
@@ -719,27 +823,24 @@ func _build_floor_row(i: int) -> Control:
 
 	# El minero ya no viene "horneado" en el fondo — es un sprite aparte,
 	# superpuesto, para poder animarlo (bailecito de "trabajando").
-	if f["unlocked"]:
-		bg.texture = _mine_tex("floor_empty")
-		var miner_sprite := TextureRect.new()
-		miner_sprite.texture = TEX_MINERO
-		miner_sprite.custom_minimum_size = Vector2(74, 81)
-		miner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		var miner_base_x := 62.0
-		miner_sprite.position = Vector2(miner_base_x, ROW_HEIGHT - 90.0)
-		row.add_child(miner_sprite)
+	bg.texture = _mine_tex("floor_empty")
+	var miner_sprite := TextureRect.new()
+	miner_sprite.texture = TEX_MINERO
+	miner_sprite.custom_minimum_size = Vector2(74, 81)
+	miner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var miner_base_x := 62.0
+	miner_sprite.position = Vector2(miner_base_x, ROW_HEIGHT - 90.0)
+	row.add_child(miner_sprite)
 
-		if f.get("automated", false):
-			_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x})
-			var fx := TextureRect.new()
-			fx.texture = _mine_tex("floor_auto_fx")
-			fx.set_anchors_preset(Control.PRESET_FULL_RECT)
-			fx.stretch_mode = TextureRect.STRETCH_SCALE
-			fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			row.add_child(fx)
-	else:
-		bg.texture = _mine_tex("floor_locked")
+	if f.get("automated", false):
+		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x})
+		var fx := TextureRect.new()
+		fx.texture = _mine_tex("floor_auto_fx")
+		fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+		fx.stretch_mode = TextureRect.STRETCH_SCALE
+		fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		row.add_child(fx)
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
 	# ilustrado, sin importar qué parte de la roca/personaje quede detrás.
@@ -779,18 +880,6 @@ func _build_floor_row(i: int) -> Control:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	label.custom_minimum_size = Vector2(200, 0)
 
-	if not f["unlocked"]:
-		label.text = "Piso %d — bloqueado" % (i + 1)
-		inner.add_child(label)
-		var unlock_btn := Button.new()
-		unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier())
-		unlock_btn.icon = ICON_LOCK
-		unlock_btn.disabled = GameManager.money < f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
-		var idx := i
-		unlock_btn.pressed.connect(func(): GameManager.unlock_floor(idx))
-		inner.add_child(unlock_btn)
-		return row
-
 	if f.get("automated", false):
 		var pot = f.get("potenciador")
 		if pot == null:
@@ -823,7 +912,12 @@ func _build_floor_row(i: int) -> Control:
 		work_btn.text = "Trabajar"
 		work_btn.icon = ICON_PICKAXE
 		var idx3 := i
-		work_btn.pressed.connect(func(): GameManager.tap_floor(idx3))
+		work_btn.pressed.connect(func():
+			var spawn_pos: Vector2 = work_btn.global_position + work_btn.size / 2.0
+			var produced: float = GameManager.tap_floor(idx3)
+			if produced > 0.0:
+				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+		)
 		inner.add_child(work_btn)
 
 	return row
@@ -864,7 +958,12 @@ func _elevator_pass(going_down: bool) -> void:
 			return
 		_elevator_display_floor = i + 1
 		_elevator_going_down = going_down
-		var target_y: float = i * ROW_HEIGHT + ROW_HEIGHT / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
+		# Los pisos ya no miden todos lo mismo (los bloqueados son compactos),
+		# así que la posición de cada uno se toma de _floor_y_offsets en vez
+		# de calcularla con "i * ROW_HEIGHT".
+		var row_top: float = _floor_y_offsets[i] if i < _floor_y_offsets.size() else i * ROW_HEIGHT
+		var row_h: float = _floor_row_height(GameManager.floors[i]) if i < GameManager.floors.size() else ROW_HEIGHT
+		var target_y: float = row_top + row_h / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
 		var tween := create_tween()
 		tween.tween_property(elevator_sprite, "position:y", target_y, leg_duration)
 		await tween.finished
