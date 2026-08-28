@@ -59,6 +59,7 @@ const ICON_POT_DESCUENTO := preload("res://assets/icons/pot_descuento.svg")
 const ICON_POT_VELOCIDAD := preload("res://assets/icons/pot_velocidad.svg")
 const ICON_POT_EFECTO := preload("res://assets/icons/pot_efecto.svg")
 const ICON_CRYSTAL := preload("res://assets/icons/crystal.svg")
+const ICON_CRATE := preload("res://assets/icons/crate.svg")
 
 # ---------- Animación (Fase 2.5) ----------
 const ROW_HEIGHT := 168.0
@@ -507,6 +508,17 @@ func _build_collector_strip() -> Control:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	strip.add_child(bg)
 
+	# El "envase" donde el Ascensorista deja el material al llegar arriba, y
+	# de donde el Recolector lo levanta para arrancar su viaje — la otra
+	# punta del mismo envase que aparece abajo en cada piso.
+	var crate_icon := TextureRect.new()
+	crate_icon.texture = ICON_CRATE
+	crate_icon.custom_minimum_size = Vector2(22, 22)
+	crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crate_icon.position = Vector2(2, 2)
+	strip.add_child(crate_icon)
+
 	collector_sprite = TextureRect.new()
 	collector_sprite.texture = TEX_RECOLECTOR
 	collector_sprite.custom_minimum_size = COLLECTOR_SPRITE_SIZE
@@ -833,6 +845,18 @@ func _build_floor_row(i: int) -> Control:
 	miner_sprite.position = Vector2(miner_base_x, ROW_HEIGHT - 90.0)
 	row.add_child(miner_sprite)
 
+	# El "envase" donde el Minero deja el material al volver de picar, justo
+	# donde pasa el carril del Ascensorista (x=4 a 62) — es la zona de
+	# entrega entre los dos: acá el Minero se va a la derecha a picar y
+	# vuelve a dejarlo, y el Ascensorista pasa por acá a recogerlo.
+	var crate_icon := TextureRect.new()
+	crate_icon.texture = ICON_CRATE
+	crate_icon.custom_minimum_size = Vector2(26, 26)
+	crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crate_icon.position = Vector2(32, ROW_HEIGHT - 32.0)
+	row.add_child(crate_icon)
+
 	if f.get("automated", false):
 		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x})
 		var fx := TextureRect.new()
@@ -983,6 +1007,11 @@ func _collector_pass_duration() -> float:
 	return clamp(duration, COLLECTOR_MIN_PASS_SECONDS, COLLECTOR_MAX_PASS_SECONDS)
 
 
+# going_right = true: el Recolector viaja hacia el almacén (a la derecha),
+# con el material que le dejó el Ascensorista. Al llegar, se confirma con un
+# "vendido" flotante — el Dinero de arriba ya viene subiendo solo (la
+# producción real es continua, no por viaje), esto es la confirmación
+# visual de que ese material ya se convirtió en plata.
 func _collector_pass(going_right: bool) -> void:
 	if not is_inside_tree() or not is_instance_valid(collector_sprite):
 		return
@@ -990,6 +1019,8 @@ func _collector_pass(going_right: bool) -> void:
 	var tween := create_tween()
 	tween.tween_property(collector_sprite, "position:x", target_x, _collector_pass_duration())
 	await tween.finished
+	if going_right and is_instance_valid(collector_sprite):
+		_spawn_floating_text(collector_sprite.global_position, "vendido")
 
 
 # ============================================================

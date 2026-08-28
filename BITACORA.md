@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-28] Fase 5 (parte 4) — Zonas de movimiento claras: de dónde a dónde va el material
+
+**Qué se hizo:**
+El usuario pidió dejar bien definida la "zona de movimiento" de cada personaje, con la idea de un envase/contenedor en cada punto de entrega — Minero → Ascensorista → Recolector → almacén (vendido) — para que se note visualmente el recorrido completo del material, no solo que "algo se mueve".
+
+La mecánica de fondo YA funciona así desde hace tiempo (`buffer_minero` → `buffer_ascensorista` → Dinero, en `GameManager.gd`) — lo que faltaba era que se VEA así. Se agregó:
+
+- **Minero** (ya estaba, se confirma): en cada piso se va a la derecha (fondo del túnel) a picar y vuelve a la izquierda a "dejar" el material — ver Fase 2.8.
+- **Envase nuevo, abajo de cada piso**: un cajón (ícono nuevo) en la esquina donde el Minero deja el material, justo donde pasa el carril del Ascensorista (el mismo lugar, para que se entienda que es la entrega de uno al otro).
+- **Ascensorista** (ya estaba, se confirma): recorre el carril de izquierda, de arriba a abajo y viceversa, pasando por cada envase.
+- **Envase nuevo, arriba en la franja fija**: otro cajón donde el Ascensorista deja el material al llegar arriba, y de donde arranca el Recolector — la otra punta del mismo envase que aparece en cada piso.
+- **Recolector** (ya estaba, se confirma): viaja de izquierda a derecha en la franja fija, llevando el material al almacén.
+- **Confirmación de "vendido"**: al llegar a la derecha (el almacén), aparece un "vendido" flotante — el Dinero de arriba ya venía subiendo solo todo este tiempo (la producción real es continua, no por viaje completo), esto es la confirmación visual de que ese envase específico ya se convirtió en plata.
+
+**Archivos afectados:**
+- `game/assets/icons/crate.svg` (nuevo)
+- `game/scripts/Main.gd` (cajón agregado en `_build_floor_row()` y en `_build_collector_strip()`, "vendido" flotante en `_collector_pass()` al llegar a la derecha)
+
+**Cómo verificar:** en un piso desbloqueado debería verse un cajón chico abajo a la izquierda, cerca de por donde pasa el Ascensorista. En la franja de arriba, otro cajón chico a la izquierda de donde arranca el Recolector. Cuando el Recolector llega al extremo derecho, debería aparecer "vendido" flotando y desvaneciéndose.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Es una aclaración visual, no cambia el cálculo de producción (que ya andaba bien). Si en la práctica el usuario quiere que el "vendido" muestre un monto específico (ej. "+45 vendido"), habría que rediseñar la producción pasiva para que trabaje por "viajes" discretos en vez de continua — un cambio más grande, se evalúa si hace falta después de ver esto en uso.
+
 ## [2026-08-20] Fase 5 (parte 3) — Menos scroll (pisos bloqueados compactos) + "sensación de impacto" al tocar
 
 **Qué se hizo:**
