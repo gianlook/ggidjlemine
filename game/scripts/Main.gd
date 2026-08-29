@@ -46,6 +46,17 @@ const ROLE_TEXTURES := {
 	"recolector": TEX_RECOLECTOR,
 }
 
+# Skins de temporada (Fase 6) — mismo formato que MINE_PALETTES, pero se
+# desbloquean en un evento en vez de venir con cada mina. Mientras haya una
+# puesta, reemplaza a la paleta normal de la mina activa (ver _mine_tex()).
+const SKIN_PALETTES := {
+	"halloween": {
+		"banner": preload("res://assets/mine/halloween/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/halloween/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/halloween/floor_auto_fx.svg"),
+	},
+}
+
 # ---------- Íconos (reemplazan emoji, que no se ven igual en todos los celulares) ----------
 const ICON_PICKAXE := preload("res://assets/icons/pickaxe.svg")
 const ICON_GIFT := preload("res://assets/icons/gift.svg")
@@ -111,6 +122,7 @@ var prestige_btn: Button
 var mine_btn: Button
 var ad_boost_button: Button
 var remove_ads_button: Button
+var event_button: Button
 var buffs_label: Label
 
 var role_status_labels: Dictionary = {}
@@ -423,6 +435,15 @@ func _build_ui() -> void:
 	remove_ads_button.pressed.connect(func(): _open_remove_ads_popup())
 	root.add_child(remove_ads_button)
 
+	# Solo visible mientras hay un evento de temporada corriendo (ver
+	# GameManager.current_event()) — "aparece" durante esos días, en vez de
+	# ocupar lugar todo el año con algo que casi siempre está inactivo.
+	event_button = Button.new()
+	event_button.text = "Evento"
+	event_button.icon = ICON_SPARKLE
+	event_button.pressed.connect(func(): _open_event_popup())
+	root.add_child(event_button)
+
 	# Fila compacta (uno al lado del otro, no cada uno ocupando el ancho
 	# completo) — con el tema visual + la escena animada, la interfaz ya
 	# tiende a necesitar mucho scroll; menos filas de botones ayuda a que
@@ -720,6 +741,11 @@ func _refresh_labels() -> void:
 		remove_ads_button.text = "Quitar anuncios ($20, compra única)"
 		remove_ads_button.disabled = false
 
+	var ev := GameManager.current_event()
+	event_button.visible = not ev.is_empty()
+	if not ev.is_empty():
+		event_button.text = "Evento: %s" % String(ev["name"])
+
 
 # Actualización pesada: reconstruye las listas (pisos, panel de roles). Solo se
 # llama ante una acción real del jugador (señal state_changed) o, como
@@ -826,6 +852,8 @@ func _current_mine_id() -> String:
 
 
 func _mine_tex(key: String) -> Texture2D:
+	if GameManager.active_skin != "" and SKIN_PALETTES.has(GameManager.active_skin):
+		return SKIN_PALETTES[GameManager.active_skin][key]
 	return MINE_PALETTES[_current_mine_id()][key]
 
 
@@ -1330,6 +1358,68 @@ func _fill_remove_ads_popup(container: VBoxContainer) -> void:
 		_refresh_open_popup()
 	)
 	container.add_child(buy_btn)
+
+
+func _open_event_popup() -> void:
+	_open_popup("Evento", func(container):
+		_fill_event_popup(container)
+	)
+
+
+# Prueba de concepto de eventos de temporada (Fase 6): mientras dure el
+# evento, cambia el aspecto de la mina activa. Reclamar la skin la deja
+# para siempre — se puede seguir usando aunque el evento ya haya terminado.
+func _fill_event_popup(container: VBoxContainer) -> void:
+	var ev := GameManager.current_event()
+	if ev.is_empty():
+		var over_lbl := Label.new()
+		over_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		over_lbl.text = "No hay ningún evento corriendo ahora mismo."
+		container.add_child(over_lbl)
+		return
+
+	var skin_id: String = ev["skin"]
+	var has_skin: bool = GameManager.unlocked_skins.has(skin_id)
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = "%s — mientras dure, la mina cambia de aspecto. Reclamá la skin para poder seguir usándola después, aunque el evento ya haya terminado." % String(ev["name"])
+	container.add_child(intro)
+
+	container.add_child(HSeparator.new())
+
+	if has_skin:
+		var got_lbl := Label.new()
+		got_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		got_lbl.text = "Ya tenés esta skin."
+		container.add_child(got_lbl)
+	else:
+		var claim_btn := Button.new()
+		claim_btn.text = "Reclamar skin"
+		claim_btn.icon = ICON_GIFT
+		claim_btn.pressed.connect(func():
+			GameManager.claim_event_skin()
+			_refresh_open_popup()
+		)
+		container.add_child(claim_btn)
+
+	container.add_child(HSeparator.new())
+
+	var toggle_btn := Button.new()
+	if GameManager.active_skin == skin_id:
+		toggle_btn.text = "Quitar skin (volver al aspecto normal)"
+		toggle_btn.pressed.connect(func():
+			GameManager.set_active_skin("")
+			_refresh_open_popup()
+		)
+	else:
+		toggle_btn.text = "Usar esta skin"
+		toggle_btn.disabled = not has_skin
+		toggle_btn.pressed.connect(func():
+			GameManager.set_active_skin(skin_id)
+			_refresh_open_popup()
+		)
+	container.add_child(toggle_btn)
 
 
 # Lista las 3 minas del juego. La activa se marca, las bloqueadas explican

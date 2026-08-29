@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-29] Fase 6 (parte 3) — Evento de Halloween (prueba de concepto de eventos de temporada)
+
+**Qué se hizo:**
+Cuarto paso del plan grande (punto 3). Se armó el primer evento de temporada como prueba de concepto — Halloween, ya que se viene. Mientras el evento está corriendo (**20 de octubre al 2 de noviembre**, según la fecha real del dispositivo, se repite todos los años), aparece un botón nuevo "Evento: Evento de Halloween" que antes no se ve — recién se muestra esos días. Desde ahí se puede reclamar la skin (queda para siempre, no hace falta que el evento siga corriendo) y activarla/desactivarla cuando se quiera — cambia el cartel de entrada y el fondo de los pisos a un aspecto de calabazas y cielo nocturno morado.
+
+**Diseño para las próximas temporadas:** el sistema queda armado como una lista (`GameManager.EVENTS`) — agregar Navidad/Verano/Invierno/Otoño más adelante es cuestión de sumar una entrada con sus fechas y pintar la paleta correspondiente (mismo método que Cobre/Plata/Halloween: recolorear los mismos 3 archivos base). No se hicieron las demás todavía, para no invertir en las 4 antes de confirmar que esta primera funciona bien en la práctica.
+
+**Archivos afectados:**
+- `game/assets/mine/halloween/entrance_banner.svg` (con dos calabazas agregadas a mano y cielo nocturno), `floor_empty.svg`, `floor_auto_fx.svg`
+- `game/scripts/GameManager.gd` (`EVENTS`, `unlocked_skins`, `active_skin`, `current_event()`, `claim_event_skin()`, `set_active_skin()`, guardado/cargado)
+- `game/scripts/Main.gd` (`SKIN_PALETTES`, `_mine_tex()` usa la skin activa si hay una, botón y popup "Evento")
+
+**Cómo verificar:** hoy (29 de agosto) el botón "Evento" no debería aparecer — es lo esperado, recién se muestra del 20 de octubre al 2 de noviembre. Si el usuario quiere probarlo antes de esa fecha, se puede ajustar temporalmente el rango de fechas en `EVENTS` (`GameManager.gd`) para verificarlo, y después volver a dejarlo en las fechas reales.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Sigue el punto 4 del plan: 2 minas nuevas (para llegar a 5 = 1 continente) y el primer minijuego como portón de continente.
+- Esta primera versión no está probada visualmente en vivo (no se puede, la fecha real de hoy está fuera del rango) — solo se verificó que compila y carga bien en la versión Web. Queda pendiente de confirmación real cuando llegue octubre, o antes si el usuario pide adelantar la prueba.
+
 ## [2026-08-29] Fase 6 (parte 2) — Botón "Quitar anuncios" ($20, cableado sin cobro real)
 
 **Qué se hizo:**

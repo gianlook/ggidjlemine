@@ -88,6 +88,23 @@ const MINES := [
 	{"id": "plata", "name": "Mina de Plata", "speed": 1.3},
 ]
 
+# ---------- Eventos de temporada (Fase 6) ----------
+# Prueba de concepto con Halloween nomás — el resto de las temporadas
+# (Navidad, Verano, Invierno, Otoño) se agregan más adelante con el mismo
+# mecanismo, una vez confirmado que este primero funciona bien. A diferencia
+# de un evento rotativo cada 4 días, este usa una fecha real de calendario
+# (mes/día, sin año — se repite todos los años solo), porque tiene sentido
+# que Halloween caiga en la fecha real.
+const EVENTS := [
+	{
+		"id": "halloween",
+		"name": "Evento de Halloween",
+		"skin": "halloween",
+		"start_month": 10, "start_day": 20,
+		"end_month": 11, "end_day": 2,
+	},
+]
+
 # ---------- Estado ----------
 var money: float = 0.0
 
@@ -136,6 +153,11 @@ var ad_boost_seconds_left: float = 0.0
 # con Billing configurado), así que por ahora esto queda "cableado" pero
 # solo se puede activar de forma simulada, para probar el resto del sistema.
 var ads_removed: bool = false
+
+# Skins de temporada ganadas (quedan para siempre, aunque termine el
+# evento) y cuál está puesta ahora mismo ("" = ninguna, aspecto normal).
+var unlocked_skins: Array = []
+var active_skin: String = ""
 
 # Resultado del último cálculo de ganancia inactiva (se llena en load_game(),
 # lo lee Main.gd una sola vez al arrancar para mostrarlo en la pantalla de
@@ -581,6 +603,50 @@ func debug_reset_remove_ads() -> void:
 	emit_signal("state_changed")
 
 
+# ---------- Eventos de temporada ----------
+
+# El evento activo AHORA MISMO (según la fecha real), o un Dictionary vacío
+# si no hay ninguno corriendo.
+func current_event() -> Dictionary:
+	var d := Time.get_date_dict_from_system()
+	for ev in EVENTS:
+		if _date_in_range(d["month"], d["day"], ev["start_month"], ev["start_day"], ev["end_month"], ev["end_day"]):
+			return ev
+	return {}
+
+
+func _date_in_range(m: int, day: int, start_m: int, start_d: int, end_m: int, end_d: int) -> bool:
+	var val := m * 100 + day
+	var start := start_m * 100 + start_d
+	var end := end_m * 100 + end_d
+	if start <= end:
+		return val >= start and val <= end
+	# El rango cruza fin de año (ej. de diciembre a enero).
+	return val >= start or val <= end
+
+
+# Se queda para siempre (no hace falta que el evento siga corriendo para
+# poder seguir usándola después).
+func claim_event_skin() -> bool:
+	var ev := current_event()
+	if ev.is_empty():
+		return false
+	var skin_id: String = ev["skin"]
+	if not unlocked_skins.has(skin_id):
+		unlocked_skins.append(skin_id)
+	emit_signal("state_changed")
+	return true
+
+
+# skin_id = "" para volver al aspecto normal.
+func set_active_skin(skin_id: String) -> bool:
+	if skin_id != "" and not unlocked_skins.has(skin_id):
+		return false
+	active_skin = skin_id
+	emit_signal("state_changed")
+	return true
+
+
 # ---------- Minas ----------
 
 func can_switch_to_mine(index: int) -> bool:
@@ -739,6 +805,8 @@ func save_game() -> void:
 		"inventory": inventory,
 		"active_buffs": active_buffs,
 		"ads_removed": ads_removed,
+		"unlocked_skins": unlocked_skins,
+		"active_skin": active_skin,
 		"last_save_time": Time.get_unix_time_from_system(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -764,6 +832,8 @@ func load_game() -> void:
 	crystals = parsed.get("crystals", 0.0)
 	inventory = parsed.get("inventory", [])
 	ads_removed = parsed.get("ads_removed", false)
+	unlocked_skins = parsed.get("unlocked_skins", [])
+	active_skin = parsed.get("active_skin", "")
 
 	if parsed.has("mine_states"):
 		# Guardado nuevo (multi-mina).
