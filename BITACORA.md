@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-28] Fase 6 — Plan grande acordado + primeros dos pasos: velocidad por mina y escena única sin scroll
+
+**Qué se hizo:**
+El usuario pidió un conjunto grande de mejoras nuevas — se armó un plan por chat (5 puntos: escena en una sola pantalla, velocidad por mina, botón de "sin anuncios", eventos de temporada con skins, y continentes con minijuegos para desbloquearlos) y el usuario lo aprobó con el orden propuesto. Esta entrada cubre los primeros dos pasos, ya hechos.
+
+**1. Velocidad por mina.** Cada mina ahora tiene su propio multiplicador de velocidad: Carbón x1.00, Cobre x1.15, Plata x1.30 — las minas que se desbloquean más adelante son más rápidas, para que avanzar de mina se sienta como una mejora real. Se aplica a toda la producción (Minero, Ascensorista, Recolector) del mismo modo que el bono de prestigio. El popup de "Cambiar de mina" ahora muestra la velocidad de cada una.
+
+**2. Escena única, siempre visible, sin necesidad de scroll.** Se separó la interfaz en dos partes bien diferenciadas:
+- **Arriba, fija:** una escena chica con los 3 personajes trabajando a la vez — el Recolector entregando en el almacén (ya existía), y ahora también un "pozo" nuevo donde el Ascensorista sube y baja por la izquierda mientras el Minero pica en su propio túnel a la derecha, con su envase en el medio (el mismo lugar de siempre) marcando la entrega entre los dos. Esta escena es la parte "para mirar" — corre siempre, sin importar cuánto se haga scroll.
+- **Abajo, con scroll (como ya estaba):** la lista completa de los 30 pisos, para gestionar (desbloquear, potenciadores, trabajar a mano). El carril largo real del Ascensorista sigue estando ahí también, para ver el detalle exacto de cada piso al llegar scrolleando.
+
+El Minero y el Ascensorista de la escena nueva son personajes propios, aparte de los del carril largo — así el Minero de la escena anima siempre (no depende de que haya algún piso automatizado todavía) y sobrevive sin problema a que la lista de pisos se reconstruya cada 1 segundo.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`speed` en `MINES`, `current_mine_speed_multiplier()`, aplicado en `_speed_and_effect_multiplier()`)
+- `game/scripts/Main.gd` (`_build_collector_strip()` ahora arma la escena completa con el pozo nuevo, `_run_scene_elevator_loop()`, `_update_miner_bob()` ahora también anima el Minero de la escena, popup de minas muestra la velocidad)
+
+**Cómo verificar:** sin hacer ningún scroll, arriba de la lista de pisos debería verse el Recolector yendo y viniendo, y debajo de eso un pozo chico con el Ascensorista subiendo/bajando por la izquierda y el Minero picando/volviendo por la derecha — los 3 al mismo tiempo, en la misma pantalla.
+
+**Costo:** $0.
+
+**Pendientes / notas:** siguen los puntos 5 (botón "sin anuncios"), 3 (evento de Halloween) y 4 (2 minas nuevas + primer minijuego para continentes) del plan acordado — se continúa en ese orden.
+
 ## [2026-08-28] Fase 5 (parte 4) — Zonas de movimiento claras: de dónde a dónde va el material
 
 **Qué se hizo:**

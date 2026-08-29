@@ -83,9 +83,9 @@ const ROLE_ORDER := ["minero", "ascensorista", "recolector"]
 # Cristales e inventario — lo que NO comparten es el progreso de pisos/roles
 # de cada una (eso se guarda por separado, ver mine_states).
 const MINES := [
-	{"id": "carbon", "name": "Mina de Carbón"},
-	{"id": "cobre", "name": "Mina de Cobre"},
-	{"id": "plata", "name": "Mina de Plata"},
+	{"id": "carbon", "name": "Mina de Carbón", "speed": 1.0},
+	{"id": "cobre", "name": "Mina de Cobre", "speed": 1.15},
+	{"id": "plata", "name": "Mina de Plata", "speed": 1.3},
 ]
 
 # ---------- Estado ----------
@@ -253,13 +253,23 @@ func floor_unlock_discount_multiplier() -> float:
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier()
 
 
 # Bono permanente por Cristales — a diferencia de los potenciadores, nunca
 # se vence ni se pierde (solo crece al prestigiar de nuevo).
 func prestige_multiplier() -> float:
 	return 1.0 + crystals * PRESTIGE_PCT_PER_CRYSTAL / 100.0
+
+
+# Cada mina tiene su propia velocidad base (las primeras minas son más
+# lentas, las que se desbloquean después son más rápidas) — así prestigiar
+# y avanzar a la mina siguiente se siente como una mejora real, no solo un
+# reinicio con otro color.
+func current_mine_speed_multiplier() -> float:
+	if current_mine < 0 or current_mine >= MINES.size():
+		return 1.0
+	return MINES[current_mine].get("speed", 1.0)
 
 
 # Bono PERMANENTE del potenciador instalado en un piso (no confundir con los

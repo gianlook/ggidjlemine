@@ -84,6 +84,17 @@ const COLLECTOR_BASE_PASS_SECONDS := 1.6
 const COLLECTOR_MIN_PASS_SECONDS := 0.5
 const COLLECTOR_MAX_PASS_SECONDS := 3.0
 
+# Escena fija de arriba (Fase 6 — "todo en una sola pantalla"): un pozo
+# chico, siempre visible sin scroll, donde el Ascensorista sube y baja por
+# la izquierda mientras el Minero pica en su propio túnel a la derecha —
+# independiente del carril largo de más abajo (ese sigue existiendo para
+# ver el detalle real de cada piso al hacer scroll hasta ahí).
+const SCENE_SHAFT_WIDTH := 70.0
+const SCENE_PIT_HEIGHT := 150.0
+const SCENE_ELEVATOR_BASE_SECONDS := 1.6
+const SCENE_ELEVATOR_MIN_SECONDS := 0.5
+const SCENE_ELEVATOR_MAX_SECONDS := 2.4
+
 const MINER_WALK_DISTANCE := 40.0          # cuánto camina hacia el fondo del túnel, en píxeles
 const MINER_WORK_SECONDS := 2.2            # tiempo picando en el fondo
 const MINER_WALK_SECONDS := 0.5            # tiempo caminando (ida o vuelta)
@@ -109,6 +120,12 @@ var floors_stack: Control
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
 var elevator_status_label: Label
+
+# Escena fija de arriba (ver SCENE_* más arriba): personajes propios, aparte
+# de los del carril largo — así sobreviven a la reconstrucción de los pisos.
+var scene_bg: TextureRect
+var scene_elevator_sprite: TextureRect
+var scene_miner_sprite: TextureRect
 
 # Posición Y (arriba de la fila) de cada piso dentro de floors_stack — hace
 # falta calcularlo a mano porque las filas ya no miden todas lo mismo (los
@@ -151,6 +168,7 @@ func _ready() -> void:
 	GameManager.state_changed.connect(_refresh_ui)
 	_refresh_ui()
 	_run_elevator_loop()
+	_run_scene_elevator_loop()
 	_run_collector_loop()
 	_show_splash_screen()
 
@@ -233,7 +251,7 @@ func _process(delta: float) -> void:
 # reconstruye (pasa hasta 1 vez por segundo), el nuevo sprite retoma la
 # animación en la fase exacta que le toca, sin saltos ni reinicios.
 func _update_miner_bob() -> void:
-	if _active_miner_sprites.is_empty():
+	if _active_miner_sprites.is_empty() and not is_instance_valid(scene_miner_sprite):
 		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var cycle := fmod(t, MINER_CYCLE_SECONDS)
@@ -267,6 +285,12 @@ func _update_miner_bob() -> void:
 		if is_instance_valid(sprite):
 			sprite.position.x = entry["base_x"] + offset
 			sprite.flip_h = flip
+
+	# El Minero de la escena fija de arriba anima siempre (no depende de que
+	# haya algún piso automatizado abajo) — es la vista "para mirar".
+	if is_instance_valid(scene_miner_sprite):
+		scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0 + offset
+		scene_miner_sprite.flip_h = flip
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -496,28 +520,35 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 	return panel
 
 
-# Franja fija (no scrollea) arriba del todo de los pisos: el Recolector va y
-# viene de lado a lado, como entregando al almacén.
+# Escena fija (no scrollea) con los 3 personajes trabajando a la vez, para
+# que se vea el recorrido completo del material de un vistazo sin tener que
+# buscar dónde quedó cada uno: el Recolector arriba entregando al almacén,
+# y abajo un pozo chico donde el Ascensorista sube y baja por la izquierda
+# mientras el Minero pica en su propio túnel a la derecha.
 func _build_collector_strip() -> Control:
-	var strip := Control.new()
-	strip.custom_minimum_size = Vector2(0, 84)
-	strip.clip_contents = true
+	var scene := VBoxContainer.new()
+	scene.add_theme_constant_override("separation", 0)
 
-	var bg := ColorRect.new()
-	bg.color = Color(0.106, 0.09, 0.075)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	strip.add_child(bg)
+	# ---- Superficie: el Recolector va y viene entregando al almacén ----
+	var surface := Control.new()
+	surface.custom_minimum_size = Vector2(0, 84)
+	surface.clip_contents = true
+
+	var surface_bg := ColorRect.new()
+	surface_bg.color = Color(0.106, 0.09, 0.075)
+	surface_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	surface.add_child(surface_bg)
 
 	# El "envase" donde el Ascensorista deja el material al llegar arriba, y
 	# de donde el Recolector lo levanta para arrancar su viaje — la otra
-	# punta del mismo envase que aparece abajo en cada piso.
+	# punta del mismo envase que aparece abajo, en el pozo y en cada piso.
 	var crate_icon := TextureRect.new()
 	crate_icon.texture = ICON_CRATE
 	crate_icon.custom_minimum_size = Vector2(22, 22)
 	crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crate_icon.position = Vector2(2, 2)
-	strip.add_child(crate_icon)
+	surface.add_child(crate_icon)
 
 	collector_sprite = TextureRect.new()
 	collector_sprite.texture = TEX_RECOLECTOR
@@ -525,12 +556,11 @@ func _build_collector_strip() -> Control:
 	collector_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	collector_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	collector_sprite.position = Vector2(0, 4)
-	strip.add_child(collector_sprite)
+	surface.add_child(collector_sprite)
 
-	# Indicador del Ascensorista SIEMPRE visible (no scrollea): su animación
-	# real recorre los 30 pisos de la sección de abajo, que casi nunca
-	# coincide con lo que entra en pantalla sin hacer scroll exacto a ese
-	# punto — esto confirma que sigue trabajando aunque no se lo vea ahí.
+	# Indicador del Ascensorista SIEMPRE visible: aparte del pozo de abajo
+	# (que muestra su ida y vuelta real), esto confirma con texto en qué
+	# piso real está trabajando dentro del carril largo.
 	var elevator_mini_icon := TextureRect.new()
 	elevator_mini_icon.texture = TEX_ASCENSORISTA
 	elevator_mini_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
@@ -541,7 +571,7 @@ func _build_collector_strip() -> Control:
 	elevator_mini_icon.offset_right = -102
 	elevator_mini_icon.offset_top = 8
 	elevator_mini_icon.offset_bottom = 47
-	strip.add_child(elevator_mini_icon)
+	surface.add_child(elevator_mini_icon)
 
 	elevator_status_label = Label.new()
 	elevator_status_label.text = "Piso 1/%d" % GameManager.NUM_FLOORS
@@ -553,9 +583,60 @@ func _build_collector_strip() -> Control:
 	elevator_status_label.offset_right = -6
 	elevator_status_label.offset_top = 20
 	elevator_status_label.offset_bottom = 60
-	strip.add_child(elevator_status_label)
+	surface.add_child(elevator_status_label)
 
-	return strip
+	scene.add_child(surface)
+
+	# ---- Pozo: el Ascensorista sube y baja por la izquierda, el Minero
+	# pica en su propio túnel a la derecha — siempre visible, sin scroll. ----
+	var pit := Control.new()
+	pit.custom_minimum_size = Vector2(0, SCENE_PIT_HEIGHT)
+	pit.clip_contents = true
+
+	scene_bg = TextureRect.new()
+	scene_bg.texture = _mine_tex("floor_empty")
+	scene_bg.anchor_right = 1.0
+	scene_bg.anchor_bottom = 1.0
+	scene_bg.offset_left = SCENE_SHAFT_WIDTH
+	scene_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	scene_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pit.add_child(scene_bg)
+
+	var shaft_bg := ColorRect.new()
+	shaft_bg.color = Color(0.086, 0.071, 0.059)
+	shaft_bg.anchor_bottom = 1.0
+	shaft_bg.offset_right = SCENE_SHAFT_WIDTH
+	pit.add_child(shaft_bg)
+
+	# El envase donde el Minero deja el material al volver del túnel, y de
+	# donde el Ascensorista lo levanta al pasar — abajo del pozo.
+	var shaft_crate := TextureRect.new()
+	shaft_crate.texture = ICON_CRATE
+	shaft_crate.custom_minimum_size = Vector2(24, 24)
+	shaft_crate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	shaft_crate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shaft_crate.position = Vector2(SCENE_SHAFT_WIDTH - 20, SCENE_PIT_HEIGHT - 30)
+	pit.add_child(shaft_crate)
+
+	scene_elevator_sprite = TextureRect.new()
+	scene_elevator_sprite.texture = TEX_ASCENSORISTA
+	scene_elevator_sprite.custom_minimum_size = Vector2(34, 38)
+	scene_elevator_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	scene_elevator_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene_elevator_sprite.position = Vector2(18, 6)
+	pit.add_child(scene_elevator_sprite)
+
+	scene_miner_sprite = TextureRect.new()
+	scene_miner_sprite.texture = TEX_MINERO
+	scene_miner_sprite.custom_minimum_size = Vector2(64, 70)
+	scene_miner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	scene_miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene_miner_sprite.position = Vector2(SCENE_SHAFT_WIDTH + 14.0, SCENE_PIT_HEIGHT - 78.0)
+	pit.add_child(scene_miner_sprite)
+
+	scene.add_child(pit)
+
+	return scene
 
 
 func _build_floors_section() -> ScrollContainer:
@@ -629,6 +710,7 @@ func _refresh_labels() -> void:
 # reconstruirlo cada 1 seg podría romper un clic en curso dentro de él.
 func _refresh_ui() -> void:
 	banner_rect.texture = _mine_tex("banner")
+	scene_bg.texture = _mine_tex("floor_empty")
 	_refresh_labels()
 	_refresh_minero_panel()
 
@@ -995,6 +1077,31 @@ func _elevator_pass(going_down: bool) -> void:
 			await get_tree().create_timer(ELEVATOR_STOP_SECONDS).timeout
 
 
+# Ida y vuelta corta del Ascensorista en el pozo de la escena fija de arriba
+# — no representa un piso puntual (para eso está el carril largo de abajo),
+# es la versión "para mirar", siempre visible. La velocidad sigue la misma
+# capacidad real del rol, para que se note cuando mejora.
+func _run_scene_elevator_loop() -> void:
+	while is_inside_tree():
+		await _scene_elevator_pass(true)
+		await _scene_elevator_pass(false)
+
+
+func _scene_elevator_pass_duration() -> float:
+	var factor: float = GameManager.elevator_capacity_per_second() / GameManager.ELEVATOR_BASE_CAPACITY
+	var duration: float = SCENE_ELEVATOR_BASE_SECONDS / max(factor, 0.01)
+	return clamp(duration, SCENE_ELEVATOR_MIN_SECONDS, SCENE_ELEVATOR_MAX_SECONDS)
+
+
+func _scene_elevator_pass(going_down: bool) -> void:
+	if not is_inside_tree() or not is_instance_valid(scene_elevator_sprite):
+		return
+	var target_y: float = (SCENE_PIT_HEIGHT - 44.0) if going_down else 6.0
+	var tween := create_tween()
+	tween.tween_property(scene_elevator_sprite, "position:y", target_y, _scene_elevator_pass_duration())
+	await tween.finished
+
+
 func _run_collector_loop() -> void:
 	while is_inside_tree():
 		await _collector_pass(true)
@@ -1171,12 +1278,14 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 		var btn := Button.new()
 		var idx := i
 
+		var speed_note := " (velocidad x%.2f)" % float(mine.get("speed", 1.0))
+
 		if i == GameManager.current_mine:
-			lbl.text = "%s (jugando ahora)" % mine["name"]
+			lbl.text = "%s (jugando ahora)%s" % [mine["name"], speed_note]
 			btn.text = "Activa"
 			btn.disabled = true
 		elif GameManager.can_switch_to_mine(i):
-			lbl.text = mine["name"]
+			lbl.text = "%s%s" % [mine["name"], speed_note]
 			btn.text = "Entrar"
 			btn.icon = ICON_SWAP
 			btn.pressed.connect(func():
@@ -1184,7 +1293,7 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 					_close_popup()
 			)
 		else:
-			lbl.text = "%s — se desbloquea prestigiando la mina anterior" % mine["name"]
+			lbl.text = "%s%s — se desbloquea prestigiando la mina anterior" % [mine["name"], speed_note]
 			lbl.modulate = Color(1, 1, 1, 0.5)
 			btn.text = "Bloqueada"
 			btn.icon = ICON_LOCK
