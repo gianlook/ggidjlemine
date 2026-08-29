@@ -407,6 +407,12 @@ func _build_ui() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Nunca debe aparecer una barra de scroll horizontal: si algún contenido
+	# llegara a pedir más ancho del disponible (un texto largo, un botón sin
+	# clip_text, etc.), esto lo obliga a encogerse/ajustarse en vez de
+	# empujar la página hacia los costados. El scroll vertical (para los
+	# pisos de la mina) sigue funcionando normal.
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	margin.add_child(scroll)
 
 	var root := VBoxContainer.new()
@@ -592,6 +598,7 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 	panel.add_child(header)
 
 	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	role_status_labels[role_name] = status
 	panel.add_child(status)
 
@@ -732,6 +739,7 @@ func _build_collector_strip() -> Control:
 func _build_floors_section() -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 320)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 	# Los 30 pisos entran siempre (ya no hace falta la "ventana" de rendimiento
 	# que usábamos con 50) — así el carril del Ascensorista puede ocupar el
@@ -1310,6 +1318,7 @@ func _build_popup_layer() -> void:
 
 	var popup_scroll := ScrollContainer.new()
 	popup_scroll.custom_minimum_size = Vector2(0, 420)
+	popup_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	popup_panel.add_child(popup_scroll)
 
 	popup_content = VBoxContainer.new()

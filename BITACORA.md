@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-29] Fase 6 (parte 6) — El scroll horizontal seguía: encontrada la causa real (no solo los 3 botones) + bloqueo estructural
+
+**Qué se hizo:**
+El usuario volvió a mandar captura: el scroll horizontal seguía pasando después del arreglo anterior. Tenía razón — el arreglo de la parte 5 (los 3 botones sin `clip_text`) era real pero **no era la única causa**, así que el síntoma no desapareció.
+
+**Causa real encontrada:** el texto de estado del Minero ("0/1 pisos automatizados — toca un piso para trabajarlo") es un `Label` que se agrega directo a la columna principal, y no tenía `autowrap_mode` ni `clip_text` — a diferencia de casi todos los demás textos largos del juego, que sí lo tienen. Un `Label` sin ninguno de los dos pide todo el ancho que necesite para entrar en una sola línea (bastante más de los 380px disponibles), y como está dentro de contenedores (VBox/HBox) que sí propagan ese pedido hacia arriba, terminaba estirando la pantalla entera — exactamente el mismo mecanismo que los botones de la parte 5, pero en un elemento distinto que no se había revisado. Se corrigió agregándole `autowrap_mode` (para que el texto pase a una segunda línea en vez de pedir más ancho).
+
+**Además, un bloqueo estructural para que esto no vuelva a pasar:** más allá de encontrar y tapar este agujero puntual, se desactivó el scroll horizontal a nivel del contenedor raíz de toda la pantalla (y también en la sección de pisos y en los popups) — `horizontal_scroll_mode = SCROLL_MODE_DISABLED`. Así, aunque en el futuro algún texto o botón nuevo vuelva a pedir más ancho del disponible, no va a poder abrir una barra de scroll lateral: el contenido se ve obligado a entrar en el ancho de la pantalla (ajustándose o recortándose), nunca desbordando hacia los costados. Esto es un cinturón de seguridad además del arreglo puntual, no un reemplazo.
+
+**Sobre el ascensorista/dinero:** en la nueva captura ya se ve al Ascensorista moviéndose de verdad ("Piso 20/xx subiendo") y al Minero con 1/1 pisos automatizados — es decir, el arreglo de la parte 5 (animaciones que solo corren si el rol está realmente automatizado) está funcionando: si se ve animar es porque ahora sí hay producción real detrás. Para que el Dinero suba hace falta que el **Recolector** también esté automatizado (es el que convierte lo que sube el Ascensorista en Dinero) — mientras el panel del Recolector siga mostrando el botón "Trabajar" en vez de "Automático", es esperable que el Dinero no suba todavía, no es un bug. Si después de automatizar también al Recolector el Dinero sigue sin moverse, ahí sí habría que revisarlo de nuevo con otra captura que muestre el panel del Recolector y el contador de Dinero juntos.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`autowrap_mode` en el label de estado del Minero; `horizontal_scroll_mode = SCROLL_MODE_DISABLED` en el ScrollContainer raíz, en el de la sección de pisos, y en el de los popups)
+
+**Cómo verificar:** recargar el link en el celular — no debería aparecer ninguna barra de scroll horizontal en ningún punto de la pantalla, ni siquiera si el texto de algún estado es largo (ahora pasa a dos líneas en vez de desbordar). Revisar el panel del Recolector: si dice "Trabajar" en vez de "Automático", el Dinero no va a subir todavía y eso es esperado.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- El arreglo de la parte 5 no alcanzó porque solo cubrió los botones (el patrón conocido), no todos los `Label` largos — para la próxima, conviene auditar sistemáticamente todo texto largo agregado a un contenedor (Label y Button por igual) en vez de ir arreglando de a uno según lo que se reporte.
+- Con el scroll horizontal desactivado a nivel estructural, un futuro texto/botón sin `autowrap`/`clip_text` ya no va a producir una barra de scroll lateral — en el peor caso se va a ver recortado dentro del ancho de pantalla, lo cual sigue sin ser ideal pero ya no rompe la regla de "nada de scroll lateral".
+
 ## [2026-08-29] Fase 6 (parte 5) — 2 bugs reales encontrados con una captura: scroll horizontal y animaciones "mintiendo"
 
 **Qué se hizo:**
