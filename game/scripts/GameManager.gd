@@ -131,6 +131,12 @@ var buffer_ascensorista: float = 0.0  # material arriba esperando al recolector
 var ad_boost_active: bool = false
 var ad_boost_seconds_left: float = 0.0
 
+# Compra única real ("quitar anuncios", $20 USD) — el cobro real todavía no
+# se puede procesar (falta el export a Android + la cuenta de Google Play
+# con Billing configurado), así que por ahora esto queda "cableado" pero
+# solo se puede activar de forma simulada, para probar el resto del sistema.
+var ads_removed: bool = false
+
 # Resultado del último cálculo de ganancia inactiva (se llena en load_game(),
 # lo lee Main.gd una sola vez al arrancar para mostrarlo en la pantalla de
 # inicio). No se guarda en el archivo — es solo para avisar esta vez.
@@ -560,6 +566,21 @@ func activate_ad_boost() -> void:
 	emit_signal("state_changed")
 
 
+# "Compra" simulada de quitar anuncios (sin cobro real — ver nota junto a
+# ads_removed más arriba). Cuando se conecte el pago real de Google Play,
+# esta misma función es la que hay que llamar al confirmarse la compra.
+func buy_remove_ads_simulated() -> void:
+	ads_removed = true
+	emit_signal("state_changed")
+
+
+# Solo para probar: deshace la simulación de arriba. No existe un botón
+# equivalente para una compra real (esas no se deshacen desde el juego).
+func debug_reset_remove_ads() -> void:
+	ads_removed = false
+	emit_signal("state_changed")
+
+
 # ---------- Minas ----------
 
 func can_switch_to_mine(index: int) -> bool:
@@ -717,6 +738,7 @@ func save_game() -> void:
 		"mine_states": mine_states,
 		"inventory": inventory,
 		"active_buffs": active_buffs,
+		"ads_removed": ads_removed,
 		"last_save_time": Time.get_unix_time_from_system(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -741,6 +763,7 @@ func load_game() -> void:
 	total_money_earned = parsed.get("total_money_earned", money)
 	crystals = parsed.get("crystals", 0.0)
 	inventory = parsed.get("inventory", [])
+	ads_removed = parsed.get("ads_removed", false)
 
 	if parsed.has("mine_states"):
 		# Guardado nuevo (multi-mina).

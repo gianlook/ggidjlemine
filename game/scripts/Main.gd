@@ -60,6 +60,7 @@ const ICON_POT_VELOCIDAD := preload("res://assets/icons/pot_velocidad.svg")
 const ICON_POT_EFECTO := preload("res://assets/icons/pot_efecto.svg")
 const ICON_CRYSTAL := preload("res://assets/icons/crystal.svg")
 const ICON_CRATE := preload("res://assets/icons/crate.svg")
+const ICON_NO_ADS := preload("res://assets/icons/no_ads.svg")
 
 # ---------- Animación (Fase 2.5) ----------
 const ROW_HEIGHT := 168.0
@@ -109,6 +110,7 @@ var banner_rect: TextureRect
 var prestige_btn: Button
 var mine_btn: Button
 var ad_boost_button: Button
+var remove_ads_button: Button
 var buffs_label: Label
 
 var role_status_labels: Dictionary = {}
@@ -415,6 +417,12 @@ func _build_ui() -> void:
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
 
+	remove_ads_button = Button.new()
+	remove_ads_button.text = "Quitar anuncios ($20, compra única)"
+	remove_ads_button.icon = ICON_NO_ADS
+	remove_ads_button.pressed.connect(func(): _open_remove_ads_popup())
+	root.add_child(remove_ads_button)
+
 	# Fila compacta (uno al lado del otro, no cada uno ocupando el ancho
 	# completo) — con el tema visual + la escena animada, la interfaz ya
 	# tiende a necesitar mucho scroll; menos filas de botones ayuda a que
@@ -695,12 +703,22 @@ func _refresh_labels() -> void:
 
 	buffs_label.text = _active_buffs_summary()
 
+	# Con "sin anuncios" comprado, no tiene sentido seguir ofreciendo ver un
+	# anuncio — se saca el botón entero en vez de dejarlo ahí sin efecto.
+	ad_boost_button.visible = not GameManager.ads_removed
 	if GameManager.ad_boost_active:
 		ad_boost_button.text = "x2 activo (%s restantes)" % GameManager.format_seconds(GameManager.ad_boost_seconds_left)
 		ad_boost_button.disabled = true
 	else:
 		ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
 		ad_boost_button.disabled = false
+
+	if GameManager.ads_removed:
+		remove_ads_button.text = "Anuncios desactivados (simulado)"
+		remove_ads_button.disabled = false
+	else:
+		remove_ads_button.text = "Quitar anuncios ($20, compra única)"
+		remove_ads_button.disabled = false
 
 
 # Actualización pesada: reconstruye las listas (pisos, panel de roles). Solo se
@@ -1255,6 +1273,63 @@ func _open_mine_popup() -> void:
 	_open_popup("Elegir mina", func(container):
 		_fill_mine_popup(container)
 	)
+
+
+func _open_remove_ads_popup() -> void:
+	_open_popup("Quitar anuncios", func(container):
+		_fill_remove_ads_popup(container)
+	)
+
+
+# Compra única real ($20) para no ver más anuncios. El cobro real todavía no
+# se puede procesar (falta el export a Android + la cuenta de Google Play
+# con Billing configurado) — mientras tanto, se puede simular la compra
+# para probar que el resto del sistema (esconder el botón de ver anuncio,
+# guardarlo entre sesiones) funciona bien.
+func _fill_remove_ads_popup(container: VBoxContainer) -> void:
+	if GameManager.ads_removed:
+		var done_lbl := Label.new()
+		done_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		done_lbl.text = "Anuncios desactivados (simulado) — no vas a ver más el botón de \"Ver anuncio\"."
+		container.add_child(done_lbl)
+
+		container.add_child(HSeparator.new())
+
+		var reset_note := Label.new()
+		reset_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+		reset_note.text = "Esto es solo para pruebas — una compra real no tendría este botón."
+		reset_note.modulate = Color(1, 1, 1, 0.5)
+		container.add_child(reset_note)
+
+		var reset_btn := Button.new()
+		reset_btn.text = "Deshacer simulación (prueba)"
+		reset_btn.pressed.connect(func():
+			GameManager.debug_reset_remove_ads()
+			_refresh_open_popup()
+		)
+		container.add_child(reset_btn)
+		return
+
+	var explain := Label.new()
+	explain.autowrap_mode = TextServer.AUTOWRAP_WORD
+	explain.text = "Compra única de $20 USD: no ver más anuncios en el juego."
+	container.add_child(explain)
+
+	container.add_child(HSeparator.new())
+
+	var honesty_note := Label.new()
+	honesty_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	honesty_note.text = "El cobro real todavía no está disponible — falta activar el pago en Google Play. Mientras tanto podés simular la compra para probar el resto (sin gastar nada de verdad)."
+	container.add_child(honesty_note)
+
+	var buy_btn := Button.new()
+	buy_btn.text = "Simular compra (prueba, sin cobro)"
+	buy_btn.icon = ICON_NO_ADS
+	buy_btn.pressed.connect(func():
+		GameManager.buy_remove_ads_simulated()
+		_refresh_open_popup()
+	)
+	container.add_child(buy_btn)
 
 
 # Lista las 3 minas del juego. La activa se marca, las bloqueadas explican

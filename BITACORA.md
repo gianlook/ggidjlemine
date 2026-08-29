@@ -15,6 +15,24 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-29] Fase 6 (parte 2) — Botón "Quitar anuncios" ($20, cableado sin cobro real)
+
+**Qué se hizo:**
+Tercer paso del plan grande (punto 5). Se agregó el botón "Quitar anuncios ($20, compra única)" con su popup — explica el trato y, como el cobro real todavía no se puede procesar (falta el export a Android + la cuenta de Google Play con Billing configurado), ofrece "Simular compra (prueba, sin cobro)" para probar el resto del sistema sin gastar nada de verdad. Una vez "comprado" (simulado), el botón de "Ver anuncio" simulado desaparece de la interfaz — y queda un botón de "Deshacer simulación", marcado bien claro como solo para pruebas (una compra real no tendría ese botón).
+
+Cuando se resuelva Android + Google Play, conectar el cobro real es cuestión de llamar a `GameManager.buy_remove_ads_simulated()` (se puede renombrar) desde la confirmación real de compra de Google Play Billing, en vez del botón de prueba.
+
+**Archivos afectados:**
+- `game/assets/icons/no_ads.svg` (nuevo)
+- `game/scripts/GameManager.gd` (`ads_removed`, `buy_remove_ads_simulated()`, `debug_reset_remove_ads()`, guardado/cargado)
+- `game/scripts/Main.gd` (botón y popup "Quitar anuncios", el botón de "Ver anuncio" se esconde cuando `ads_removed` es true)
+
+**Cómo verificar:** tocar "Quitar anuncios" → "Simular compra" — el botón de "Ver anuncio (simulado)" debería desaparecer, y "Quitar anuncios" pasa a decir "Anuncios desactivados (simulado)". Cerrar y volver a abrir el juego: debería seguir desactivado (se guarda).
+
+**Costo:** $0.
+
+**Pendientes / notas:** sigue el punto 3 (evento de Halloween) y el punto 4 (2 minas nuevas + primer minijuego para continentes) del plan acordado.
+
 ## [2026-08-28] Fase 6 — Plan grande acordado + primeros dos pasos: velocidad por mina y escena única sin scroll
 
 **Qué se hizo:**
