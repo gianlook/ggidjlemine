@@ -329,11 +329,17 @@ func _update_miner_bob() -> void:
 			sprite.position.x = entry["base_x"] + offset
 			sprite.flip_h = flip
 
-	# El Minero de la escena fija de arriba anima siempre (no depende de que
-	# haya algún piso automatizado abajo) — es la vista "para mirar".
+	# El Minero de la escena fija de arriba solo anima si hay al menos un
+	# piso automatizado de verdad (mismo criterio que _active_miner_sprites,
+	# ver arriba) — antes animaba siempre, y eso hacía parecer que había
+	# producción real aunque no hubiera ninguna.
 	if is_instance_valid(scene_miner_sprite):
-		scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0 + offset
-		scene_miner_sprite.flip_h = flip
+		if _active_miner_sprites.is_empty():
+			scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0
+			scene_miner_sprite.flip_h = false
+		else:
+			scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0 + offset
+			scene_miner_sprite.flip_h = flip
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -455,12 +461,14 @@ func _build_ui() -> void:
 	ad_boost_button = Button.new()
 	ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
 	ad_boost_button.icon = ICON_TV
+	ad_boost_button.clip_text = true
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
 
 	remove_ads_button = Button.new()
 	remove_ads_button.text = "Quitar anuncios ($20, compra única)"
 	remove_ads_button.icon = ICON_NO_ADS
+	remove_ads_button.clip_text = true
 	remove_ads_button.pressed.connect(func(): _open_remove_ads_popup())
 	root.add_child(remove_ads_button)
 
@@ -470,6 +478,7 @@ func _build_ui() -> void:
 	event_button = Button.new()
 	event_button.text = "Evento"
 	event_button.icon = ICON_SPARKLE
+	event_button.clip_text = true
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
 
@@ -762,11 +771,14 @@ func _refresh_labels() -> void:
 	money_label.text = "Dinero: %s" % GameManager.format_number(GameManager.money)
 	prestige_btn.text = "Prestigio (%s)" % GameManager.format_number(GameManager.crystals)
 	mine_btn.text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
-	elevator_status_label.text = "Piso %d/%d %s" % [
-		_elevator_display_floor,
-		GameManager.NUM_FLOORS,
-		"bajando ↓" if _elevator_going_down else "subiendo ↑",
-	]
+	if GameManager.roles["ascensorista"].get("automated", false):
+		elevator_status_label.text = "Piso %d/%d %s" % [
+			_elevator_display_floor,
+			GameManager.NUM_FLOORS,
+			"bajando ↓" if _elevator_going_down else "subiendo ↑",
+		]
+	else:
+		elevator_status_label.text = "Sin automatizar todavía"
 
 	if GameManager.is_fully_automatic():
 		var rate: float = GameManager.estimated_rate_per_second()
@@ -1150,6 +1162,14 @@ func _elevator_pass_duration() -> float:
 # going_down = true: recorre el piso 0 al último. false: al revés (vuelve arriba).
 # Se detiene un instante en cada piso automatizado, como si recogiera ahí.
 func _elevator_pass(going_down: bool) -> void:
+	# Antes esto corría siempre, aunque el Ascensorista todavía no estuviera
+	# automatizado — se veía "trabajando" (Piso X/30 subiendo/bajando) sin
+	# que hubiera ninguna producción real, lo cual confundía mucho más de lo
+	# que entretenía. Ahora se queda quieto hasta que de verdad corresponda.
+	if not GameManager.roles["ascensorista"].get("automated", false):
+		await get_tree().create_timer(0.5).timeout
+		return
+
 	var num_floors: int = GameManager.NUM_FLOORS
 	var leg_duration: float = _elevator_pass_duration() / float(num_floors)
 	var order := range(num_floors)
@@ -1194,6 +1214,11 @@ func _scene_elevator_pass_duration() -> float:
 func _scene_elevator_pass(going_down: bool) -> void:
 	if not is_inside_tree() or not is_instance_valid(scene_elevator_sprite):
 		return
+	# Mismo motivo que en _elevator_pass(): quieto hasta que el Ascensorista
+	# esté automatizado de verdad, para no simular producción que no existe.
+	if not GameManager.roles["ascensorista"].get("automated", false):
+		await get_tree().create_timer(0.5).timeout
+		return
 	var target_y: float = (SCENE_PIT_HEIGHT - 44.0) if going_down else 6.0
 	var tween := create_tween()
 	tween.tween_property(scene_elevator_sprite, "position:y", target_y, _scene_elevator_pass_duration())
@@ -1219,6 +1244,11 @@ func _collector_pass_duration() -> float:
 # visual de que ese material ya se convirtió en plata.
 func _collector_pass(going_right: bool) -> void:
 	if not is_inside_tree() or not is_instance_valid(collector_sprite):
+		return
+	# Mismo motivo que en _elevator_pass(): quieto (y sin mostrar "vendido")
+	# hasta que el Recolector esté automatizado de verdad.
+	if not GameManager.roles["recolector"].get("automated", false):
+		await get_tree().create_timer(0.5).timeout
 		return
 	var target_x: float = COLLECTOR_TRACK_WIDTH - COLLECTOR_SPRITE_SIZE.x if going_right else 0.0
 	var tween := create_tween()

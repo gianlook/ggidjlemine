@@ -15,6 +15,25 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-29] Fase 6 (parte 5) — 2 bugs reales encontrados con una captura: scroll horizontal y animaciones "mintiendo"
+
+**Qué se hizo:**
+El usuario mandó una captura del celular real (Firefox) y encontró dos problemas concretos.
+
+**1. Scroll horizontal (bug real de layout).** En la captura se veía una barra de scroll abajo y texto cortado a la derecha ("toca cada trabajador...", "Mina: Carbó...", "Minijuego..."). Causa: 3 botones nuevos de esta fase (`ad_boost_button`, `remove_ads_button`, `event_button`) no tenían `clip_text = true` — el texto largo de "Ver anuncio (simulado): x2 ganancia 30 min" en particular pedía más ancho del que hay disponible (380px), y como esos botones van directo en la columna principal, terminaban estirando **toda la pantalla** más ancha que el celular. Se agregó `clip_text = true` a los 3 — mismo arreglo que ya se había usado antes para este mismo tipo de problema (Fase 5, parte 1).
+
+**2. Las animaciones corrían aunque no hubiera producción real (esto SÍ era un bug, no solo percepción).** El usuario reportó "el ascensorista no llega hasta arriba... no está subiendo el monto" — tenía razón en que algo estaba mal: la escena nueva (pozo del Ascensorista/Minero) y la franja del Recolector estaban diseñadas para animar **siempre**, sin importar si esos roles ya estaban automatizados o no. Con 0 pisos automatizados (cuenta recién empezada), igual se veía al Ascensorista subir y bajar, al Minero picar, y hasta aparecía "vendido" — dando la impresión de que había producción cuando no había ninguna, y el Dinero (correctamente) se quedaba en 0. Se corrigió: ahora el Ascensorista (carril real y el del pozo), el Minero de la escena, y el Recolector (con su "vendido") se quedan quietos hasta que el rol correspondiente esté automatizado de verdad — y el indicador de arriba dice "Sin automatizar todavía" en vez de un piso inventado.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`clip_text` en los 3 botones; `_elevator_pass()`, `_scene_elevator_pass()`, `_collector_pass()` y `_update_miner_bob()` (Minero de la escena) ahora esperan a que el rol correspondiente esté automatizado; `elevator_status_label` avisa "Sin automatizar todavía" mientras tanto)
+
+**Cómo verificar:** ya no debería aparecer ninguna barra de scroll horizontal, sin importar el ancho de la ventana. Con una cuenta nueva (nada automatizado), la escena de arriba debería verse quieta — nada de personajes moviéndose ni "vendido" — hasta automatizar el primer piso y el Ascensorista/Recolector.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Buen recordatorio: conviene pedirle al usuario una captura de vez en cuando — encontró en un vistazo dos problemas reales que el análisis de código solo (sin poder abrir el juego yo mismo, por la política de red de este entorno) no había detectado.
+
 ## [2026-08-29] Fase 6 (parte 4) — 2 minas nuevas (Oro, Diamante), pantalla de Continentes, y primer minijuego
 
 **Qué se hizo:**
