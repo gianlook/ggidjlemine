@@ -39,6 +39,16 @@ const MINE_PALETTES := {
 		"floor_empty": preload("res://assets/mine/silver/floor_empty.svg"),
 		"floor_auto_fx": preload("res://assets/mine/silver/floor_auto_fx.svg"),
 	},
+	"oro": {
+		"banner": preload("res://assets/mine/gold/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/gold/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/gold/floor_auto_fx.svg"),
+	},
+	"diamante": {
+		"banner": preload("res://assets/mine/diamond/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/diamond/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/diamond/floor_auto_fx.svg"),
+	},
 }
 const ROLE_TEXTURES := {
 	"minero": TEX_MINERO,
@@ -72,6 +82,13 @@ const ICON_POT_EFECTO := preload("res://assets/icons/pot_efecto.svg")
 const ICON_CRYSTAL := preload("res://assets/icons/crystal.svg")
 const ICON_CRATE := preload("res://assets/icons/crate.svg")
 const ICON_NO_ADS := preload("res://assets/icons/no_ads.svg")
+
+# ---------- Minijuego "Memoria de minerales" (Fase 6) ----------
+# Prueba de concepto del "portón" para desbloquear un continente — reutiliza
+# íconos que ya existen, sin arte nuevo.
+const MEMORY_GAME_SYMBOLS := [ICON_POT_DESCUENTO, ICON_POT_VELOCIDAD, ICON_POT_EFECTO, ICON_CRYSTAL, ICON_CRATE, ICON_PICKAXE]
+const MEMORY_GAME_MAX_MISTAKES := 8
+const MEMORY_GAME_REWARD_CRYSTALS := 5.0
 
 # ---------- Animación (Fase 2.5) ----------
 const ROW_HEIGHT := 168.0
@@ -123,6 +140,8 @@ var mine_btn: Button
 var ad_boost_button: Button
 var remove_ads_button: Button
 var event_button: Button
+var continents_button: Button
+var minigame_button: Button
 var buffs_label: Label
 
 var role_status_labels: Dictionary = {}
@@ -168,6 +187,16 @@ var _current_popup_open: Callable = Callable()
 
 # Capa para los números "+N" flotantes al tocar (ver _build_fx_layer()).
 var fx_layer: Control
+
+# Estado del minijuego de memoria (ver MEMORY_GAME_* más arriba). Vive acá,
+# no en GameManager — es una partida de una sesión, no progreso del juego.
+var _memory_game_active: bool = false
+var _memory_game_won: bool = false
+var _memory_game_lost: bool = false
+var _memory_game_cards: Array = []      # símbolo (int, repetido en pares) por carta
+var _memory_game_revealed: Array = []   # bool por carta — ya emparejada, queda visible
+var _memory_game_flipped: Array = []    # índices dados vuelta ahora mismo (máx. 2)
+var _memory_game_mistakes: int = 0
 
 # Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
 # destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
@@ -443,6 +472,29 @@ func _build_ui() -> void:
 	event_button.icon = ICON_SPARKLE
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
+
+	# Fila compacta, mismo motivo que utility_row de arriba (Prestigio/Mina):
+	# menos filas de ancho completo, menos scroll de más.
+	var continents_row := HBoxContainer.new()
+	continents_row.add_theme_constant_override("separation", 10)
+
+	continents_button = Button.new()
+	continents_button.text = "Continentes"
+	continents_button.icon = ICON_CRYSTAL
+	continents_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	continents_button.clip_text = true
+	continents_button.pressed.connect(func(): _open_continents_popup())
+	continents_row.add_child(continents_button)
+
+	minigame_button = Button.new()
+	minigame_button.text = "Minijuego"
+	minigame_button.icon = ICON_POT_EFECTO
+	minigame_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minigame_button.clip_text = true
+	minigame_button.pressed.connect(func(): _open_minigame_popup())
+	continents_row.add_child(minigame_button)
+
+	root.add_child(continents_row)
 
 	# Fila compacta (uno al lado del otro, no cada uno ocupando el ancho
 	# completo) — con el tema visual + la escena animada, la interfaz ya
@@ -1422,7 +1474,214 @@ func _fill_event_popup(container: VBoxContainer) -> void:
 	container.add_child(toggle_btn)
 
 
-# Lista las 3 minas del juego. La activa se marca, las bloqueadas explican
+func _open_continents_popup() -> void:
+	_open_popup("Continentes", func(container):
+		_fill_continents_popup(container)
+	)
+
+
+# Cada 5 minas completadas forman un continente (GameManager.CONTINENTS).
+# Por ahora solo existe el primero — cuando se agregue un segundo, acá
+# mismo se va a mostrar bloqueado hasta ganar el minijuego correspondiente.
+func _fill_continents_popup(container: VBoxContainer) -> void:
+	for c in range(GameManager.CONTINENTS.size()):
+		var continent: Dictionary = GameManager.CONTINENTS[c]
+		if c > 0:
+			container.add_child(HSeparator.new())
+
+		var title := Label.new()
+		title.text = String(continent["name"])
+		title.add_theme_font_size_override("font_size", 16)
+		container.add_child(title)
+
+		for mine_index in continent["mine_indices"]:
+			var mine: Dictionary = GameManager.MINES[mine_index]
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+
+			var lbl := Label.new()
+			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+
+			var btn := Button.new()
+			var idx: int = mine_index
+
+			if mine_index == GameManager.current_mine:
+				lbl.text = "%s (jugando ahora)" % mine["name"]
+				btn.text = "Activa"
+				btn.disabled = true
+			elif GameManager.can_switch_to_mine(mine_index):
+				lbl.text = String(mine["name"])
+				btn.text = "Entrar"
+				btn.icon = ICON_SWAP
+				btn.pressed.connect(func():
+					if GameManager.switch_mine(idx):
+						_close_popup()
+				)
+			else:
+				lbl.text = "%s — bloqueada" % mine["name"]
+				lbl.modulate = Color(1, 1, 1, 0.5)
+				btn.text = "Bloqueada"
+				btn.icon = ICON_LOCK
+				btn.disabled = true
+
+			row.add_child(lbl)
+			row.add_child(btn)
+			container.add_child(row)
+
+
+func _open_minigame_popup() -> void:
+	_open_popup("Minijuego: Memoria de minerales", func(container):
+		_fill_minigame_popup(container)
+	)
+
+
+# Prueba de concepto del "portón" de minijuego para desbloquear continentes
+# (todavía no hay un segundo continente al que aplicarle esto — por ahora
+# ganar da un premio chico de Cristales, y sirve para probar que el
+# mecanismo del minijuego en sí funciona bien).
+func _fill_minigame_popup(container: VBoxContainer) -> void:
+	if not _memory_game_active:
+		var intro := Label.new()
+		intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+		intro.text = "Encontrá los %d pares de símbolos iguales, con máximo %d errores. Premio: %s Cristales." % [
+			MEMORY_GAME_SYMBOLS.size(),
+			MEMORY_GAME_MAX_MISTAKES,
+			GameManager.format_number(MEMORY_GAME_REWARD_CRYSTALS),
+		]
+		container.add_child(intro)
+
+		var start_btn := Button.new()
+		start_btn.text = "Jugar"
+		start_btn.icon = ICON_PICKAXE
+		start_btn.pressed.connect(func():
+			_start_memory_game()
+			_refresh_open_popup()
+		)
+		container.add_child(start_btn)
+		return
+
+	if _memory_game_won or _memory_game_lost:
+		var result_lbl := Label.new()
+		result_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		if _memory_game_won:
+			result_lbl.text = "¡Ganaste! Te llevás %s Cristales." % GameManager.format_number(MEMORY_GAME_REWARD_CRYSTALS)
+		else:
+			result_lbl.text = "Se acabaron los intentos — probá de nuevo."
+		container.add_child(result_lbl)
+
+		var again_btn := Button.new()
+		again_btn.text = "Jugar de nuevo"
+		again_btn.pressed.connect(func():
+			_start_memory_game()
+			_refresh_open_popup()
+		)
+		container.add_child(again_btn)
+		return
+
+	var status_lbl := Label.new()
+	status_lbl.text = "Errores: %d/%d" % [_memory_game_mistakes, MEMORY_GAME_MAX_MISTAKES]
+	container.add_child(status_lbl)
+
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+
+	var waiting_resolution: bool = _memory_game_flipped.size() >= 2
+
+	for i in range(_memory_game_cards.size()):
+		var card_btn := Button.new()
+		card_btn.custom_minimum_size = Vector2(64, 64)
+		if _memory_game_revealed[i]:
+			card_btn.icon = MEMORY_GAME_SYMBOLS[_memory_game_cards[i]]
+			card_btn.disabled = true
+		elif _memory_game_flipped.has(i):
+			card_btn.icon = MEMORY_GAME_SYMBOLS[_memory_game_cards[i]]
+			card_btn.disabled = true
+		else:
+			card_btn.icon = ICON_LOCK
+			card_btn.disabled = waiting_resolution
+			var idx: int = i
+			card_btn.pressed.connect(func():
+				_flip_memory_card(idx)
+				_refresh_open_popup()
+			)
+		grid.add_child(card_btn)
+
+	container.add_child(grid)
+
+	if waiting_resolution:
+		var resolve_btn := Button.new()
+		resolve_btn.text = "Continuar"
+		resolve_btn.pressed.connect(func():
+			_resolve_memory_flip()
+			_refresh_open_popup()
+		)
+		container.add_child(resolve_btn)
+
+	var quit_btn := Button.new()
+	quit_btn.text = "Salir del minijuego"
+	quit_btn.pressed.connect(func():
+		_memory_game_active = false
+		_refresh_open_popup()
+	)
+	container.add_child(quit_btn)
+
+
+# Baraja MEMORY_GAME_SYMBOLS.size() * 2 cartas (cada símbolo dos veces) y
+# reinicia el estado de la partida.
+func _start_memory_game() -> void:
+	var pairs: Array = []
+	for i in range(MEMORY_GAME_SYMBOLS.size()):
+		pairs.append(i)
+		pairs.append(i)
+	pairs.shuffle()
+
+	_memory_game_cards = pairs
+	_memory_game_revealed = []
+	for i in range(pairs.size()):
+		_memory_game_revealed.append(false)
+	_memory_game_flipped = []
+	_memory_game_mistakes = 0
+	_memory_game_active = true
+	_memory_game_won = false
+	_memory_game_lost = false
+
+
+# Da vuelta una carta. Cuando ya hay 2 dadas vuelta, no hace nada más hasta
+# que se resuelvan con _resolve_memory_flip() — así el jugador llega a ver
+# las dos antes de que se vuelvan a tapar (sin usar ningún timer).
+func _flip_memory_card(index: int) -> void:
+	if not _memory_game_active or _memory_game_won or _memory_game_lost:
+		return
+	if _memory_game_flipped.size() >= 2:
+		return
+	if _memory_game_revealed[index] or _memory_game_flipped.has(index):
+		return
+	_memory_game_flipped.append(index)
+
+
+func _resolve_memory_flip() -> void:
+	if _memory_game_flipped.size() != 2:
+		return
+	var a: int = _memory_game_flipped[0]
+	var b: int = _memory_game_flipped[1]
+	if _memory_game_cards[a] == _memory_game_cards[b]:
+		_memory_game_revealed[a] = true
+		_memory_game_revealed[b] = true
+	else:
+		_memory_game_mistakes += 1
+	_memory_game_flipped.clear()
+
+	if not _memory_game_revealed.has(false):
+		_memory_game_won = true
+		GameManager.grant_crystals(MEMORY_GAME_REWARD_CRYSTALS)
+	elif _memory_game_mistakes >= MEMORY_GAME_MAX_MISTAKES:
+		_memory_game_lost = true
+
+
+# Lista las 5 minas del juego. La activa se marca, las bloqueadas explican
 # qué falta (prestigiar la anterior) y no se pueden tocar todavía.
 func _fill_mine_popup(container: VBoxContainer) -> void:
 	var intro := Label.new()

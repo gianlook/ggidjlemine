@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-29] Fase 6 (parte 4) — 2 minas nuevas (Oro, Diamante), pantalla de Continentes, y primer minijuego
+
+**Qué se hizo:**
+Último paso del plan grande (punto 4) — con esto quedan los 5 puntos del plan cubiertos con al menos una primera versión.
+
+**1. Dos minas nuevas: Oro y Diamante.** Mismo método que Cobre/Plata (recolorear el mismo arte base) — Oro con paleta dorada, Diamante con paleta celeste/helada. Velocidades: Oro x1.5, Diamante x1.7 (siguiendo la progresión de Carbón x1.0 → Plata x1.3). Con esto ya hay 5 minas en total — un continente completo.
+
+**2. Pantalla de Continentes.** Botón nuevo "Continentes" (junto a "Minijuego", en su propia fila) muestra el Continente 1 con sus 5 minas y el estado de cada una — igual que el popup de "Cambiar de mina", pero agrupadas. Por ahora solo existe este continente (no hay un segundo al que desbloquear todavía).
+
+**3. Primer minijuego: "Memoria de minerales".** Prueba de concepto del "portón" que el usuario pidió para desbloquear continentes — un juego de memoria clásico (12 cartas, 6 pares, reutiliza íconos que ya existían) con tope de 8 errores. Ganar da un premio chico de 5 Cristales. Todavía no hay un segundo continente para que este minijuego "desbloquee" de verdad — funciona como una prueba jugable del mecanismo, listo para conectarlo en cuanto se agregue el Continente 2.
+
+**Bug encontrado y corregido de paso:** al agregar Oro y Diamante, `mines_unlocked` (la lista de qué minas están desbloqueadas) se había quedado fija en 3 elementos desde antes — con 5 minas, esto iba a explotar (`índice fuera de rango`) apenas alguien prestigiara la Mina de Plata para desbloquear Oro. Se corrigió inicializándola según la cantidad real de minas (`_init_mines_unlocked()`), en vez de depender de un número fijo escrito a mano.
+
+**Archivos afectados:**
+- `game/assets/mine/gold/`, `game/assets/mine/diamond/` (nuevos: `entrance_banner.svg`, `floor_empty.svg`, `floor_auto_fx.svg`)
+- `game/scripts/GameManager.gd` (2 minas nuevas en `MINES`, `CONTINENTS`, `grant_crystals()`, corrección de `mines_unlocked`)
+- `game/scripts/Main.gd` (paletas de Oro/Diamante, botones y popups de "Continentes" y "Minijuego", toda la lógica del minijuego de memoria)
+
+**Cómo verificar:** el popup de "Cambiar de mina" y el de "Continentes" deberían mostrar 5 minas (Carbón/Cobre/Plata/Oro/Diamante). "Minijuego" abre una grilla de 12 cartas jugable. Progresar hasta prestigiar Plata debería desbloquear Oro sin errores.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Con esto se cubrieron los 5 puntos del plan grande acordado — cada uno en su primera versión (no la versión final/completa, sino algo jugable de cada uno, como se planteó desde el principio con "prueba de concepto").
+- Sigue pendiente, para más adelante y con más contenido: el resto de las temporadas (Navidad/Verano/Invierno/Otoño), un Continente 2 real (necesita 5 minas más) con el minijuego como su desbloqueo de verdad, y más minijuegos de la lista de 10 sugeridos.
+- El cobro real de "Quitar anuncios" sigue esperando a que se resuelvan Android + Google Play (mismo pendiente de siempre).
+
 ## [2026-08-29] Fase 6 (parte 3) — Evento de Halloween (prueba de concepto de eventos de temporada)
 
 **Qué se hizo:**

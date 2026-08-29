@@ -86,6 +86,17 @@ const MINES := [
 	{"id": "carbon", "name": "Mina de Carbón", "speed": 1.0},
 	{"id": "cobre", "name": "Mina de Cobre", "speed": 1.15},
 	{"id": "plata", "name": "Mina de Plata", "speed": 1.3},
+	{"id": "oro", "name": "Mina de Oro", "speed": 1.5},
+	{"id": "diamante", "name": "Mina de Diamante", "speed": 1.7},
+]
+
+# ---------- Continentes (Fase 6) ----------
+# Cada 5 minas completadas forman un continente. Por ahora solo existe el
+# primero (las 5 minas de arriba) — cuando se agreguen más minas, se suma
+# acá otro continente, con su propio minijuego de por medio para
+# desbloquearlo (ver MinigameScene / minijuego de memoria).
+const CONTINENTS := [
+	{"id": "continente_1", "name": "Continente 1", "mine_indices": [0, 1, 2, 3, 4]},
 ]
 
 # ---------- Eventos de temporada (Fase 6) ----------
@@ -124,7 +135,10 @@ var floors: Array = []
 # activa — el resto de las minas quedan "congeladas" (no producen) mientras
 # no son la activa, guardadas acá. null = todavía no se jugó esa mina.
 var current_mine: int = 0
-var mines_unlocked: Array = [true, false, false]
+# Se llena en _ready() según MINES.size() — dejarlo fijo en 3 elementos acá
+# (como estaba antes de agregar Oro/Diamante) rompía la asignación directa
+# por índice (mines_unlocked[3] = ...) en cuanto hubiera una 4ª o 5ª mina.
+var mines_unlocked: Array = []
 var mine_states: Array = [null, null, null]
 
 # Ascensorista y Recolector: un solo rol cada uno (no tienen pisos propios),
@@ -173,7 +187,14 @@ func _ready() -> void:
 	_rng.randomize()
 	_init_floors()
 	_init_active_buffs()
+	_init_mines_unlocked()
 	load_game()
+
+
+func _init_mines_unlocked() -> void:
+	mines_unlocked = []
+	for i in range(MINES.size()):
+		mines_unlocked.append(i == 0)
 
 
 func _init_floors() -> void:
@@ -288,6 +309,13 @@ func _speed_and_effect_multiplier(role_name: String) -> float:
 # se vence ni se pierde (solo crece al prestigiar de nuevo).
 func prestige_multiplier() -> float:
 	return 1.0 + crystals * PRESTIGE_PCT_PER_CRYSTAL / 100.0
+
+
+# Punto único para regalar Cristales (ej. premio de un minijuego) — no pasa
+# por prestigiar, así que no reinicia nada.
+func grant_crystals(amount: float) -> void:
+	crystals += amount
+	emit_signal("state_changed")
 
 
 # Cada mina tiene su propia velocidad base (las primeras minas son más
