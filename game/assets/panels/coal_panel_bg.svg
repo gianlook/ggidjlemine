@@ -1,0 +1,22 @@
+<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="180" fill="#241d16"/>
+  <rect width="400" height="180" fill="#1c1712" opacity="0.35"/>
+  <polygon points="30,20 70,12 84,40 50,50 20,40" fill="#2b241c"/>
+  <polygon points="300,15 340,22 335,48 295,44" fill="#2b241c"/>
+  <circle cx="60" cy="30" r="3" fill="#f2a63d" opacity="0.6"/>
+  <circle cx="320" cy="32" r="3" fill="#f2a63d" opacity="0.55"/>
+  <!-- pedazos de carbón, apilados sobre el piso -->
+  <rect x="0" y="150" width="400" height="30" fill="#33281c"/>
+  <polygon points="30,150 55,132 82,140 78,158 40,162" fill="#14100d"/>
+  <polygon points="35,150 55,138 78,144 74,156" fill="#3a2e22" opacity="0.5"/>
+  <circle cx="45" cy="142" r="2.5" fill="#8b929a" opacity="0.7"/>
+  <polygon points="140,152 168,130 200,142 192,162 150,164" fill="#14100d"/>
+  <polygon points="146,150 170,136 194,146 186,158" fill="#3a2e22" opacity="0.5"/>
+  <circle cx="176" cy="140" r="3" fill="#8b929a" opacity="0.75"/>
+  <circle cx="158" cy="150" r="2" fill="#8b929a" opacity="0.6"/>
+  <polygon points="260,154 285,134 316,144 308,163 268,164" fill="#14100d"/>
+  <polygon points="266,152 288,140 310,148 302,159" fill="#3a2e22" opacity="0.5"/>
+  <circle cx="294" cy="144" r="2.5" fill="#8b929a" opacity="0.7"/>
+  <polygon points="340,153 360,138 384,146 378,163 346,164" fill="#14100d"/>
+  <circle cx="366" cy="146" r="2" fill="#8b929a" opacity="0.6"/>
+</svg>

@@ -1,0 +1,22 @@
+<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="skyOut" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4a3050"/>
+      <stop offset="100%" stop-color="#c9793f"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="180" fill="url(#skyOut)"/>
+  <circle cx="340" cy="40" r="22" fill="#ffd98a" opacity="0.9"/>
+  <rect width="400" height="180" fill="#14100d" opacity="0.35"/>
+  <!-- cerros lejanos -->
+  <path d="M0 110 Q60 90 130 108 Q200 90 260 108 Q330 92 400 106 L400 180 L0 180 Z" fill="#6b3f3a" opacity="0.6"/>
+  <!-- almacén a lo lejos, donde el Recolector entrega el material -->
+  <rect x="250" y="86" width="70" height="46" fill="#3a2e22"/>
+  <polygon points="245,86 285,60 325,86" fill="#2b241c"/>
+  <rect x="278" y="106" width="16" height="26" fill="#1c1712"/>
+  <!-- piso exterior -->
+  <rect x="0" y="132" width="400" height="48" fill="#4a3826"/>
+  <rect x="0" y="132" width="400" height="6" fill="#5c4830"/>
+  <circle cx="60" cy="150" r="10" fill="#2b241c" opacity="0.5"/>
+  <circle cx="150" cy="158" r="7" fill="#2b241c" opacity="0.4"/>
+</svg>

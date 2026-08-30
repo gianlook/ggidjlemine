@@ -86,6 +86,17 @@ const ICON_MONEY := preload("res://assets/icons/money.svg")
 const ICON_GLOBE := preload("res://assets/icons/globe.svg")
 const ICON_PLAY := preload("res://assets/icons/play.svg")
 
+# ---------- Fondos temáticos de cada panel de rol (Fase 6) ----------
+# Antes cada panel (Minero/Ascensorista/Recolector) era un rectángulo vacío,
+# sin nada de fondo — a pedido del usuario, cada uno tiene ahora su propia
+# escena de fondo: carbón apilado para el Minero, el pozo del ascensor para
+# el Ascensorista, y el exterior (rumbo al almacén) para el Recolector.
+const ROLE_PANEL_BG := {
+	"minero": preload("res://assets/panels/coal_panel_bg.svg"),
+	"ascensorista": preload("res://assets/panels/elevator_panel_bg.svg"),
+	"recolector": preload("res://assets/panels/exterior_panel_bg.svg"),
+}
+
 # ---------- Minijuego "Memoria de minerales" (Fase 6) ----------
 # Prueba de concepto del "portón" para desbloquear un continente — reutiliza
 # íconos que ya existen, sin arte nuevo.
@@ -142,7 +153,6 @@ const MINER_IDLE_BOB_AMPLITUDE := 1.5      # rebote chico mientras pica o deposi
 
 var money_label: Label
 var rate_label: Label
-var banner_rect: TextureRect
 var prestige_btn: Button
 var mine_btn: Button
 var ad_boost_button: Button
@@ -440,25 +450,25 @@ func _build_ui() -> void:
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(root)
 
-	var hud_wrap := Control.new()
-	hud_wrap.custom_minimum_size = Vector2(0, 130)
+	# El cartel de entrada (imagen del banner) se sacó del todo — quedaba mal
+	# con el Dinero encima, apretado contra el arte de fondo. Ahora es un
+	# panel opaco simple con el HUD adentro, sin competir con ninguna imagen.
+	var hud_wrap := PanelContainer.new()
+	var hud_sb := StyleBoxFlat.new()
+	hud_sb.bg_color = Color(0.106, 0.09, 0.075)
+	hud_sb.corner_radius_top_left = 14
+	hud_sb.corner_radius_top_right = 14
+	hud_sb.corner_radius_bottom_left = 14
+	hud_sb.corner_radius_bottom_right = 14
+	hud_sb.content_margin_left = 16
+	hud_sb.content_margin_right = 16
+	hud_sb.content_margin_top = 10
+	hud_sb.content_margin_bottom = 10
+	hud_wrap.add_theme_stylebox_override("panel", hud_sb)
 	root.add_child(hud_wrap)
-
-	banner_rect = TextureRect.new()
-	banner_rect.texture = _mine_tex("banner")
-	banner_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	banner_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	banner_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hud_wrap.add_child(banner_rect)
 
 	var hud := HBoxContainer.new()
 	hud.add_theme_constant_override("separation", 16)
-	hud.anchor_left = 0.0
-	hud.anchor_right = 1.0
-	hud.anchor_top = 0.62
-	hud.anchor_bottom = 1.0
-	hud.offset_left = 16
-	hud.offset_right = -16
 	# El ícono va en su propia fila (HBox) junto con el texto, no en el
 	# money_label directo — un Label no tiene una propiedad "icon" como los
 	# botones, así que se arma a mano con un TextureRect al lado.
@@ -503,6 +513,7 @@ func _build_ui() -> void:
 	# entera de ancho completo.
 	ad_boost_button = Button.new()
 	ad_boost_button.icon = ICON_PLAY
+	ad_boost_button.custom_minimum_size = Vector2(46, 46)
 	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
@@ -524,14 +535,19 @@ func _build_ui() -> void:
 	utility_row.add_theme_constant_override("separation", 10)
 	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
+	# Mismo tamaño fijo en los 3 (antes cada uno tenía el ancho/alto natural
+	# de su propio ícono, que no es igual entre un diamante, unas flechas y
+	# un globo — por eso se veían un poco "chuecos", desalineados entre sí).
 	prestige_btn = Button.new()
 	prestige_btn.icon = ICON_CRYSTAL
+	prestige_btn.custom_minimum_size = Vector2(46, 46)
 	prestige_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	prestige_btn.pressed.connect(func(): _open_prestige_popup())
 	utility_row.add_child(prestige_btn)
 
 	mine_btn = Button.new()
 	mine_btn.icon = ICON_SWAP
+	mine_btn.custom_minimum_size = Vector2(46, 46)
 	mine_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	mine_btn.pressed.connect(func(): _open_mine_popup())
 	utility_row.add_child(mine_btn)
@@ -545,6 +561,7 @@ func _build_ui() -> void:
 	continents_button = Button.new()
 	continents_button.icon = ICON_GLOBE
 	continents_button.tooltip_text = "Continentes"
+	continents_button.custom_minimum_size = Vector2(46, 46)
 	continents_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	continents_button.pressed.connect(func(): _open_continents_popup())
 	utility_row.add_child(continents_button)
@@ -616,9 +633,23 @@ func _spawn_floating_text(pos: Vector2, text: String) -> void:
 	tween.chain().tween_callback(lbl.queue_free)
 
 
-func _build_role_panel(role_name: String) -> VBoxContainer:
+func _build_role_panel(role_name: String) -> PanelContainer:
+	# Antes este panel era un rectángulo vacío (sin fondo) — ahora cada rol
+	# tiene su propia escena de fondo (ver ROLE_PANEL_BG), envuelta en un
+	# PanelContainer para que la imagen se estire sola al tamaño real del
+	# panel (que varía: Minero no tiene botones, Ascensorista/Recolector sí).
+	var wrap := PanelContainer.new()
+	var sb := StyleBoxTexture.new()
+	sb.texture = ROLE_PANEL_BG[role_name]
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	wrap.add_theme_stylebox_override("panel", sb)
+
 	var panel := VBoxContainer.new()
 	panel.add_theme_constant_override("separation", 6)
+	wrap.add_child(panel)
 
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
@@ -654,7 +685,7 @@ func _build_role_panel(role_name: String) -> VBoxContainer:
 		role_change_buttons[role_name] = change_btn
 		panel.add_child(change_btn)
 
-	return panel
+	return wrap
 
 
 # Escena fija (no scrollea) con los 3 personajes trabajando a la vez, para
@@ -671,9 +702,14 @@ func _build_collector_strip() -> Control:
 	surface.custom_minimum_size = Vector2(0, 84)
 	surface.clip_contents = true
 
-	var surface_bg := ColorRect.new()
-	surface_bg.color = Color(0.106, 0.09, 0.075)
+	# Antes era un color plano — el Recolector está afuera de la mina
+	# (lleva el material hasta el almacén, donde se vende), así que ahora
+	# tiene el mismo fondo exterior que su panel de abajo (ver ROLE_PANEL_BG).
+	var surface_bg := TextureRect.new()
+	surface_bg.texture = ROLE_PANEL_BG["recolector"]
 	surface_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	surface_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	surface_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	surface.add_child(surface_bg)
 
 	# El "envase" donde el Ascensorista deja el material al llegar arriba, y
@@ -739,10 +775,14 @@ func _build_collector_strip() -> Control:
 	scene_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pit.add_child(scene_bg)
 
-	var shaft_bg := ColorRect.new()
-	shaft_bg.color = Color(0.086, 0.071, 0.059)
+	# Antes era un color plano — ahora es el mismo fondo de pozo de ascensor
+	# que el panel del Ascensorista de abajo (ver ROLE_PANEL_BG).
+	var shaft_bg := TextureRect.new()
+	shaft_bg.texture = ROLE_PANEL_BG["ascensorista"]
 	shaft_bg.anchor_bottom = 1.0
 	shaft_bg.offset_right = SCENE_SHAFT_WIDTH
+	shaft_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	shaft_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pit.add_child(shaft_bg)
 
 	# El envase donde el Minero deja el material al volver del túnel, y de
@@ -869,7 +909,6 @@ func _refresh_labels() -> void:
 # El popup (si está abierto) NO se toca acá a propósito, por la misma razón:
 # reconstruirlo cada 1 seg podría romper un clic en curso dentro de él.
 func _refresh_ui() -> void:
-	banner_rect.texture = _mine_tex("banner")
 	scene_bg.texture = _mine_tex("floor_empty")
 	_refresh_labels()
 	_refresh_minero_panel()

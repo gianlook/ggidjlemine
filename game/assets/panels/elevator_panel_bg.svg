@@ -1,0 +1,20 @@
+<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="180" fill="#201a15"/>
+  <rect width="400" height="180" fill="#14100d" opacity="0.3"/>
+  <!-- rieles/vigas del pozo del ascensor a los costados -->
+  <rect x="26" y="0" width="14" height="180" fill="#3a2e22"/>
+  <rect x="26" y="0" width="5" height="180" fill="#5c4830"/>
+  <rect x="360" y="0" width="14" height="180" fill="#3a2e22"/>
+  <rect x="365" y="0" width="5" height="180" fill="#5c4830"/>
+  <!-- travesaños metálicos cada tanto -->
+  <rect x="26" y="30" width="348" height="6" fill="#6b7178"/>
+  <rect x="26" y="90" width="348" height="6" fill="#6b7178"/>
+  <rect x="26" y="150" width="348" height="6" fill="#6b7178"/>
+  <rect x="26" y="30" width="348" height="2" fill="#8b929a" opacity="0.6"/>
+  <rect x="26" y="90" width="348" height="2" fill="#8b929a" opacity="0.6"/>
+  <rect x="26" y="150" width="348" height="2" fill="#8b929a" opacity="0.6"/>
+  <!-- cable/soga central -->
+  <line x1="200" y1="0" x2="200" y2="180" stroke="#2b1f14" stroke-width="4"/>
+  <circle cx="120" cy="60" r="3" fill="#f2a63d" opacity="0.55"/>
+  <circle cx="280" cy="120" r="3" fill="#f2a63d" opacity="0.5"/>
+</svg>

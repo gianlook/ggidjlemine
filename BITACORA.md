@@ -15,7 +15,32 @@ Formato de cada entrada:
 
 ---
 
-## [2026-08-30] Fase 6 (parte 12) — "Mina" también pasa a ser solo ícono
+## [2026-08-30] Fase 6 (parte 13) — Se saca el cartel de entrada, cada personaje tiene su propio fondo temático
+
+**Qué se hizo:**
+Tres pedidos del usuario:
+
+**1. Íconos "chuecos" en la fila Prestigio/Mina/Continentes.** Cada botón tomaba el tamaño natural de su propio ícono (un diamante, unas flechas, un globo no miden igual), así que no quedaban parejos entre sí. Ahora los 3 (y también "Ver anuncio") tienen el mismo tamaño fijo, para que se vean alineados como una fila de íconos de verdad.
+
+**2. Se sacó el cartel de entrada de arriba.** La imagen grande de la entrada de la mina, con el Dinero superpuesto encima, se veía mal. Se sacó del todo — ahora esa franja de arriba es un panel oscuro simple con el Dinero, la producción por segundo y el botón de almacén, sin ninguna imagen compitiendo por atención.
+
+**3. Cada personaje (Minero/Ascensorista/Recolector) tiene su propio fondo temático.** Antes esos 3 paneles (el ícono + "Nivel X/Y" + botón "Trabajar") no tenían ningún fondo, solo texto sobre el color base de la pantalla. Ahora cada uno tiene una escena de fondo propia, dibujada a mano en el mismo estilo del resto del arte:
+- **Minero:** piso de túnel con pedazos de carbón apilados.
+- **Ascensorista:** el pozo del ascensor (rieles, travesaños metálicos, cable).
+- **Recolector:** el exterior — cielo de atardecer y, a lo lejos, el almacén al que lleva el material (el mismo lugar que después convierte lo entregado en el Dinero de arriba).
+
+De paso, la franja fija de arriba (donde se ve al Recolector yendo y viniendo, y el pozo chico del Ascensorista) también pasó a usar estos mismos fondos en vez de un color plano — así la escena animada y el panel de estado de cada rol quedan visualmente conectados.
+
+**Archivos afectados:**
+- `game/assets/panels/coal_panel_bg.svg`, `elevator_panel_bg.svg`, `exterior_panel_bg.svg` (nuevos)
+- `game/scripts/Main.gd` (`ROLE_PANEL_BG`; `_build_role_panel()` envuelto en `PanelContainer` con el fondo como `StyleBoxTexture`; `hud_wrap` ya no usa `banner_rect` — ahora es un panel oscuro simple; `surface_bg`/`shaft_bg` de la escena fija usan los mismos fondos nuevos; tamaño fijo en los botones de solo-ícono)
+
+**Cómo verificar:** arriba, el Dinero debería verse en un panel oscuro simple (sin cartel de fondo). Los 3 paneles de personajes (Minero/Ascensorista/Recolector) deberían tener cada uno su propia escena de fondo distinta. Los íconos de Ver anuncio/Prestigio/Mina/Continentes deberían verse del mismo tamaño, bien alineados.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Las paletas de mina (`MINE_PALETTES`/`SKIN_PALETTES`) todavía tienen la entrada `"banner"` con el arte del cartel viejo, ya sin usar en ningún lado — quedó como dato muerto, sin costo (no se carga si no se referencia), se puede limpiar más adelante si hace falta. — "Mina" también pasa a ser solo ícono
 
 **Qué se hizo:**
 El usuario confirmó que el menú de arriba ya se veía bien (esta vez sí recargó de verdad) y pidió terminar de simplificarlo: sacarle el texto también al botón "Mina: Carbón" — el único que quedaba con texto en esa fila. Ahora los 3 (Prestigio, Mina, Continentes) son solo ícono, agrupados al centro de la fila. El nombre de la mina activa quedó en el tooltip, igual que ya se había hecho con los Cristales de Prestigio.
