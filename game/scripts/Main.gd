@@ -112,6 +112,8 @@ const COLLECTOR_TRACK_WIDTH := 220.0
 const COLLECTOR_BASE_PASS_SECONDS := 1.6
 const COLLECTOR_MIN_PASS_SECONDS := 0.5
 const COLLECTOR_MAX_PASS_SECONDS := 3.0
+const COLLECTOR_BOB_AMPLITUDE := 4.0        # rebote de "pisada" mientras camina al almacén
+const COLLECTOR_BOB_STEPS := 3.0            # pisadas por tramo (tramo más largo que el del Minero)
 
 # Escena fija de arriba (Fase 6 — "todo en una sola pantalla"): un pozo
 # chico, siempre visible sin scroll, donde el Ascensorista sube y baja por
@@ -131,6 +133,9 @@ const MINER_DEPOSIT_SECONDS := 0.6         # pausa en la entrada, "depositando" 
 const MINER_PICK_AMPLITUDE := 4.0          # temblor del picazo mientras trabaja
 const MINER_PICK_SPEED := 9.0              # radianes/seg del temblor
 const MINER_CYCLE_SECONDS := MINER_WORK_SECONDS + MINER_WALK_SECONDS + MINER_DEPOSIT_SECONDS + MINER_WALK_SECONDS
+const MINER_BOB_AMPLITUDE := 5.0           # rebote de "pisada" al caminar, en píxeles hacia arriba
+const MINER_BOB_STEPS := 2.0               # cuántas pisadas entran en cada tramo caminado
+const MINER_IDLE_BOB_AMPLITUDE := 1.5      # rebote chico mientras pica o deposita (para que no se vea congelado)
 
 var money_label: Label
 var rate_label: Label
@@ -299,34 +304,44 @@ func _update_miner_bob() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	var cycle := fmod(t, MINER_CYCLE_SECONDS)
 	var offset := 0.0
+	var bob := 0.0
 	var flip := false
 	if cycle < MINER_WORK_SECONDS:
 		# Picando en el fondo del túnel: mira hacia la roca (a la derecha).
 		offset = MINER_WALK_DISTANCE + sin(cycle * MINER_PICK_SPEED) * MINER_PICK_AMPLITUDE
+		bob = -absf(sin(cycle * MINER_PICK_SPEED)) * MINER_IDLE_BOB_AMPLITUDE
 		flip = false
 	else:
 		cycle -= MINER_WORK_SECONDS
 		if cycle < MINER_WALK_SECONDS:
-			# Camina de vuelta hacia la entrada (a la izquierda).
+			# Camina de vuelta hacia la entrada (a la izquierda). Antes solo
+			# se movía en línea recta (deslizaba); ahora suma un rebote de
+			# "pisadas" (sube y baja un par de veces en el tramo) para que
+			# se lea como una caminata y no como un patinaje.
 			var p := cycle / MINER_WALK_SECONDS
 			offset = MINER_WALK_DISTANCE * (1.0 - p)
+			bob = -absf(sin(p * PI * MINER_BOB_STEPS)) * MINER_BOB_AMPLITUDE
 			flip = true
 		else:
 			cycle -= MINER_WALK_SECONDS
 			if cycle < MINER_DEPOSIT_SECONDS:
-				# Pausa en la entrada, depositando el carbón.
+				# Pausa en la entrada, depositando el carbón — un rebote chico
+				# para que no se vea congelado en el instante de la pausa.
 				offset = 0.0
+				bob = -absf(sin((cycle / MINER_DEPOSIT_SECONDS) * PI)) * MINER_IDLE_BOB_AMPLITUDE
 				flip = true
 			else:
 				cycle -= MINER_DEPOSIT_SECONDS
 				# Camina de nuevo hacia el fondo (a la derecha).
 				var p := cycle / MINER_WALK_SECONDS
 				offset = MINER_WALK_DISTANCE * p
+				bob = -absf(sin(p * PI * MINER_BOB_STEPS)) * MINER_BOB_AMPLITUDE
 				flip = false
 	for entry in _active_miner_sprites:
 		var sprite: TextureRect = entry["sprite"]
 		if is_instance_valid(sprite):
 			sprite.position.x = entry["base_x"] + offset
+			sprite.position.y = entry["base_y"] + bob
 			sprite.flip_h = flip
 
 	# El Minero de la escena fija de arriba solo anima si hay al menos un
@@ -334,11 +349,14 @@ func _update_miner_bob() -> void:
 	# ver arriba) — antes animaba siempre, y eso hacía parecer que había
 	# producción real aunque no hubiera ninguna.
 	if is_instance_valid(scene_miner_sprite):
+		var scene_miner_base_y: float = SCENE_PIT_HEIGHT - 78.0
 		if _active_miner_sprites.is_empty():
 			scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0
+			scene_miner_sprite.position.y = scene_miner_base_y
 			scene_miner_sprite.flip_h = false
 		else:
 			scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0 + offset
+			scene_miner_sprite.position.y = scene_miner_base_y + bob
 			scene_miner_sprite.flip_h = flip
 
 
@@ -1058,7 +1076,7 @@ func _build_floor_row(i: int) -> Control:
 	row.add_child(crate_icon)
 
 	if f.get("automated", false):
-		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x})
+		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x, "base_y": miner_sprite.position.y})
 		var fx := TextureRect.new()
 		fx.texture = _mine_tex("floor_auto_fx")
 		fx.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1197,6 +1215,10 @@ func _elevator_pass(going_down: bool) -> void:
 		var row_h: float = _floor_row_height(GameManager.floors[i]) if i < GameManager.floors.size() else ROW_HEIGHT
 		var target_y: float = row_top + row_h / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
 		var tween := create_tween()
+		# Antes se movía a velocidad constante y frenaba en seco en cada piso
+		# (se veía "de robot"); con esta curva acelera y frena suave, como un
+		# ascensor real.
+		tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tween.tween_property(elevator_sprite, "position:y", target_y, leg_duration)
 		await tween.finished
 		if i < GameManager.floors.size() and GameManager.floors[i].get("automated", false):
@@ -1229,6 +1251,7 @@ func _scene_elevator_pass(going_down: bool) -> void:
 		return
 	var target_y: float = (SCENE_PIT_HEIGHT - 44.0) if going_down else 6.0
 	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(scene_elevator_sprite, "position:y", target_y, _scene_elevator_pass_duration())
 	await tween.finished
 
@@ -1258,10 +1281,28 @@ func _collector_pass(going_right: bool) -> void:
 	if not GameManager.roles["recolector"].get("automated", false):
 		await get_tree().create_timer(0.5).timeout
 		return
+	# Antes miraba siempre para el mismo lado sin importar hacia dónde
+	# caminaba (se veía "de espaldas" la mitad del recorrido) — ahora mira
+	# hacia donde va, igual que el Minero.
+	collector_sprite.flip_h = not going_right
+	var base_y: float = collector_sprite.position.y
 	var target_x: float = COLLECTOR_TRACK_WIDTH - COLLECTOR_SPRITE_SIZE.x if going_right else 0.0
+	var duration: float = _collector_pass_duration()
 	var tween := create_tween()
-	tween.tween_property(collector_sprite, "position:x", target_x, _collector_pass_duration())
+	tween.set_parallel(true)
+	# Antes deslizaba en línea recta a velocidad constante; ahora acelera y
+	# frena suave (set_trans/ease) y además rebota como pisadas al caminar
+	# (tween_method con el progreso 0→1 de la propia curva), en vez de
+	# patinar sobre el piso.
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(collector_sprite, "position:x", target_x, duration)
+	var bob_step := func(p: float) -> void:
+		if is_instance_valid(collector_sprite):
+			collector_sprite.position.y = base_y - absf(sin(p * PI * COLLECTOR_BOB_STEPS)) * COLLECTOR_BOB_AMPLITUDE
+	tween.tween_method(bob_step, 0.0, 1.0, duration)
 	await tween.finished
+	if is_instance_valid(collector_sprite):
+		collector_sprite.position.y = base_y
 	if going_right and is_instance_valid(collector_sprite):
 		_spawn_floating_text(collector_sprite.global_position, "vendido")
 

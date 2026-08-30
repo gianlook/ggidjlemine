@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-29] Fase 6 (parte 7) — Que los personajes se vean caminando, no deslizando
+
+**Qué se hizo:**
+El usuario probó de nuevo (sin scroll horizontal ya) y notó que los movimientos se veían "poco naturales". Tenía razón: el Minero y el Recolector solo se desplazaban en línea recta (un simple cambio de posición X), sin ningún rebote vertical — se veían patinando sobre el piso, no caminando. El Ascensorista (carril largo y pozo) se movía a velocidad constante y frenaba en seco en cada piso, lo cual se sentía mecánico/brusco.
+
+Sin arte nuevo (serían sprites de "ciclo de caminata" con varios cuadros, mucho más trabajo), se simula la caminata con lo que ya hay:
+- **Minero:** ahora suma un rebote vertical tipo "pisada" (sube y baja un par de veces) en cada tramo caminado, además del desplazamiento horizontal que ya tenía. También un rebote chico mientras pica o deposita el carbón, para que no se vea congelado en esas pausas.
+- **Recolector:** mismo rebote de pisadas al caminar hacia el almacén y de vuelta, y ahora además **mira hacia el lado que camina** (antes siempre miraba para el mismo lado, incluso caminando "de espaldas" la mitad del recorrido).
+- **Ascensorista** (carril largo y el del pozo de la escena fija): antes cada tramo iba a velocidad constante y se detenía en seco; ahora acelera y frena suave (curva tipo seno) en vez de un corte brusco, como un ascensor real.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_update_miner_bob()` con rebote de pisadas; `_elevator_pass()` y `_scene_elevator_pass()` con curva de aceleración/frenado; `_collector_pass()` con rebote de pisadas y `flip_h` según dirección; consts nuevas `MINER_BOB_*`, `COLLECTOR_BOB_*`)
+
+**Cómo verificar:** recargar el link — Minero y Recolector deberían verse con un rebotecito al caminar (no deslizando plano), el Recolector debería mirar hacia el lado al que va, y el Ascensorista debería sentirse más suave al arrancar/frenar en cada piso.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Esto sigue siendo un solo sprite estático por personaje con rebote/inclinación simulados por código — no hay piernas moviéndose de verdad. Un ciclo de caminata real (varios cuadros dibujados) se vería mejor, pero implica bastante más arte; se puede evaluar más adelante si hace falta.
+
 ## [2026-08-29] Fase 6 (parte 6) — El scroll horizontal seguía: encontrada la causa real (no solo los 3 botones) + bloqueo estructural
 
 **Qué se hizo:**
