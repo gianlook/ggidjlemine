@@ -15,6 +15,23 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 21) — Mismo ajuste para los encabezados de Ascensorista y Recolector
+
+**Qué se hizo:**
+El usuario notó el mismo problema en los paneles de Ascensorista y Recolector: el encabezado (ícono + título) seguía ocupando lugar fijo en la pantalla principal, igual que le pasaba antes al Minero. Se sacó ese encabezado de los dos y se agregó como título dentro del popup de "Cambiar potenciador" de cada uno — mismo criterio ya aplicado al Minero en la parte 20, ahora generalizado para los 3 roles.
+
+A diferencia del Minero (que no tenía ningún botón propio en la pantalla principal), Ascensorista y Recolector sí necesitan seguir mostrando su estado (Automático / Nivel X — modo manual) y su botón ("Trabajar" / "Obtener potenciador" / "Cambiar potenciador") siempre visibles — esa parte no se tocó, solo se sacó el ícono+título de arriba de todo eso.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_role_panel()`: se sacó el `header` (ícono+título); `_fill_install_popup()`: el encabezado ícono+título ahora se arma para cualquier rol, no solo Minero)
+
+**Cómo verificar:** los paneles de Ascensorista y Recolector en la pantalla principal ya no deberían mostrar su ícono+nombre arriba — van directo al estado y el botón. Al tocar "Cambiar potenciador" en cualquiera de los dos, el popup debería mostrar el ícono + el nombre del rol arriba de todo.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+
 ## [2026-08-30] Fase 6 (parte 20) — Se saca el panel "Minero" entero de la pantalla principal
 
 **Qué se hizo:**

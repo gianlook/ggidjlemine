@@ -688,23 +688,13 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	panel.add_theme_constant_override("separation", 6)
 	wrap.add_child(panel)
 
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
-
-	var icon := TextureRect.new()
-	icon.texture = ROLE_TEXTURES[role_name]
-	icon.custom_minimum_size = Vector2(56, 61)
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	header.add_child(icon)
-
-	var title := Label.new()
-	title.text = ROLE_NAMES[role_name]
-	title.add_theme_font_size_override("font_size", 20)
-	header.add_child(title)
-
-	panel.add_child(header)
-
+	# El encabezado (ícono + título) que iba acá se sacó — mismo criterio que
+	# el Minero (ver _fill_install_popup): identificar "de qué rol es esto"
+	# ya no ocupa lugar fijo en la pantalla principal, ahora vive como
+	# encabezado del popup de "Cambiar potenciador" de este rol. Lo que se
+	# queda acá es solo lo que hace falta ver de un vistazo sin abrir nada:
+	# el estado (Automático/manual/nivel) y el botón de acción.
+	#
 	# Esta función ahora solo arma el panel de Ascensorista/Recolector (los 2
 	# roles con un botón propio de "Trabajar"/"Cambiar potenciador" siempre
 	# visible) — el Minero ya no tiene panel en la pantalla principal: su
@@ -2023,30 +2013,37 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 # piso/rol específico. floor_index = -1 significa que es para un rol entero
 # (Ascensorista/Recolector), no un piso puntual del Minero.
 func _fill_install_popup(container: VBoxContainer, role_name: String, floor_index: int) -> void:
-	# El panel "Minero" (ícono + título) y su texto de estado ya no viven en
-	# la pantalla principal (ver _build_ui) — ahora aparecen acá, arriba de
-	# todo, justo al abrir el popup de "Cambiar potenciador" de un piso, que
-	# es el momento en que de verdad hace falta identificar de qué se trata.
-	if role_name == "minero":
-		var minero_header := HBoxContainer.new()
-		minero_header.add_theme_constant_override("separation", 10)
-		var minero_icon := TextureRect.new()
-		minero_icon.texture = ROLE_TEXTURES["minero"]
-		minero_icon.custom_minimum_size = Vector2(40, 44)
-		minero_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		minero_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		minero_header.add_child(minero_icon)
-		var minero_title := Label.new()
-		minero_title.text = ROLE_NAMES["minero"]
-		minero_title.add_theme_font_size_override("font_size", 18)
-		minero_header.add_child(minero_title)
-		container.add_child(minero_header)
+	# El ícono + título de cada rol (Minero/Ascensorista/Recolector) ya no
+	# vive en la pantalla principal (ver _build_ui / _build_role_panel) —
+	# ahora aparece acá, arriba de todo, justo al abrir el popup de "Cambiar
+	# potenciador", que es el momento en que de verdad hace falta identificar
+	# de qué rol se trata.
+	var role_header := HBoxContainer.new()
+	role_header.add_theme_constant_override("separation", 10)
+	var role_header_icon := TextureRect.new()
+	role_header_icon.texture = ROLE_TEXTURES[role_name]
+	role_header_icon.custom_minimum_size = Vector2(40, 44)
+	role_header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	role_header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	role_header.add_child(role_header_icon)
+	var role_header_title := Label.new()
+	role_header_title.text = ROLE_NAMES[role_name]
+	role_header_title.add_theme_font_size_override("font_size", 18)
+	role_header.add_child(role_header_title)
+	container.add_child(role_header)
 
+	# El texto de estado del Minero ("X/Y pisos automatizados...") tampoco
+	# vive en ningún lado de la pantalla principal (a diferencia de
+	# Ascensorista/Recolector, que sí muestran su estado — Automático/nivel —
+	# siempre visible junto al botón de "Trabajar"), así que acá es el único
+	# lugar donde aparece.
+	if role_name == "minero":
 		var minero_status_lbl := Label.new()
 		minero_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		minero_status_lbl.text = _minero_status_text()
 		container.add_child(minero_status_lbl)
-		container.add_child(HSeparator.new())
+
+	container.add_child(HSeparator.new())
 
 	# A pedido del usuario: esto (Descuento/Velocidad/Efecto activos) ya no
 	# está siempre visible arriba de toda la pantalla — ahora aparece acá,
