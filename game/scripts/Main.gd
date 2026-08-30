@@ -159,7 +159,6 @@ var ad_boost_button: Button
 var no_ads_badge: Button
 var event_button: Button
 var continents_button: Button
-var buffs_label: Label
 
 var role_status_labels: Dictionary = {}
 var role_action_buttons: Dictionary = {}
@@ -501,11 +500,6 @@ func _build_ui() -> void:
 	hud.add_child(almacen_btn)
 
 	hud_wrap.add_child(hud)
-
-	buffs_label = Label.new()
-	buffs_label.text = ""
-	buffs_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	root.add_child(buffs_label)
 
 	# "Ver anuncio" ahora es solo el ícono de play (sin texto al lado) — el
 	# detalle ("x2 ganancia 30 min", o cuánto falta si ya está activo) queda
@@ -879,8 +873,6 @@ func _refresh_labels() -> void:
 	else:
 		rate_label.text = "toca cada trabajador para producir"
 
-	buffs_label.text = _active_buffs_summary()
-
 	# Con "sin anuncios" comprado, no tiene sentido seguir ofreciendo ver un
 	# anuncio — se saca el botón entero en vez de dejarlo ahí sin efecto.
 	ad_boost_button.visible = not GameManager.ads_removed
@@ -935,6 +927,28 @@ func _active_buffs_summary() -> String:
 	if parts.is_empty():
 		return ""
 	return "Activo: " + " · ".join(parts)
+
+
+# Igual que _active_buffs_summary(), pero solo con lo que aplica a un rol
+# puntual (los globales — Descuento/Velocidad — más el Efecto de ese rol si
+# está activo) — para mostrar adentro del popup de ese piso/rol en vez de
+# arriba de todo (ver _fill_install_popup).
+func _role_relevant_buffs_text(role_name: String) -> String:
+	var parts: Array = []
+	var display_names := {
+		"descuento": "Descuento",
+		"velocidad": "Velocidad",
+		"efecto_minero": "Efecto Minero",
+		"efecto_ascensorista": "Efecto Ascensorista",
+		"efecto_recolector": "Efecto Recolector",
+	}
+	for key in ["descuento", "velocidad", "efecto_%s" % role_name]:
+		var buff: Dictionary = GameManager.active_buffs[key]
+		if buff["active"]:
+			parts.append("%s +%d%% (%s)" % [display_names[key], int(buff["pct"]), GameManager.format_seconds(buff["seconds_left"])])
+	if parts.is_empty():
+		return ""
+	return "Activo ahora: " + " · ".join(parts)
 
 
 func _refresh_minero_panel() -> void:
@@ -1960,6 +1974,17 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 # piso/rol específico. floor_index = -1 significa que es para un rol entero
 # (Ascensorista/Recolector), no un piso puntual del Minero.
 func _fill_install_popup(container: VBoxContainer, role_name: String, floor_index: int) -> void:
+	# A pedido del usuario: esto (Descuento/Velocidad/Efecto activos) ya no
+	# está siempre visible arriba de toda la pantalla — ahora aparece acá,
+	# al tocar el piso/rol correspondiente, que es donde tiene sentido verlo.
+	var buffs_text := _role_relevant_buffs_text(role_name)
+	if buffs_text != "":
+		var buffs_lbl := Label.new()
+		buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		buffs_lbl.text = buffs_text
+		container.add_child(buffs_lbl)
+		container.add_child(HSeparator.new())
+
 	var current
 	if floor_index >= 0:
 		current = GameManager.floors[floor_index].get("potenciador")
@@ -2033,6 +2058,18 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 # Popup general del almacén (🎒): todos los potenciadores, para usarlos como
 # buff temporal (los de Descuento/Velocidad son globales, no van en un piso).
 func _fill_general_popup(container: VBoxContainer) -> void:
+	# Antes esto (Descuento/Velocidad/Efecto activos) estaba siempre visible
+	# arriba de todo, ocupando lugar aunque no hubiera nada activo la mayor
+	# parte del tiempo — ahora solo aparece acá (el almacén) y en el popup de
+	# cada rol (ver _fill_install_popup), donde tiene más sentido mirarlo.
+	var summary := _active_buffs_summary()
+	if summary != "":
+		var buffs_lbl := Label.new()
+		buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		buffs_lbl.text = summary
+		container.add_child(buffs_lbl)
+		container.add_child(HSeparator.new())
+
 	var found_any := false
 	for i in range(GameManager.inventory.size()):
 		var pot: Dictionary = GameManager.inventory[i]

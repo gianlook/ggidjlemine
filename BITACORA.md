@@ -15,6 +15,20 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 14) — Los potenciadores activos ya no ocupan lugar arriba de todo
+
+**Qué se hizo:**
+El texto "Activo: Velocidad +60% (...) · Efecto Ascensorista +60% (...)" aparecía siempre, pegado abajo del panel de Dinero, aunque el usuario no hubiera pedido verlo en ese momento. A pedido del usuario, se sacó de ahí — ahora esa información aparece solo cuando corresponde:
+- Al tocar "Cambiar potenciador" en el Ascensorista (o Recolector, o un piso del Minero), el popup muestra qué está activo en ese momento que le aplica a ESE rol puntual (los globales — Descuento/Velocidad — más el Efecto propio de ese rol, si está activo).
+- En el popup del almacén (🎒) sigue apareciendo el resumen completo, con todo lo que esté activo.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (se sacó `buffs_label` de la pantalla principal; nueva `_role_relevant_buffs_text()`; se muestra en `_fill_install_popup()` y en `_fill_general_popup()`)
+
+**Cómo verificar:** con un potenciador temporal activo, la pantalla principal ya no debería mostrar nada de eso arriba — solo aparece al tocar "Cambiar potenciador" en el rol correspondiente, o al abrir el almacén.
+
+**Costo:** $0.
+
 ## [2026-08-30] Fase 6 (parte 13) — Se saca el cartel de entrada, cada personaje tiene su propio fondo temático
 
 **Qué se hizo:**
