@@ -15,6 +15,25 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 27) — Pisos de la mina más grandes e inmersivos
+
+**Qué se hizo:**
+El usuario mandó una captura: con una pantalla más chica (zoom del navegador al 70%), los pisos automatizados se veían como bloques grises lisos, sin que se notara el dibujo de la mina de la parte 26. Pidió agrandar el mismo arte (no dibujar uno nuevo por piso) para que ocupe más pantalla y se sienta inmersivo, variando solo el número de piso.
+
+1. La altura de cada fila de piso activo (`ROW_HEIGHT`) subió de 168 a 210 — el mismo fondo ilustrado de siempre (el de la parte 26) ahora se ve bastante más grande.
+2. Los pisos automatizados (que ya no tenían ningún texto, solo la escena animada) ahora muestran un cartelito chico "Piso N" arriba a la derecha — así se distingue cada piso aunque todos reutilicen el mismo dibujo de fondo.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ROW_HEIGHT` 168→210; `_build_floor_row()` agrega el cartelito "Piso N" en los pisos automatizados)
+
+**Cómo verificar:** cada piso automatizado (el Minero picando solo, sin botones) debería verse notablemente más grande que antes, con el dibujo de la mina (grietas, vigas, brillos) más fácil de notar, y un texto chico "Piso N" arriba a la derecha.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+- Si después de este cambio el usuario sigue viendo los pisos "vacíos" en su dispositivo real (no solo en una captura chica/con zoom), ahí sí habría que sospechar de un bug real de renderizado en vez de un problema de tamaño/detalle — pedir una captura a resolución normal (sin zoom del navegador) para descartarlo.
+
 ## [2026-08-30] Fase 6 (parte 26) — Dinero solo con ícono, "NO ADS" se vuelve un botón con sus 4 ventajas, y minas con más detalle
 
 **Qué se hizo:**

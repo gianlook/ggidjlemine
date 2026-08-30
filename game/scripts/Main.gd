@@ -112,7 +112,10 @@ const MEMORY_GAME_MAX_MISTAKES := 8
 const MEMORY_GAME_REWARD_CRYSTALS := 5.0
 
 # ---------- Animación (Fase 2.5) ----------
-const ROW_HEIGHT := 168.0
+# Se agrandó (de 168 a 210) para que el arte de la mina de cada piso se vea
+# grande e inmersivo — el mismo fondo ilustrado de siempre, reutilizado piso a
+# piso, solo que ahora ocupa bastante más pantalla en vez de una franja fina.
+const ROW_HEIGHT := 210.0
 # Pisos todavía bloqueados: fila compacta, sin el arte grande (no hay nada
 # animado ahí todavía) — es lo que más recorta el scroll cuando faltan
 # muchos pisos por desbloquear, sin tocar el alto de los pisos activos
@@ -1365,6 +1368,20 @@ func _build_floor_row(i: int) -> Control:
 		# lista entera (piso + potenciador + "Cambiar") vive en un solo popup,
 		# al tocar al Minero en la escena de arriba (ver
 		# _open_minero_overview_popup) — acá solo queda la escena animada.
+		# Como el fondo es el mismo dibujo reutilizado en todos los pisos, se
+		# agrega este cartelito chico ("Piso N") arriba a la derecha para que
+		# se note cuál piso es cada uno sin volver a mostrar todo el texto.
+		var floor_tag := Label.new()
+		floor_tag.text = "Piso %d" % (i + 1)
+		floor_tag.add_theme_font_size_override("font_size", 13)
+		floor_tag.modulate = Color(1, 1, 1, 0.65)
+		floor_tag.anchor_left = 1.0
+		floor_tag.anchor_right = 1.0
+		floor_tag.offset_left = -70
+		floor_tag.offset_top = 8
+		floor_tag.offset_right = -8
+		floor_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(floor_tag)
 		return row
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
