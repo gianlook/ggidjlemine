@@ -169,7 +169,12 @@ var continents_button: Button
 
 var role_status_labels: Dictionary = {}
 var role_action_buttons: Dictionary = {}
-var role_change_buttons: Dictionary = {}
+# Panel entero (fondo + estado + botón "Trabajar") de Ascensorista/Recolector
+# en la pantalla principal — se oculta del todo una vez automatizado, porque
+# ya no queda nada que mostrar ahí (ver _refresh_single_role_panel): el
+# personaje mismo, en la escena de arriba, es el que abre el popup de
+# "Cambiar potenciador" (ver _build_collector_strip).
+var role_panels: Dictionary = {}
 
 var floors_container: VBoxContainer
 var floors_stack: Control
@@ -691,15 +696,21 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	# El encabezado (ícono + título) que iba acá se sacó — mismo criterio que
 	# el Minero (ver _fill_install_popup): identificar "de qué rol es esto"
 	# ya no ocupa lugar fijo en la pantalla principal, ahora vive como
-	# encabezado del popup de "Cambiar potenciador" de este rol. Lo que se
-	# queda acá es solo lo que hace falta ver de un vistazo sin abrir nada:
-	# el estado (Automático/manual/nivel) y el botón de acción.
+	# encabezado del popup de "Cambiar potenciador" de este rol. Tampoco
+	# queda un botón "Cambiar potenciador" acá — ahora se abre tocando al
+	# personaje mismo en la escena de arriba (ver _build_collector_strip),
+	# así que este panel solo muestra lo que hace falta ver de un vistazo
+	# sin tocar nada: el estado (Nivel X/Y modo manual) y el botón
+	# "Trabajar"/"Obtener potenciador" — y una vez automatizado, ya no queda
+	# nada que mostrar acá, así que el panel entero se oculta (ver
+	# _refresh_single_role_panel).
 	#
-	# Esta función ahora solo arma el panel de Ascensorista/Recolector (los 2
-	# roles con un botón propio de "Trabajar"/"Cambiar potenciador" siempre
-	# visible) — el Minero ya no tiene panel en la pantalla principal: su
-	# ícono+título y su texto de estado se mudaron adentro del popup de
-	# "Cambiar potenciador" de cada piso (ver _fill_install_popup).
+	# Esta función ahora solo arma el panel de Ascensorista/Recolector — el
+	# Minero ya no tiene panel en la pantalla principal: su ícono+título y su
+	# texto de estado se mudaron adentro del popup de "Cambiar potenciador"
+	# de cada piso (ver _fill_install_popup).
+	role_panels[role_name] = wrap
+
 	var status := Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	role_status_labels[role_name] = status
@@ -708,13 +719,6 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	var action_btn := Button.new()
 	role_action_buttons[role_name] = action_btn
 	panel.add_child(action_btn)
-
-	var change_btn := Button.new()
-	change_btn.text = "Cambiar potenciador"
-	change_btn.icon = ICON_SWAP
-	change_btn.pressed.connect(func(): _open_role_popup(role_name))
-	role_change_buttons[role_name] = change_btn
-	panel.add_child(change_btn)
 
 	return wrap
 
@@ -789,6 +793,13 @@ func _build_collector_strip() -> Control:
 	elevator_status_label.offset_bottom = 60
 	surface.add_child(elevator_status_label)
 
+	# Toda esta franja (el Recolector) es tocable — abre su popup de
+	# "Cambiar potenciador" (con la opción de comprar más ahí mismo), en vez
+	# de un botón aparte más abajo que quedaba desconectado del personaje.
+	var recolector_tap := _make_tap_zone(func(): _open_role_popup("recolector"))
+	recolector_tap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	surface.add_child(recolector_tap)
+
 	scene.add_child(surface)
 
 	# ---- Pozo: el Ascensorista sube y baja por la izquierda, el Minero
@@ -841,6 +852,19 @@ func _build_collector_strip() -> Control:
 	scene_miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	scene_miner_sprite.position = Vector2(SCENE_SHAFT_WIDTH + 14.0, SCENE_PIT_HEIGHT - 78.0)
 	pit.add_child(scene_miner_sprite)
+
+	# El Ascensorista (columna izquierda, el pozo) es tocable — abre su
+	# popup de "Cambiar potenciador". Es una franja fija en vez del sprite
+	# exacto porque el personaje se mueve (sube y baja) — un blanco fijo es
+	# mucho más fácil de tocar en el celular que perseguir al sprite.
+	var ascensorista_tap := _make_tap_zone(func(): _open_role_popup("ascensorista"))
+	ascensorista_tap.anchor_left = 0.0
+	ascensorista_tap.anchor_top = 0.0
+	ascensorista_tap.anchor_right = 0.0
+	ascensorista_tap.anchor_bottom = 1.0
+	ascensorista_tap.offset_left = 0.0
+	ascensorista_tap.offset_right = SCENE_SHAFT_WIDTH
+	pit.add_child(ascensorista_tap)
 
 	scene.add_child(pit)
 
@@ -1016,28 +1040,27 @@ func _role_automated_status_text(role_name: String) -> String:
 
 func _refresh_single_role_panel(role_name: String) -> void:
 	var role: Dictionary = GameManager.roles[role_name]
+	var wrap: PanelContainer = role_panels[role_name]
 	var status: Label = role_status_labels[role_name]
 	var action_btn: Button = role_action_buttons[role_name]
-	var change_btn: Button = role_change_buttons[role_name]
 
 	if role.get("automated", false):
-		# "Automático — <potenciador>" ya no se muestra en la pantalla
-		# principal (a pedido del usuario) — ahora vive adentro del popup de
-		# "Cambiar potenciador" (ver _fill_install_popup, que usa la misma
-		# _role_automated_status_text() para no repetir el texto en 2 lugares).
+		# Una vez automatizado ya no queda nada que este panel necesite
+		# mostrar en la pantalla principal — el estado ("Automático — ...")
+		# y el "Cambiar potenciador" viven adentro del popup, que ahora se
+		# abre tocando al personaje mismo en la escena de arriba (ver
+		# _build_collector_strip), no desde acá. Se oculta el panel entero
+		# en vez de solo el texto para no dejar una casilla vacía.
 		status.text = _role_automated_status_text(role_name)
-		status.visible = false
-		action_btn.visible = false
-		change_btn.visible = true
+		wrap.visible = false
 		return
 
-	# En modo manual no hay ningún popup al que mudar este texto (el botón
-	# "Cambiar potenciador" recién aparece una vez automatizado), así que acá
-	# sí se queda visible — es el único lugar donde se ve el progreso hacia
-	# el potenciador mientras se juega a mano.
-	status.visible = true
-	action_btn.visible = true
-	change_btn.visible = false
+	# En modo manual sí hace falta ver este panel: es el único lugar con el
+	# botón "Trabajar" y el progreso hacia el potenciador (no hay ningún
+	# popup al que mudarlo — tocar el personaje en este estado no abre nada
+	# distinto, y "Trabajar" es la acción principal, así que se queda a la
+	# vista en vez de escondida detrás de un toque al personaje).
+	wrap.visible = true
 	var tap_level: int = int(role.get("tap_level", 0))
 	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
 
@@ -1090,6 +1113,25 @@ func _make_icon(tex: Texture2D) -> TextureRect:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	return icon
+
+
+# Botón invisible (sin fondo, sin texto) que solo sirve para hacer una zona
+# de la pantalla tocable — usado para que el personaje mismo (Ascensorista/
+# Recolector en la escena fija) sea el que abra su popup de "Cambiar
+# potenciador", en vez de un botón aparte que quedaba desconectado de él. El
+# que llama todavía tiene que ubicarlo (anchors/offsets) sobre el Control
+# correspondiente, igual que con no_ads_badge/bottom_bar_wrap.
+func _make_tap_zone(callback: Callable) -> Button:
+	var btn := Button.new()
+	btn.flat = true
+	var empty := StyleBoxEmpty.new()
+	btn.add_theme_stylebox_override("normal", empty)
+	btn.add_theme_stylebox_override("hover", empty)
+	btn.add_theme_stylebox_override("pressed", empty)
+	btn.add_theme_stylebox_override("focus", empty)
+	btn.add_theme_stylebox_override("disabled", empty)
+	btn.pressed.connect(callback)
+	return btn
 
 
 # Cada tipo de potenciador (Descuento/Velocidad/Efecto) tiene su propio

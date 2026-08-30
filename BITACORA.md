@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 23) — Ascensorista y Recolector: tocar al personaje abre su popup
+
+**Qué se hizo:**
+El usuario seguía viendo 2 casillas abajo de todo ("Automático — Velocidad Nv.1 [Cambiar potenciador]", "Automático — Descuento Nv.1 [Cambiar potenciador]") — sacar solo el texto no alcanzaba, el botón seguía ahí generando la misma sensación de pantalla "convulsionada". Se sacó el panel entero de Ascensorista y Recolector de la pantalla principal una vez automatizados (igual que el Minero en la parte 20) — y en su lugar, **tocar al personaje mismo en la escena fija de arriba** (el Recolector arriba, el Ascensorista en el pozo) abre su popup de "Cambiar potenciador".
+
+Ese popup ya tenía todo lo que el usuario pidió — potenciador instalado ahora mismo, lista de potenciadores disponibles para instalar, y un botón "Comprar potenciador al azar" pagando con el dinero del juego (`_add_buy_button`, ya existía, solo hacía falta que Ascensorista/Recolector llegaran a él más fácil).
+
+Mientras el rol **no** está automatizado, el panel con el botón "Trabajar" se queda visible como antes — ahí no hay ningún popup al que mudarlo, es la acción principal.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (nueva `_make_tap_zone()` — botón invisible para hacer tocable una zona; `_build_collector_strip()` agrega zonas tocables sobre el Recolector y el Ascensorista; `_build_role_panel()`/`_refresh_single_role_panel()` ya no arman/muestran `change_btn` — el panel entero se oculta al automatizar)
+
+**Cómo verificar:** con Ascensorista/Recolector automatizados, la pantalla principal no debería mostrar ninguna casilla de ellos abajo de los pisos. Tocar al Recolector (arriba) o al Ascensorista (en el pozo, columna izquierda) debería abrir el popup de "Cambiar potenciador" de cada uno.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- El Minero queda pendiente de la misma idea (tocar el personaje para abrir un popup), pero sus potenciadores son por piso (no uno solo por rol) — hace falta decidir con el usuario cómo se ve ese popup (lista de pisos adentro, o mantener el botón por piso). Preguntado, a la espera de respuesta.
+- El usuario también pidió un rediseño más grande: que el juego use toda la pantalla de borde a borde, con el HUD de arriba (Dinero) superpuesto sobre el fondo de la escena (extendiendo el cielo del Recolector hacia arriba) en vez de una barra opaca aparte. Se armó un plan por separado (ver mensaje de chat) para no meter un cambio grande sin confirmar el enfoque primero.
+
 ## [2026-08-30] Fase 6 (parte 22) — El texto "Automático — ..." también se muda al popup
 
 **Qué se hizo:**
