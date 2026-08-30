@@ -518,8 +518,13 @@ func _build_ui() -> void:
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
 
-	root.add_child(HSeparator.new())
-	root.add_child(_build_role_panel("minero"))
+	# El panel "Minero" (ícono + título) que antes iba acá se sacó del todo —
+	# ya no queda nada que mostrar en la pantalla principal (el texto de
+	# estado se mudó al popup en la parte 19, y este rol nunca tuvo un botón
+	# propio como Ascensorista/Recolector). Ese mismo ícono + título ahora
+	# encabeza el popup de "Cambiar potenciador" de cada piso (ver
+	# _fill_install_popup) — es donde de verdad hace falta identificar que es
+	# del Minero.
 	root.add_child(_build_collector_strip())
 	root.add_child(_build_floors_section())
 
@@ -669,7 +674,7 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	# Antes este panel era un rectángulo vacío (sin fondo) — ahora cada rol
 	# tiene su propia escena de fondo (ver ROLE_PANEL_BG), envuelta en un
 	# PanelContainer para que la imagen se estire sola al tamaño real del
-	# panel (que varía: Minero no tiene botones, Ascensorista/Recolector sí).
+	# panel (que varía según cuánto texto tenga el estado en ese momento).
 	var wrap := PanelContainer.new()
 	var sb := StyleBoxTexture.new()
 	sb.texture = ROLE_PANEL_BG[role_name]
@@ -700,32 +705,26 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 
 	panel.add_child(header)
 
+	# Esta función ahora solo arma el panel de Ascensorista/Recolector (los 2
+	# roles con un botón propio de "Trabajar"/"Cambiar potenciador" siempre
+	# visible) — el Minero ya no tiene panel en la pantalla principal: su
+	# ícono+título y su texto de estado se mudaron adentro del popup de
+	# "Cambiar potenciador" de cada piso (ver _fill_install_popup).
 	var status := Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	role_status_labels[role_name] = status
 	panel.add_child(status)
 
-	# El texto de estado del Minero ("X/Y pisos automatizados...") ya no va
-	# acá — el panel de arriba se veía siempre igual de alto tuviera o no
-	# algo para decir, ocupando lugar de sobra. Ahora vive adentro del popup
-	# de "Cambiar potenciador" de cada piso (ver _fill_install_popup), que es
-	# el momento en que de verdad importa. `status` se sigue actualizando en
-	# cada refresh (_refresh_minero_panel) por si hiciera falta reactivarlo
-	# más adelante, simplemente no se dibuja.
-	if role_name == "minero":
-		status.visible = false
+	var action_btn := Button.new()
+	role_action_buttons[role_name] = action_btn
+	panel.add_child(action_btn)
 
-	if role_name != "minero":
-		var action_btn := Button.new()
-		role_action_buttons[role_name] = action_btn
-		panel.add_child(action_btn)
-
-		var change_btn := Button.new()
-		change_btn.text = "Cambiar potenciador"
-		change_btn.icon = ICON_SWAP
-		change_btn.pressed.connect(func(): _open_role_popup(role_name))
-		role_change_buttons[role_name] = change_btn
-		panel.add_child(change_btn)
+	var change_btn := Button.new()
+	change_btn.text = "Cambiar potenciador"
+	change_btn.icon = ICON_SWAP
+	change_btn.pressed.connect(func(): _open_role_popup(role_name))
+	role_change_buttons[role_name] = change_btn
+	panel.add_child(change_btn)
 
 	return wrap
 
@@ -951,7 +950,6 @@ func _refresh_labels() -> void:
 func _refresh_ui() -> void:
 	scene_bg.texture = _mine_tex("floor_empty")
 	_refresh_labels()
-	_refresh_minero_panel()
 
 	for role_name in SINGLE_ROLE_ORDER:
 		_refresh_single_role_panel(role_name)
@@ -1012,11 +1010,6 @@ func _minero_status_text() -> String:
 			if f.get("automated", false):
 				automated_count += 1
 	return "%d/%d pisos automatizados — toca un piso para trabajarlo" % [automated_count, unlocked_count]
-
-
-func _refresh_minero_panel() -> void:
-	var status: Label = role_status_labels["minero"]
-	status.text = _minero_status_text()
 
 
 func _refresh_single_role_panel(role_name: String) -> void:
@@ -2030,11 +2023,25 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 # piso/rol específico. floor_index = -1 significa que es para un rol entero
 # (Ascensorista/Recolector), no un piso puntual del Minero.
 func _fill_install_popup(container: VBoxContainer, role_name: String, floor_index: int) -> void:
-	# El estado general del Minero ("X/Y pisos automatizados...") ya no vive
-	# en el panel de arriba (ver _build_role_panel) — ahora aparece acá
-	# arriba de todo, justo al abrir el popup de "Cambiar potenciador" de un
-	# piso, que es el momento en que de verdad interesa saberlo.
+	# El panel "Minero" (ícono + título) y su texto de estado ya no viven en
+	# la pantalla principal (ver _build_ui) — ahora aparecen acá, arriba de
+	# todo, justo al abrir el popup de "Cambiar potenciador" de un piso, que
+	# es el momento en que de verdad hace falta identificar de qué se trata.
 	if role_name == "minero":
+		var minero_header := HBoxContainer.new()
+		minero_header.add_theme_constant_override("separation", 10)
+		var minero_icon := TextureRect.new()
+		minero_icon.texture = ROLE_TEXTURES["minero"]
+		minero_icon.custom_minimum_size = Vector2(40, 44)
+		minero_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		minero_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		minero_header.add_child(minero_icon)
+		var minero_title := Label.new()
+		minero_title.text = ROLE_NAMES["minero"]
+		minero_title.add_theme_font_size_override("font_size", 18)
+		minero_header.add_child(minero_title)
+		container.add_child(minero_header)
+
 		var minero_status_lbl := Label.new()
 		minero_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		minero_status_lbl.text = _minero_status_text()

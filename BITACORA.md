@@ -15,6 +15,23 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 20) — Se saca el panel "Minero" entero de la pantalla principal
+
+**Qué se hizo:**
+El usuario confirmó (tras un recargado forzado) que el texto de estado ya no aparecía en la pantalla principal, pero el panel con el ícono + el título "Minero" seguía ahí, ocupando lugar. Se sacó ese panel del todo de la pantalla principal — ya no queda nada que mostrar ahí (el Minero es el único rol sin un botón propio de "Trabajar", así que sin el texto de estado el panel no tenía ninguna función). El ícono + "Minero" se mudó adentro del popup de "Cambiar potenciador" de cada piso, como encabezado, arriba del texto de estado que ya se había mudado ahí en la parte 19.
+
+De paso se limpió código que quedó sin uso: `_build_role_panel()` ya solo se llama para Ascensorista/Recolector (nunca más para Minero), así que se sacó la rama especial `if role_name == "minero"` de adentro; y se borró `_refresh_minero_panel()`, que ya no tenía ningún Label al que actualizar.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (se sacó `root.add_child(_build_role_panel("minero"))` de `_build_ui()`; `_build_role_panel()` simplificada; `_fill_install_popup()` agrega ahora un encabezado ícono+"Minero" antes del texto de estado; se borró `_refresh_minero_panel()` y su llamada en `_refresh_ui()`)
+
+**Cómo verificar:** la pantalla principal ya no debería mostrar ningún panel con el título "Minero" — pasa directo de los íconos de arriba a la escena del pozo. Al tocar "Cambiar potenciador" en cualquier piso, el popup debería mostrar arriba de todo el ícono + "Minero", seguido del texto de estado.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+
 ## [2026-08-30] Fase 6 (parte 19) — El texto del Minero se muda del banner al popup de "Cambiar potenciador"
 
 **Qué se hizo:**
