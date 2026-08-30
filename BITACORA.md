@@ -15,6 +15,23 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 22) — El texto "Automático — ..." también se muda al popup
+
+**Qué se hizo:**
+Después de sacar el encabezado (ícono+título) en la parte 21, el usuario notó que todavía quedaban 2 casillas con el texto "Automático — Velocidad Nv.1" (una por Ascensorista, otra por Recolector) en la pantalla principal. Se sacaron también — ese texto ahora aparece dentro del popup de "Cambiar potenciador" de cada uno, junto al encabezado que ya se había mudado ahí.
+
+El texto de "Nivel X/Y — modo manual (toca 'Trabajar')" que se ve mientras el rol **todavía no** está automatizado NO se tocó — ese sí se queda en la pantalla principal, porque en ese momento no existe ningún popup al que mudarlo (el botón "Cambiar potenciador" recién aparece una vez automatizado) y es la única referencia visible del progreso mientras se juega a mano.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (nueva `_role_automated_status_text()`, reutilizada por `_refresh_single_role_panel()` — que ahora oculta `status` solo en el caso automatizado — y por `_fill_install_popup()`)
+
+**Cómo verificar:** con Ascensorista o Recolector ya automatizados, la pantalla principal ya no debería mostrar el texto "Automático — ...". Al tocar "Cambiar potenciador", el popup debería mostrarlo arriba, debajo del encabezado ícono+nombre.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+
 ## [2026-08-30] Fase 6 (parte 21) — Mismo ajuste para los encabezados de Ascensorista y Recolector
 
 **Qué se hizo:**

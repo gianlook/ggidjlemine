@@ -1002,6 +1002,18 @@ func _minero_status_text() -> String:
 	return "%d/%d pisos automatizados — toca un piso para trabajarlo" % [automated_count, unlocked_count]
 
 
+# Texto "Automático — <potenciador>" de Ascensorista/Recolector, una vez
+# automatizados. Antes vivía siempre visible en el panel de arriba; ahora
+# solo se muestra adentro del popup de "Cambiar potenciador" de ese rol (ver
+# _refresh_single_role_panel y _fill_install_popup, que comparten esta misma
+# función para no repetir el texto en los 2 lugares).
+func _role_automated_status_text(role_name: String) -> String:
+	var pot = GameManager.roles[role_name].get("potenciador")
+	if pot == null:
+		return "Automático — sin potenciador instalado"
+	return "Automático — %s" % GameManager.potenciador_label(pot)
+
+
 func _refresh_single_role_panel(role_name: String) -> void:
 	var role: Dictionary = GameManager.roles[role_name]
 	var status: Label = role_status_labels[role_name]
@@ -1009,15 +1021,21 @@ func _refresh_single_role_panel(role_name: String) -> void:
 	var change_btn: Button = role_change_buttons[role_name]
 
 	if role.get("automated", false):
-		var pot = role.get("potenciador")
-		if pot == null:
-			status.text = "Automático — sin potenciador instalado"
-		else:
-			status.text = "Automático — %s" % GameManager.potenciador_label(pot)
+		# "Automático — <potenciador>" ya no se muestra en la pantalla
+		# principal (a pedido del usuario) — ahora vive adentro del popup de
+		# "Cambiar potenciador" (ver _fill_install_popup, que usa la misma
+		# _role_automated_status_text() para no repetir el texto en 2 lugares).
+		status.text = _role_automated_status_text(role_name)
+		status.visible = false
 		action_btn.visible = false
 		change_btn.visible = true
 		return
 
+	# En modo manual no hay ningún popup al que mudar este texto (el botón
+	# "Cambiar potenciador" recién aparece una vez automatizado), así que acá
+	# sí se queda visible — es el único lugar donde se ve el progreso hacia
+	# el potenciador mientras se juega a mano.
+	status.visible = true
 	action_btn.visible = true
 	change_btn.visible = false
 	var tap_level: int = int(role.get("tap_level", 0))
@@ -2032,16 +2050,16 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	role_header.add_child(role_header_title)
 	container.add_child(role_header)
 
-	# El texto de estado del Minero ("X/Y pisos automatizados...") tampoco
-	# vive en ningún lado de la pantalla principal (a diferencia de
-	# Ascensorista/Recolector, que sí muestran su estado — Automático/nivel —
-	# siempre visible junto al botón de "Trabajar"), así que acá es el único
-	# lugar donde aparece.
-	if role_name == "minero":
-		var minero_status_lbl := Label.new()
-		minero_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-		minero_status_lbl.text = _minero_status_text()
-		container.add_child(minero_status_lbl)
+	# El texto de estado ("X/Y pisos automatizados..." del Minero, o
+	# "Automático — <potenciador>" de Ascensorista/Recolector) tampoco vive
+	# en la pantalla principal — este popup de "Cambiar potenciador" (el
+	# único lugar donde se llega a este código con role_name distinto de
+	# "minero" solo aparece ya automatizado, así que acá siempre corresponde
+	# mostrar el texto de "Automático") es ahora el único lugar donde aparece.
+	var status_lbl := Label.new()
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	status_lbl.text = _minero_status_text() if role_name == "minero" else _role_automated_status_text(role_name)
+	container.add_child(status_lbl)
 
 	container.add_child(HSeparator.new())
 
