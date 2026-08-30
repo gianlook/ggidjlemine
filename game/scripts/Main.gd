@@ -705,6 +705,16 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	role_status_labels[role_name] = status
 	panel.add_child(status)
 
+	# El texto de estado del Minero ("X/Y pisos automatizados...") ya no va
+	# acá — el panel de arriba se veía siempre igual de alto tuviera o no
+	# algo para decir, ocupando lugar de sobra. Ahora vive adentro del popup
+	# de "Cambiar potenciador" de cada piso (ver _fill_install_popup), que es
+	# el momento en que de verdad importa. `status` se sigue actualizando en
+	# cada refresh (_refresh_minero_panel) por si hiciera falta reactivarlo
+	# más adelante, simplemente no se dibuja.
+	if role_name == "minero":
+		status.visible = false
+
 	if role_name != "minero":
 		var action_btn := Button.new()
 		role_action_buttons[role_name] = action_btn
@@ -989,8 +999,11 @@ func _role_relevant_buffs_text(role_name: String) -> String:
 	return "Activo ahora: " + " · ".join(parts)
 
 
-func _refresh_minero_panel() -> void:
-	var status: Label = role_status_labels["minero"]
+# Texto de estado del Minero ("X/Y pisos automatizados..."). Antes vivía
+# siempre visible en el panel de arriba; ahora solo se muestra adentro del
+# popup de "Cambiar potenciador" de cada piso (ver _fill_install_popup) — acá
+# queda como una sola función para no repetir el cálculo en los dos lugares.
+func _minero_status_text() -> String:
 	var unlocked_count := 0
 	var automated_count := 0
 	for f in GameManager.floors:
@@ -998,7 +1011,12 @@ func _refresh_minero_panel() -> void:
 			unlocked_count += 1
 			if f.get("automated", false):
 				automated_count += 1
-	status.text = "%d/%d pisos automatizados — toca un piso para trabajarlo" % [automated_count, unlocked_count]
+	return "%d/%d pisos automatizados — toca un piso para trabajarlo" % [automated_count, unlocked_count]
+
+
+func _refresh_minero_panel() -> void:
+	var status: Label = role_status_labels["minero"]
+	status.text = _minero_status_text()
 
 
 func _refresh_single_role_panel(role_name: String) -> void:
@@ -1531,19 +1549,9 @@ func _refresh_open_popup() -> void:
 func _close_popup() -> void:
 	popup_layer.visible = false
 	_current_popup_open = Callable()
-	# Si se había achicado el panel del Minero (ver _open_floor_popup), vuelve
-	# a su tamaño normal al cerrar cualquier popup — asignar visible = true de
-	# nuevo no hace nada si ya estaba visible, así que no hace falta saber acá
-	# qué popup era.
-	role_status_labels["minero"].visible = true
 
 
 func _open_floor_popup(floor_index: int) -> void:
-	# El texto de estado del Minero ("X/Y pisos automatizados...") se oculta
-	# mientras el popup de "Cambiar potenciador" está abierto, para que el
-	# panel de arriba ocupe menos alto de pantalla — vuelve a aparecer solo
-	# al cerrar el popup (ver _close_popup).
-	role_status_labels["minero"].visible = false
 	_open_popup("Piso %d — Minero" % (floor_index + 1), func(container):
 		_fill_install_popup(container, "minero", floor_index)
 	)
@@ -2022,6 +2030,17 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 # piso/rol específico. floor_index = -1 significa que es para un rol entero
 # (Ascensorista/Recolector), no un piso puntual del Minero.
 func _fill_install_popup(container: VBoxContainer, role_name: String, floor_index: int) -> void:
+	# El estado general del Minero ("X/Y pisos automatizados...") ya no vive
+	# en el panel de arriba (ver _build_role_panel) — ahora aparece acá
+	# arriba de todo, justo al abrir el popup de "Cambiar potenciador" de un
+	# piso, que es el momento en que de verdad interesa saberlo.
+	if role_name == "minero":
+		var minero_status_lbl := Label.new()
+		minero_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		minero_status_lbl.text = _minero_status_text()
+		container.add_child(minero_status_lbl)
+		container.add_child(HSeparator.new())
+
 	# A pedido del usuario: esto (Descuento/Velocidad/Efecto activos) ya no
 	# está siempre visible arriba de toda la pantalla — ahora aparece acá,
 	# al tocar el piso/rol correspondiente, que es donde tiene sentido verlo.

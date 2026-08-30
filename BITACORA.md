@@ -15,6 +15,23 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 19) — El texto del Minero se muda del banner al popup de "Cambiar potenciador"
+
+**Qué se hizo:**
+Ajuste sobre la parte 18: en vez de solo ocultar el texto "Minero — X/Y pisos automatizados..." mientras el popup de "Cambiar potenciador" está abierto (lo que hacía la parte 18), ese texto se sacó del todo del panel de arriba — ahora nunca aparece ahí, el panel queda siempre chico (solo ícono + título "Minero"). El texto se mudó adentro del popup de "Cambiar potenciador" de cada piso: aparece arriba de todo, apenas se abre ese popup.
+
+Igual que en la parte 18, esto se hizo con el patrón simple y ya probado (asignar `.visible = false` una sola vez al construir el panel, y agregar un `Label` más al armar el contenido del popup) — sin `gui_input` ni nada parecido a lo que rompió el juego en la parte 15.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_role_panel()`: el `status` del Minero arranca oculto para siempre; nueva `_minero_status_text()` reutilizada por `_refresh_minero_panel()` y por `_fill_install_popup()`; se sacó el toggle de visibilidad de `_open_floor_popup()`/`_close_popup()` que ya no hace falta)
+
+**Cómo verificar:** el panel "Minero" de la pantalla principal debería verse siempre chico (sin el texto de pisos automatizados). Al tocar "Cambiar potenciador" en cualquier piso, ese texto debería aparecer arriba de todo, adentro del popup.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación (no solo el resultado del job) antes de avisar que el build está listo.
+
 ## [2026-08-30] Fase 6 (parte 18) — Barra de íconos abajo de la pantalla + panel del Minero se achica al cambiar potenciador
 
 **Qué se hizo:**
