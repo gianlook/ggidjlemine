@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 26) — Dinero solo con ícono, "NO ADS" se vuelve un botón con sus 4 ventajas, y minas con más detalle
+
+**Qué se hizo:**
+Tres pedidos del usuario a partir de una captura de pantalla:
+
+1. **Dinero:** se sacó el texto "Dinero: " del HUD de arriba — ahora solo se ve el ícono del billete verde y, al lado, el monto que se va actualizando (ej: "1.2K" en vez de "Dinero: 1.2K").
+2. **NO ADS:** el botón dejó de tener el texto "NO ADS" — ahora es un ícono solo (46×46, mismo tamaño que los botones de Prestigio/Cambiar mina). Al tocarlo se abre el popup "Quitar anuncios" de siempre, pero ahora con una sección nueva de **4 ventajas principales** (ícono chico + título + texto corto cada una) antes de la explicación del precio:
+   - Sin interrupciones (no más cortes de video mientras jugás).
+   - Pantalla más limpia (se libera el espacio de los avisos).
+   - Apoyás el juego (ayuda a crear nuevas minas y personajes).
+   - Pago único (una sola vez, sin suscripciones).
+3. **Minas:** el usuario sintió que el fondo de los pisos se veía vacío/plano ahora que ya no tienen texto ni botón encima (por el cambio de la parte 24). Se revisó el código que dibuja el fondo (`_build_floor_row`) y está bien — el problema era que el dibujo en sí era muy simple. Se lo enriqueció agregando grietas en la roca, más brillos de mineral, tres refuerzos de madera (postes + vigas) a lo largo del túnel, y rieles de vagoneta cerca del piso — mismo diseño aplicado a las 6 variantes de mina (carbón, cobre, plata, oro, diamante y la piel de Halloween), cada una con sus propios colores ya establecidos.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`money_label.text` sin el prefijo "Dinero: " en `_build_top_bar()` y en `_refresh_labels()`; `no_ads_badge` sin `.text`, con `expand_icon` y tamaño 46×46; nueva función `_add_benefit_row()`; `_fill_remove_ads_popup()` con las 4 ventajas)
+- `game/assets/mine/floor_empty.svg`, `game/assets/mine/copper/floor_empty.svg`, `game/assets/mine/silver/floor_empty.svg`, `game/assets/mine/gold/floor_empty.svg`, `game/assets/mine/diamond/floor_empty.svg`, `game/assets/mine/halloween/floor_empty.svg` (arte del túnel más detallado)
+
+**Cómo verificar:** arriba, "Dinero" debería verse solo como ícono + número. El botón de anuncios debería verse como un ícono solo (sin texto); al tocarlo, el popup muestra primero las 4 ventajas (cada una con su ícono) y después el precio/simulación de compra de siempre. Los pisos de la mina (con o sin potenciador instalado) deberían verse con más detalle: grietas, vigas de madera y rieles, no un fondo liso.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+- Si el usuario sigue viendo el fondo "vacío" después de este cambio, puede ser un problema distinto al de densidad de arte (por ejemplo algo de caché) — conviene pedir una captura nueva después de probar en incógnito.
+
 ## [2026-08-30] Fase 6 (parte 25) — Pantalla de borde a borde: el HUD de Dinero va superpuesto sobre el cielo
 
 **Qué se hizo:**

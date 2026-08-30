@@ -609,18 +609,17 @@ func _build_ui() -> void:
 	# Se agrega ANTES del popup layer para que un popup abierto la tape (no
 	# tendría sentido poder tocarla con un popup encima).
 	no_ads_badge = Button.new()
-	no_ads_badge.text = "NO ADS"
 	no_ads_badge.icon = ICON_NO_ADS
-	no_ads_badge.clip_text = true
-	no_ads_badge.add_theme_font_size_override("font_size", 12)
+	no_ads_badge.expand_icon = true
+	no_ads_badge.tooltip_text = "Quitar anuncios"
 	no_ads_badge.anchor_left = 0.0
 	no_ads_badge.anchor_right = 0.0
 	no_ads_badge.anchor_top = 0.0
 	no_ads_badge.anchor_bottom = 0.0
 	no_ads_badge.offset_left = 14
 	no_ads_badge.offset_top = TOP_BAR_HEIGHT + 8
-	no_ads_badge.offset_right = 14 + 110
-	no_ads_badge.offset_bottom = TOP_BAR_HEIGHT + 8 + 34
+	no_ads_badge.offset_right = 14 + 46
+	no_ads_badge.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
 	no_ads_badge.pressed.connect(func(): _open_remove_ads_popup())
 	add_child(no_ads_badge)
 
@@ -763,7 +762,7 @@ func _build_top_bar() -> Control:
 	money_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	money_row.add_child(money_icon)
 	money_label = Label.new()
-	money_label.text = "Dinero: 0"
+	money_label.text = "0"
 	money_label.add_theme_font_size_override("font_size", 20)
 	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	money_label.clip_text = true
@@ -969,7 +968,7 @@ func _build_floors_section() -> ScrollContainer:
 # (nunca crea ni destruye nodos), así que es segura de llamar en cada frame
 # sin arriesgar que se pierda un clic en curso.
 func _refresh_labels() -> void:
-	money_label.text = "Dinero: %s" % GameManager.format_number(GameManager.money)
+	money_label.text = GameManager.format_number(GameManager.money)
 	# Prestigio ya no muestra el número de Cristales en el botón (ahora es
 	# solo el ícono) — queda en el tooltip, y de forma completa adentro del
 	# popup al tocarlo.
@@ -1171,6 +1170,39 @@ func _make_icon(tex: Texture2D) -> TextureRect:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	return icon
+
+
+# Una fila de "ventaja" para el popup de Quitar anuncios: icono chico a la
+# izquierda + título corto y una línea de texto explicativo a la derecha.
+func _add_benefit_row(container: VBoxContainer, tex: Texture2D, title_text: String, body_text: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+
+	var icon := TextureRect.new()
+	icon.texture = tex
+	icon.custom_minimum_size = Vector2(32, 32)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	row.add_child(icon)
+
+	var text_col := VBoxContainer.new()
+	text_col.add_theme_constant_override("separation", 2)
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	var title_lbl := Label.new()
+	title_lbl.text = title_text
+	title_lbl.add_theme_font_size_override("font_size", 15)
+	text_col.add_child(title_lbl)
+
+	var body_lbl := Label.new()
+	body_lbl.text = body_text
+	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	body_lbl.add_theme_font_size_override("font_size", 12)
+	body_lbl.modulate = Color(1, 1, 1, 0.75)
+	text_col.add_child(body_lbl)
+
+	row.add_child(text_col)
+	container.add_child(row)
 
 
 # Botón invisible (sin fondo, sin texto) que solo sirve para hacer una zona
@@ -1790,6 +1822,17 @@ func _fill_remove_ads_popup(container: VBoxContainer) -> void:
 	explain.autowrap_mode = TextServer.AUTOWRAP_WORD
 	explain.text = "Compra única de $20 USD: no ver más anuncios en el juego."
 	container.add_child(explain)
+
+	container.add_child(HSeparator.new())
+
+	_add_benefit_row(container, ICON_NO_ADS, "Sin interrupciones",
+		"No más cortes de video mientras jugás — la partida sigue sin pausas.")
+	_add_benefit_row(container, ICON_SPARKLE, "Pantalla más limpia",
+		"Se libera el espacio que hoy ocupan los avisos.")
+	_add_benefit_row(container, ICON_GIFT, "Apoyás el juego",
+		"Ayudás a crear nuevas minas, personajes y contenido.")
+	_add_benefit_row(container, ICON_CRYSTAL, "Pago único",
+		"Se paga una sola vez — sin suscripciones ni cobros repetidos.")
 
 	container.add_child(HSeparator.new())
 
