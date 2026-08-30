@@ -15,7 +15,25 @@ Formato de cada entrada:
 
 ---
 
-## [2026-08-30] Fase 6 (parte 10) — La nube en los pies era el propio sprite del Minero + rediseño del menú de arriba
+## [2026-08-30] Fase 6 (parte 11) — Menú de arriba: solo ícono en Ver anuncio, Prestigio y Continentes
+
+**Qué se hizo:**
+A pedido del usuario, los botones "Ver anuncio", "Prestigio" y "Continentes" perdieron el texto — ahora son solo el ícono, más compactos (antes ocupaban una fila entera o un tercio ancho de la fila, con texto al lado). Lo que decía el texto no se perdió del todo:
+- "Ver anuncio (simulado): x2 ganancia 30 min" / "x2 activo (Xs restantes)" pasó a ser el tooltip del botón (aparece al mantener el mouse encima, en la versión de escritorio).
+- "Prestigio (N Cristales)" también pasó a tooltip — el número completo se sigue viendo apenas se toca el botón, adentro del popup.
+- "Continentes" no tenía info dinámica, así que solo se le sacó el texto.
+
+"Mina: Carbón" no se tocó (sí necesita mostrar el nombre de la mina activa). Como ya no todos los botones de la fila de abajo (Prestigio/Mina/Continentes) piden el mismo ancho, se ajustaron los `size_flags` para que los dos íconos queden compactos y "Mina" sea el que se estira a ocupar el resto de la fila — así no quedan botones enormes con un ícono chiquito perdido en el medio.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ad_boost_button`, `prestige_btn`, `continents_button` sin `.text`; tooltips agregados/actualizados en `_refresh_labels()`; `size_flags_horizontal` ajustado en los tres para que no ocupen más ancho del que necesitan)
+
+**Cómo verificar:** arriba deberían verse solo los íconos (play, cristal, globo) sin texto al lado, compactos — "Mina: Carbón" sigue con su texto y ocupa el resto del ancho de su fila.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- La captura que mandó el usuario antes de este pedido todavía mostraba el menú viejo completo (sin los cambios de la parte 10: seguía con el ícono de TV, "Quitar anuncios" como fila completa, "Minijuego" al lado de "Continentes") — probablemente el navegador no había recargado la página de verdad. Le pedimos que la próxima vez haga una recarga forzada (Ctrl+Shift+R) si algo no coincide con lo que se avisa que ya está publicado. — La nube en los pies era el propio sprite del Minero + rediseño del menú de arriba
 
 **Qué se hizo:**
 El usuario mandó otra captura: el arreglo de la tarjeta de texto no alcanzó, seguía viéndose una "nube de tierra" en los pies. Esta vez la causa NO estaba en `Main.gd` sino en el propio dibujo del Minero (`game/assets/characters/minero.svg`): tenía dos formas de "sombra de piso" dibujadas al fondo de toda la imagen, del mismo color casi negro que las botas — a esta escala tan chica (74×81px), botas + sombra se fundían en un solo borrón oscuro indistinguible. Se sacaron esas dos formas (el suelo real ya lo pone el fondo de cada piso, no hacía falta que el personaje trajera el suyo propio) y se le agregó a cada bota una franja de suela en un tono más claro, para que ahora se lean claramente como botas.

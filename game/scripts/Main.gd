@@ -497,12 +497,13 @@ func _build_ui() -> void:
 	buffs_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	root.add_child(buffs_label)
 
-	# "Ver anuncio" ahora es un botón de "dar play" (ícono de video/play) en
-	# vez del televisor genérico — más claro de qué se trata de un vistazo.
+	# "Ver anuncio" ahora es solo el ícono de play (sin texto al lado) — el
+	# detalle ("x2 ganancia 30 min", o cuánto falta si ya está activo) queda
+	# en el tooltip (_refresh_labels lo actualiza) en vez de ocupar una fila
+	# entera de ancho completo.
 	ad_boost_button = Button.new()
-	ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
 	ad_boost_button.icon = ICON_PLAY
-	ad_boost_button.clip_text = true
+	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
 
@@ -523,11 +524,14 @@ func _build_ui() -> void:
 	var utility_row := HBoxContainer.new()
 	utility_row.add_theme_constant_override("separation", 10)
 
+	# Prestigio y Continentes ahora son solo ícono (sin texto): la cantidad
+	# de Cristales de Prestigio queda en el tooltip en vez de en el botón —
+	# ya no necesitan ocupar una porción ancha de la fila, así que "Mina"
+	# (que sí necesita texto, para mostrar cuál está activa) es el único que
+	# se expande a llenar el espacio.
 	prestige_btn = Button.new()
-	prestige_btn.text = "Prestigio"
 	prestige_btn.icon = ICON_CRYSTAL
-	prestige_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prestige_btn.clip_text = true
+	prestige_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	prestige_btn.pressed.connect(func(): _open_prestige_popup())
 	utility_row.add_child(prestige_btn)
 
@@ -546,10 +550,9 @@ func _build_ui() -> void:
 	# popup de Continentes (ver _fill_continents_popup), y solo aparece ahí
 	# cuando de verdad hay algo que desbloquear con él.
 	continents_button = Button.new()
-	continents_button.text = "Continentes"
 	continents_button.icon = ICON_GLOBE
-	continents_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	continents_button.clip_text = true
+	continents_button.tooltip_text = "Continentes"
+	continents_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	continents_button.pressed.connect(func(): _open_continents_popup())
 	utility_row.add_child(continents_button)
 
@@ -821,7 +824,10 @@ func _build_floors_section() -> ScrollContainer:
 # sin arriesgar que se pierda un clic en curso.
 func _refresh_labels() -> void:
 	money_label.text = "Dinero: %s" % GameManager.format_number(GameManager.money)
-	prestige_btn.text = "Prestigio (%s)" % GameManager.format_number(GameManager.crystals)
+	# Prestigio ya no muestra el número de Cristales en el botón (ahora es
+	# solo el ícono) — queda en el tooltip, y de forma completa adentro del
+	# popup al tocarlo.
+	prestige_btn.tooltip_text = "Prestigio (%s Cristales)" % GameManager.format_number(GameManager.crystals)
 	mine_btn.text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
 	if GameManager.roles["ascensorista"].get("automated", false):
 		elevator_status_label.text = "Piso %d/%d %s" % [
@@ -844,10 +850,10 @@ func _refresh_labels() -> void:
 	# anuncio — se saca el botón entero en vez de dejarlo ahí sin efecto.
 	ad_boost_button.visible = not GameManager.ads_removed
 	if GameManager.ad_boost_active:
-		ad_boost_button.text = "x2 activo (%s restantes)" % GameManager.format_seconds(GameManager.ad_boost_seconds_left)
+		ad_boost_button.tooltip_text = "x2 activo (%s restantes)" % GameManager.format_seconds(GameManager.ad_boost_seconds_left)
 		ad_boost_button.disabled = true
 	else:
-		ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
+		ad_boost_button.tooltip_text = "Ver anuncio (simulado): x2 ganancia 30 min"
 		ad_boost_button.disabled = false
 
 	# Con la compra ya hecha no queda nada que ofrecer — se esconde la
