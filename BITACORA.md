@@ -15,6 +15,21 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 8) — El brillo del piso automatizado tapaba los pies del Minero
+
+**Qué se hizo:**
+El usuario probó el rebote de pisadas nuevo y avisó que se veía mejor, pero algo le tapaba los pies al Minero. Causa: la capa de "brillo" que aparece en los pisos ya automatizados (`floor_auto_fx.svg` — un resplandor ámbar + una línea punteada de "piso") se agregaba **después** del sprite del Minero, es decir, encima de él. El resplandor está centrado justo donde está parado el Minero, así que le tapaba la parte de abajo (los pies) — no se notaba antes porque el Minero no se movía lo suficiente como para notarlo, pero con el rebote de pisadas nuevo quedó más visible. Se corrigió el orden: ahora esa capa se dibuja entre el fondo y el Minero (detrás de él), así el resplandor sigue ahí pero el personaje entero, pies incluidos, queda siempre visible por encima.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_floor_row()`: la capa `floor_auto_fx` ahora se agrega antes que `miner_sprite`, no después)
+
+**Cómo verificar:** en un piso ya automatizado, el Minero debería verse completo (con sus pies) todo el tiempo, con el resplandor ámbar detrás suyo en vez de encima.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Ninguna otra capa (crate, tarjeta de texto, etc.) tapa al Minero — se revisó el orden completo de la fila.
+
 ## [2026-08-29] Fase 6 (parte 7) — Que los personajes se vean caminando, no deslizando
 
 **Qué se hizo:**

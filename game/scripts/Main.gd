@@ -1054,6 +1054,20 @@ func _build_floor_row(i: int) -> Control:
 	# El minero ya no viene "horneado" en el fondo — es un sprite aparte,
 	# superpuesto, para poder animarlo (bailecito de "trabajando").
 	bg.texture = _mine_tex("floor_empty")
+	var is_automated: bool = f.get("automated", false)
+
+	# El brillo/línea de "piso automatizado" va DETRÁS del Minero (entre el
+	# fondo y el sprite) — antes se agregaba después de todo y esa capa
+	# (el resplandor + la línea del piso) quedaba encima, tapándole los pies
+	# al Minero justo donde camina.
+	if is_automated:
+		var fx := TextureRect.new()
+		fx.texture = _mine_tex("floor_auto_fx")
+		fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+		fx.stretch_mode = TextureRect.STRETCH_SCALE
+		fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		row.add_child(fx)
+
 	var miner_sprite := TextureRect.new()
 	miner_sprite.texture = TEX_MINERO
 	miner_sprite.custom_minimum_size = Vector2(74, 81)
@@ -1075,14 +1089,8 @@ func _build_floor_row(i: int) -> Control:
 	crate_icon.position = Vector2(32, ROW_HEIGHT - 32.0)
 	row.add_child(crate_icon)
 
-	if f.get("automated", false):
+	if is_automated:
 		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x, "base_y": miner_sprite.position.y})
-		var fx := TextureRect.new()
-		fx.texture = _mine_tex("floor_auto_fx")
-		fx.set_anchors_preset(Control.PRESET_FULL_RECT)
-		fx.stretch_mode = TextureRect.STRETCH_SCALE
-		fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		row.add_child(fx)
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
 	# ilustrado, sin importar qué parte de la roca/personaje quede detrás.
