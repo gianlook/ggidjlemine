@@ -85,6 +85,8 @@ const ICON_NO_ADS := preload("res://assets/icons/no_ads.svg")
 const ICON_MONEY := preload("res://assets/icons/money.svg")
 const ICON_GLOBE := preload("res://assets/icons/globe.svg")
 const ICON_PLAY := preload("res://assets/icons/play.svg")
+const ICON_GEAR := preload("res://assets/icons/gear.svg")
+const ICON_CROWN := preload("res://assets/icons/crown.svg")
 
 # Barra fija de íconos (Ver anuncio/Prestigio/Mina/Continentes), pegada abajo
 # de la pantalla en vez de arriba de todo — el pulgar la alcanza sin estirarse,
@@ -176,6 +178,8 @@ var ad_boost_button: Button
 var no_ads_badge: Button
 var event_button: Button
 var continents_button: Button
+var premium_btn: Button
+var settings_btn: Button
 
 var role_status_labels: Dictionary = {}
 var role_action_buttons: Dictionary = {}
@@ -491,16 +495,6 @@ func _build_ui() -> void:
 	top_spacer.custom_minimum_size = Vector2(0, TOP_BAR_HEIGHT)
 	root.add_child(top_spacer)
 
-	# Solo visible mientras hay un evento de temporada corriendo (ver
-	# GameManager.current_event()) — "aparece" durante esos días, en vez de
-	# ocupar lugar todo el año con algo que casi siempre está inactivo.
-	event_button = Button.new()
-	event_button.text = "Evento"
-	event_button.icon = ICON_SPARKLE
-	event_button.clip_text = true
-	event_button.pressed.connect(func(): _open_event_popup())
-	root.add_child(event_button)
-
 	# Antes acá iba un "pozo" chico y fijo (Fase 6) con su propio Ascensorista
 	# y Minero animados, aparte del carril real de la lista de pisos de abajo
 	# — era, literalmente, un segundo Ascensorista corriendo en paralelo al
@@ -550,35 +544,34 @@ func _build_ui() -> void:
 	bottom_bar_wrap.offset_top = -16 - BOTTOM_BAR_HEIGHT
 	add_child(bottom_bar_wrap)
 
-	# Los 4 son solo ícono (sin texto), agrupados al centro — "Ver anuncio"
-	# comparte fila con Prestigio/Mina/Continentes, y "Mina" también perdió
-	# el texto ("Mina: Carbón") a pedido del usuario; el nombre de la mina
-	# activa (y el detalle de "Ver anuncio") quedan en el tooltip en vez de
-	# en el botón.
+	# Los 7 son solo ícono (sin texto), agrupados al centro. Antes eran 4
+	# (Ver anuncio/Prestigio/Mina/Continentes) con 46x46 y separación 10 —
+	# con solo 4 quedaba bastante espacio libre a los costados de la barra
+	# ("descuadrado"). Ahora que se suman Eventos/PREMIUM/Ajustes, se
+	# achicaron un poco (42x42, separación 8) para que las 7 entren derechas
+	# y la fila se sienta llena, no para que quepan de apuro.
 	var utility_row := HBoxContainer.new()
-	utility_row.add_theme_constant_override("separation", 10)
+	utility_row.add_theme_constant_override("separation", 8)
 	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	const UTILITY_ICON_SIZE := Vector2(42, 42)
 
-	# Mismo tamaño fijo en los 4 (antes cada uno tenía el ancho/alto natural
-	# de su propio ícono, que no es igual entre un diamante, unas flechas y
-	# un globo — por eso se veían un poco "chuecos", desalineados entre sí).
 	ad_boost_button = Button.new()
 	ad_boost_button.icon = ICON_PLAY
-	ad_boost_button.custom_minimum_size = Vector2(46, 46)
+	ad_boost_button.custom_minimum_size = UTILITY_ICON_SIZE
 	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	utility_row.add_child(ad_boost_button)
 
 	prestige_btn = Button.new()
 	prestige_btn.icon = ICON_CRYSTAL
-	prestige_btn.custom_minimum_size = Vector2(46, 46)
+	prestige_btn.custom_minimum_size = UTILITY_ICON_SIZE
 	prestige_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	prestige_btn.pressed.connect(func(): _open_prestige_popup())
 	utility_row.add_child(prestige_btn)
 
 	mine_btn = Button.new()
 	mine_btn.icon = ICON_SWAP
-	mine_btn.custom_minimum_size = Vector2(46, 46)
+	mine_btn.custom_minimum_size = UTILITY_ICON_SIZE
 	mine_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	mine_btn.pressed.connect(func(): _open_mine_popup())
 	utility_row.add_child(mine_btn)
@@ -592,10 +585,39 @@ func _build_ui() -> void:
 	continents_button = Button.new()
 	continents_button.icon = ICON_GLOBE
 	continents_button.tooltip_text = "Continentes"
-	continents_button.custom_minimum_size = Vector2(46, 46)
+	continents_button.custom_minimum_size = UTILITY_ICON_SIZE
 	continents_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	continents_button.pressed.connect(func(): _open_continents_popup())
 	utility_row.add_child(continents_button)
+
+	# Antes "Evento" era un botón de texto que solo aparecía en la pantalla
+	# principal mientras había un evento corriendo (y no ocupaba lugar el
+	# resto del año). Ahora es un ícono fijo más acá — el popup ya avisa
+	# solo si no hay ningún evento corriendo ahora mismo (ver
+	# _fill_event_popup), así que no hace falta esconderlo.
+	event_button = Button.new()
+	event_button.icon = ICON_SPARKLE
+	event_button.tooltip_text = "Eventos"
+	event_button.custom_minimum_size = UTILITY_ICON_SIZE
+	event_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	event_button.pressed.connect(func(): _open_event_popup())
+	utility_row.add_child(event_button)
+
+	premium_btn = Button.new()
+	premium_btn.icon = ICON_CROWN
+	premium_btn.tooltip_text = "PREMIUM"
+	premium_btn.custom_minimum_size = UTILITY_ICON_SIZE
+	premium_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	premium_btn.pressed.connect(func(): _open_premium_popup())
+	utility_row.add_child(premium_btn)
+
+	settings_btn = Button.new()
+	settings_btn.icon = ICON_GEAR
+	settings_btn.tooltip_text = "Ajustes"
+	settings_btn.custom_minimum_size = UTILITY_ICON_SIZE
+	settings_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	settings_btn.pressed.connect(func(): _open_settings_popup())
+	utility_row.add_child(settings_btn)
 
 	bottom_bar_wrap.add_child(utility_row)
 
@@ -969,9 +991,10 @@ func _refresh_labels() -> void:
 	else:
 		rate_label.text = "toca cada trabajador para producir"
 
-	# Con "sin anuncios" comprado, no tiene sentido seguir ofreciendo ver un
-	# anuncio — se saca el botón entero en vez de dejarlo ahí sin efecto.
-	ad_boost_button.visible = not GameManager.ads_removed
+	# Con "sin anuncios" comprado (o PREMIUM activo, que ya lo incluye) no
+	# tiene sentido seguir ofreciendo ver un anuncio — se saca el botón
+	# entero en vez de dejarlo ahí sin efecto.
+	ad_boost_button.visible = not GameManager.ads_are_removed()
 	if GameManager.ad_boost_active:
 		ad_boost_button.tooltip_text = "x2 activo (%s restantes)" % GameManager.format_seconds(GameManager.ad_boost_seconds_left)
 		ad_boost_button.disabled = true
@@ -983,12 +1006,22 @@ func _refresh_labels() -> void:
 	# insignia en vez de dejarla ahí sin sentido (antes el botón de texto
 	# completo cambiaba a "Anuncios desactivados"; una insignia chica que ya
 	# no aplica es mejor sacarla del medio).
-	no_ads_badge.visible = not GameManager.ads_removed
+	no_ads_badge.visible = not GameManager.ads_are_removed()
 
+	# Ahora es un ícono fijo de la barra de abajo (ver _build_ui), siempre
+	# visible — el tooltip avisa si hay un evento corriendo ahora mismo.
 	var ev := GameManager.current_event()
-	event_button.visible = not ev.is_empty()
-	if not ev.is_empty():
-		event_button.text = "Evento: %s" % String(ev["name"])
+	event_button.tooltip_text = "Evento: %s" % String(ev["name"]) if not ev.is_empty() else "Eventos"
+
+	# "Insignia PREMIUM" (uno de los 4 beneficios prometidos en el popup): un
+	# resplandor dorado en el ícono de la barra de abajo mientras esté activo,
+	# para que se note de un vistazo que la suscripción está funcionando.
+	if GameManager.premium_active:
+		premium_btn.modulate = Color(1.0, 0.85, 0.35)
+		premium_btn.tooltip_text = "PREMIUM activo"
+	else:
+		premium_btn.modulate = Color(1, 1, 1)
+		premium_btn.tooltip_text = "PREMIUM"
 
 
 # Actualización pesada: reconstruye las listas (pisos, panel de roles). Solo se
@@ -1761,6 +1794,12 @@ func _open_remove_ads_popup() -> void:
 # para probar que el resto del sistema (esconder el botón de ver anuncio,
 # guardarlo entre sesiones) funciona bien.
 func _fill_remove_ads_popup(container: VBoxContainer) -> void:
+	if GameManager.premium_active and not GameManager.ads_removed:
+		var premium_lbl := Label.new()
+		premium_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		premium_lbl.text = "Ya no ves anuncios — está incluido en tu suscripción PREMIUM."
+		container.add_child(premium_lbl)
+		return
 	if GameManager.ads_removed:
 		var done_lbl := Label.new()
 		done_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1815,6 +1854,143 @@ func _fill_remove_ads_popup(container: VBoxContainer) -> void:
 		_refresh_open_popup()
 	)
 	container.add_child(buy_btn)
+
+
+func _open_premium_popup() -> void:
+	_open_popup("PREMIUM", func(container):
+		_fill_premium_popup(container)
+	)
+
+
+# Suscripción mensual real ($2.99 USD/mes) con funciones especiales. Mismo
+# caso que "Quitar anuncios": el cobro recurrente real todavía no se puede
+# procesar (falta el export a Android + Google Play Billing con
+# suscripciones), así que por ahora solo se puede activar de forma simulada.
+func _fill_premium_popup(container: VBoxContainer) -> void:
+	if GameManager.premium_active:
+		var done_lbl := Label.new()
+		done_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		done_lbl.text = "PREMIUM activo (simulado) — ya tenés los 4 beneficios de abajo."
+		container.add_child(done_lbl)
+
+		container.add_child(HSeparator.new())
+
+		_add_benefit_row(container, ICON_NO_ADS, "Sin anuncios",
+			"Nunca ves publicidad — incluye el beneficio de \"Quitar anuncios\".")
+		_add_benefit_row(container, ICON_SPARKLE, "+%d%% de producción" % int(GameManager.PREMIUM_PRODUCTION_BONUS_PCT),
+			"Toda la mina produce más, todo el tiempo que esté activa la suscripción.")
+		_add_benefit_row(container, ICON_POT_DESCUENTO, "-%d%% al desbloquear pisos" % int(GameManager.PREMIUM_UNLOCK_DISCOUNT_PCT),
+			"Descuento extra, se suma al de cualquier potenciador de descuento.")
+		_add_benefit_row(container, ICON_CROWN, "Insignia PREMIUM",
+			"Se nota en el ícono del HUD que sos suscriptor.")
+
+		container.add_child(HSeparator.new())
+
+		var reset_note := Label.new()
+		reset_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+		reset_note.text = "Esto es solo para pruebas — una suscripción real no tendría este botón (se cancelaría desde Google Play)."
+		reset_note.modulate = Color(1, 1, 1, 0.5)
+		container.add_child(reset_note)
+
+		var reset_btn := Button.new()
+		reset_btn.text = "Deshacer simulación (prueba)"
+		reset_btn.pressed.connect(func():
+			GameManager.debug_reset_premium()
+			_refresh_open_popup()
+		)
+		container.add_child(reset_btn)
+		return
+
+	var explain := Label.new()
+	explain.autowrap_mode = TextServer.AUTOWRAP_WORD
+	explain.text = "Suscripción mensual de $%.2f USD: funciones especiales mientras esté activa." % GameManager.PREMIUM_PRICE_USD
+	container.add_child(explain)
+
+	container.add_child(HSeparator.new())
+
+	_add_benefit_row(container, ICON_NO_ADS, "Sin anuncios",
+		"Nunca ves publicidad — incluye el beneficio de \"Quitar anuncios\".")
+	_add_benefit_row(container, ICON_SPARKLE, "+%d%% de producción" % int(GameManager.PREMIUM_PRODUCTION_BONUS_PCT),
+		"Toda la mina produce más, todo el tiempo que esté activa la suscripción.")
+	_add_benefit_row(container, ICON_POT_DESCUENTO, "-%d%% al desbloquear pisos" % int(GameManager.PREMIUM_UNLOCK_DISCOUNT_PCT),
+		"Descuento extra, se suma al de cualquier potenciador de descuento.")
+	_add_benefit_row(container, ICON_CROWN, "Insignia PREMIUM",
+		"Se nota en el ícono del HUD que sos suscriptor.")
+
+	container.add_child(HSeparator.new())
+
+	var honesty_note := Label.new()
+	honesty_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	honesty_note.text = "El cobro recurrente real todavía no está disponible — falta activar suscripciones en Google Play. Mientras tanto podés simular la suscripción para probar el resto (sin gastar nada de verdad, y sin que se cobre de nuevo cada mes)."
+	container.add_child(honesty_note)
+
+	var subscribe_btn := Button.new()
+	subscribe_btn.text = "Simular suscripción (prueba, sin cobro)"
+	subscribe_btn.icon = ICON_CROWN
+	subscribe_btn.pressed.connect(func():
+		GameManager.activate_premium_simulated()
+		_refresh_open_popup()
+	)
+	container.add_child(subscribe_btn)
+
+
+func _open_settings_popup() -> void:
+	_open_popup("Ajustes", func(container):
+		_fill_settings_popup(container)
+	)
+
+
+func _fill_settings_popup(container: VBoxContainer) -> void:
+	var version_lbl := Label.new()
+	version_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	version_lbl.text = "Mina Wiki Idle"
+	version_lbl.add_theme_font_size_override("font_size", 18)
+	container.add_child(version_lbl)
+
+	container.add_child(HSeparator.new())
+
+	# Único ajuste real por ahora — no hay sonido/música ni idiomas
+	# alternativos todavía, así que no tendría sentido poner ahí togles que
+	# no hacen nada.
+	var reset_lbl := Label.new()
+	reset_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	reset_lbl.text = "Restablecer partida: borra todo el progreso (dinero, minas, pisos, potenciadores) y arranca de cero. Las compras (Quitar anuncios / PREMIUM) no se pierden."
+	container.add_child(reset_lbl)
+
+	var reset_btn := Button.new()
+	reset_btn.text = "Restablecer partida"
+	reset_btn.pressed.connect(func():
+		_open_popup("¿Restablecer partida?", func(confirm_container: VBoxContainer):
+			_fill_reset_confirm_popup(confirm_container)
+		)
+	)
+	container.add_child(reset_btn)
+
+
+# Segundo paso (confirmación) del botón de arriba — evita que un toque
+# accidental borre el progreso sin querer.
+func _fill_reset_confirm_popup(container: VBoxContainer) -> void:
+	var warn_lbl := Label.new()
+	warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	warn_lbl.text = "Esto borra TODO el progreso de la partida — no se puede deshacer."
+	container.add_child(warn_lbl)
+
+	container.add_child(HSeparator.new())
+
+	var confirm_btn := Button.new()
+	confirm_btn.text = "Sí, borrar todo y empezar de nuevo"
+	confirm_btn.pressed.connect(func():
+		GameManager.reset_progress()
+		_close_popup()
+	)
+	container.add_child(confirm_btn)
+
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Cancelar"
+	cancel_btn.pressed.connect(func():
+		_open_settings_popup()
+	)
+	container.add_child(cancel_btn)
 
 
 func _open_event_popup() -> void:

@@ -15,6 +15,36 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 31) — Barra de íconos completa (Ajustes/Eventos/PREMIUM) + plan de suscripción PREMIUM ($2.99/mes)
+
+**Qué se hizo:**
+La barra de íconos de abajo (Ver anuncio/Prestigio/Mina/Continentes) tenía solo 4 botones agrupados al centro, dejando espacio libre a los costados ("descuadrada"). Se pidió sumarle Ajustes, Eventos y PREMIUM, con íconos acordes, y armar un plan de suscripción PREMIUM.
+
+1. **Barra de íconos llena:** ahora son 7 (se achicaron de 46x46 a 42x42, separación 10→8, para que entren derechos y sin huecos): Ver anuncio, Prestigio, Mina, Continentes, **Eventos** (ícono nuevo en la barra — antes era un botón de texto que solo aparecía en la pantalla principal mientras había un evento corriendo; ahora es un ícono fijo, siempre ahí, y el popup ya avisaba solo si no hay ningún evento corriendo), **PREMIUM** (ícono de corona, nuevo — `game/assets/icons/crown.svg`), y **Ajustes** (ícono de engranaje, nuevo — `game/assets/icons/gear.svg`).
+2. **Ajustes:** popup nuevo con un único control real por ahora — "Restablecer partida" (borra dinero/minas/pisos/potenciadores y arranca de cero; las compras como Quitar anuncios/PREMIUM NO se pierden). Pide confirmación en un segundo paso antes de borrar nada. No se agregó nada de sonido/idioma porque el juego todavía no tiene ninguno de los dos — hubiera sido un control decorativo sin efecto real.
+3. **Plan de PREMIUM ($2.99 USD/mes):**
+   - Sin anuncios (incluye el beneficio de "Quitar anuncios").
+   - +20% de producción en toda la mina mientras esté activa la suscripción.
+   - -15% extra al desbloquear pisos (se suma a cualquier potenciador de descuento).
+   - Insignia PREMIUM: el ícono de la corona en la barra de abajo se pone dorado mientras está activa.
+   
+   Mismo caso que "Quitar anuncios": el cobro recurrente real todavía no se puede procesar (falta Google Play Billing con suscripciones), así que por ahora solo se puede "simular" la suscripción para probar el resto del sistema, con el mismo aviso honesto de siempre.
+
+**Archivos afectados:**
+- `game/assets/icons/gear.svg` (nuevo, ícono de Ajustes)
+- `game/assets/icons/crown.svg` (nuevo, ícono de PREMIUM)
+- `game/scripts/GameManager.gd` (`premium_active`, `PREMIUM_PRICE_USD`/`PREMIUM_PRODUCTION_BONUS_PCT`/`PREMIUM_UNLOCK_DISCOUNT_PCT`, `premium_production_multiplier()`/`premium_discount_multiplier()` conectados a `_speed_and_effect_multiplier()`/`floor_unlock_discount_multiplier()`, `ads_are_removed()`, `activate_premium_simulated()`/`debug_reset_premium()`, `reset_progress()`, guardado/cargado)
+- `game/scripts/Main.gd` (barra de 7 íconos; saca el `event_button` de texto de la pantalla principal; nuevos `_open_premium_popup()`/`_fill_premium_popup()`, `_open_settings_popup()`/`_fill_settings_popup()`/`_fill_reset_confirm_popup()`; `ad_boost_button`/`no_ads_badge` usan `ads_are_removed()`)
+
+**Cómo verificar:** la barra de abajo debería verse llena, con 7 íconos parejos (o 6 si ya tenés "Quitar anuncios"/PREMIUM, porque ahí se esconde "Ver anuncio"). El ícono de la corona abre el plan de PREMIUM con sus 4 ventajas; simulando la suscripción, el ícono se pone dorado. El ícono del engranaje abre Ajustes, con "Restablecer partida" (pide confirmar antes de borrar).
+
+**Costo:** $0 (Godot + Xvfb corridos localmente en el entorno de la sesión, sin costo).
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+- Se verificó todo localmente (Godot + Xvfb) antes de subir: sin errores de parseo, la barra de 7 íconos se ve pareja, los 3 popups nuevos abren bien, y `reset_progress()` se probó de verdad (no solo por captura) — confirmé con datos reales que dinero/pisos vuelven a cero, el archivo de guardado se borra, y PREMIUM/Quitar anuncios NO se pierden.
+- El plan de PREMIUM (beneficios y precio) lo armé yo con un criterio razonable, no es algo que el usuario haya detallado — está para revisar/ajustar si no es lo que se imaginaba.
+
 ## [2026-08-30] Fase 6 (parte 30) — Un solo Ascensorista, mina sin bordes (ancho completo), y picazos con pedacitos de carbón
 
 **Qué se hizo:**

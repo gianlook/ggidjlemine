@@ -72,6 +72,13 @@ const OFFLINE_EARNINGS_MIN_SECONDS := 30.0  # por debajo de esto ni se avisa (re
 const PRESTIGE_MONEY_PER_CRYSTAL := 1000000.0  # placeholder, se ajusta jugando
 const PRESTIGE_PCT_PER_CRYSTAL := 2.0          # +2% de producción global por cristal
 
+# Beneficios de la suscripción PREMIUM ($2.99 USD/mes) mientras esté activa —
+# ver premium_active más arriba y premium_production_multiplier()/
+# premium_discount_multiplier() más abajo.
+const PREMIUM_PRICE_USD := 2.99
+const PREMIUM_PRODUCTION_BONUS_PCT := 20.0      # +20% de producción en toda la mina
+const PREMIUM_UNLOCK_DISCOUNT_PCT := 15.0       # -15% extra al desbloquear pisos
+
 const SUFFIXES := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc",
 	"UDc", "DDc", "TDc", "QaDc", "QiDc", "SxDc", "SpDc", "OcDc", "NoDc"]
 
@@ -167,6 +174,13 @@ var ad_boost_seconds_left: float = 0.0
 # con Billing configurado), así que por ahora esto queda "cableado" pero
 # solo se puede activar de forma simulada, para probar el resto del sistema.
 var ads_removed: bool = false
+
+# Suscripción PREMIUM ($2.99 USD/mes) — mismo caso que ads_removed: el cobro
+# recurrente real todavía no se puede procesar, así que por ahora solo se
+# puede activar de forma simulada. Ver PREMIUM_PRODUCTION_BONUS_PCT /
+# PREMIUM_UNLOCK_DISCOUNT_PCT más abajo para lo que otorga mientras está
+# activa, y activate_premium_simulated()/debug_reset_premium().
+var premium_active: bool = false
 
 # Skins de temporada ganadas (quedan para siempre, aunque termine el
 # evento) y cuál está puesta ahora mismo ("" = ninguna, aspecto normal).
@@ -298,11 +312,30 @@ func role_effect_multiplier(role_name: String) -> float:
 
 func floor_unlock_discount_multiplier() -> float:
 	var buff: Dictionary = active_buffs["descuento"]
-	return 1.0 - buff["pct"] / 100.0 if buff["active"] else 1.0
+	var base: float = 1.0 - buff["pct"] / 100.0 if buff["active"] else 1.0
+	return base * premium_discount_multiplier()
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier()
+
+
+# ---------- Beneficios de PREMIUM ----------
+
+func premium_production_multiplier() -> float:
+	return 1.0 + PREMIUM_PRODUCTION_BONUS_PCT / 100.0 if premium_active else 1.0
+
+
+func premium_discount_multiplier() -> float:
+	return 1.0 - PREMIUM_UNLOCK_DISCOUNT_PCT / 100.0 if premium_active else 1.0
+
+
+# Punto único para saber si hay que ocultar publicidad — por la compra única
+# de $20 (ads_removed) O porque PREMIUM ya la incluye. Usar esto en vez de
+# leer ads_removed directo en cualquier lugar que decida mostrar/ocultar
+# anuncios.
+func ads_are_removed() -> bool:
+	return ads_removed or premium_active
 
 
 # Bono permanente por Cristales — a diferencia de los potenciadores, nunca
@@ -631,6 +664,46 @@ func debug_reset_remove_ads() -> void:
 	emit_signal("state_changed")
 
 
+# "Suscripción" simulada a PREMIUM (sin cobro real — ver nota junto a
+# premium_active más arriba). Cuando se conecte el cobro recurrente real de
+# Google Play, esta misma función es la que hay que llamar al confirmarse
+# el primer pago (y en cada renovación exitosa).
+func activate_premium_simulated() -> void:
+	premium_active = true
+	emit_signal("state_changed")
+
+
+# Solo para probar: deshace la simulación de arriba (equivale a que venciera
+# la suscripción sin renovarse).
+func debug_reset_premium() -> void:
+	premium_active = false
+	emit_signal("state_changed")
+
+
+# Botón "Restablecer partida" del popup de Ajustes — vuelve todo el progreso
+# de juego a cero (dinero, cristales, minas, pisos, roles, inventario, skins)
+# y borra el archivo de guardado. Las compras (ads_removed/premium_active) NO
+# se tocan — son compras reales/simuladas, no progreso de la partida, perderlas
+# al reiniciar no tendría sentido.
+func reset_progress() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(SAVE_PATH)
+	money = 0.0
+	total_money_earned = 0.0
+	crystals = 0.0
+	inventory = []
+	unlocked_skins = []
+	active_skin = ""
+	current_mine = 0
+	_init_mines_unlocked()
+	mine_states = []
+	for i in range(MINES.size()):
+		mine_states.append(null)
+	_load_mine_state(current_mine)
+	_init_active_buffs()
+	emit_signal("state_changed")
+
+
 # ---------- Eventos de temporada ----------
 
 # El evento activo AHORA MISMO (según la fecha real), o un Dictionary vacío
@@ -833,6 +906,7 @@ func save_game() -> void:
 		"inventory": inventory,
 		"active_buffs": active_buffs,
 		"ads_removed": ads_removed,
+		"premium_active": premium_active,
 		"unlocked_skins": unlocked_skins,
 		"active_skin": active_skin,
 		"last_save_time": Time.get_unix_time_from_system(),
@@ -860,6 +934,7 @@ func load_game() -> void:
 	crystals = parsed.get("crystals", 0.0)
 	inventory = parsed.get("inventory", [])
 	ads_removed = parsed.get("ads_removed", false)
+	premium_active = parsed.get("premium_active", false)
 	unlocked_skins = parsed.get("unlocked_skins", [])
 	active_skin = parsed.get("active_skin", "")
 
