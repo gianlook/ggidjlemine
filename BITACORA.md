@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 28) — Encontrado y corregido el bug real: el fondo de la mina tenía 0px de ancho
+
+**Qué se hizo:**
+El usuario insistió (con razón) en que la mina seguía sin verse real después de la parte 27 — agrandar el piso y meter el mismo dibujo no alcanzaba, porque el problema **nunca fue el arte, era un bug de layout**. Esta vez, en vez de adivinar por otra captura de pantalla, se instaló Godot localmente (con Xvfb, sin monitor) para correr el juego de verdad y sacar capturas propias, forzando pisos "automatizados" por código para reproducir exactamente lo que mostraba el usuario.
+
+Con eso se pudo medir en vivo: el contenedor que envuelve la lista de pisos (`floors_stack`) tenía **0px de ancho real** dentro del scroll — solo se le había fijado el alto (`custom_minimum_size = Vector2(0, ...)`), nunca el ancho. Como el fondo ilustrado de cada piso es un `TextureRect` anclado ("full rect", relativo a ese contenedor), heredaba ese ancho 0 y se volvía literalmente invisible — 0 píxeles de ancho, no se ve nada por más detallado que esté el dibujo. El Minero y el cajón sí se veían porque usan una posición fija en píxeles (no anclas), por eso el piso se veía como "sprites sueltos flotando sobre gris liso": ese gris liso era el fondo de la pantalla asomando detrás de un dibujo invisible, no falta de detalle en el arte.
+
+La corrección es una sola línea: `floors_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL`, para que el contenedor sí se estire al ancho de la pantalla dentro del scroll. Con eso, el fondo de la mina (grietas, vigas, brillos, rieles — el mismo arte de la parte 26/27) aparece correctamente detrás de cada piso, tanto automatizado como no. Se confirmó visualmente con capturas propias antes de tocar nada más.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (una línea en `_build_floors_section()`: `floors_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL`, con comentario explicando la causa raíz para que no se repita)
+
+**Cómo verificar:** cada piso de la mina (automatizado o no) debería mostrar el túnel ilustrado de fondo (paredes de roca, vigas de madera, brillos de mineral, rieles) detrás del Minero, no un gris liso.
+
+**Costo:** $0 (Godot + Xvfb corridos localmente en el entorno de la sesión, sin costo).
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+- Este bug es viejo — no lo introdujo ningún cambio de hoy. Antes pasaba desapercibido porque la tarjeta semitransparente de texto (que sí usa tamaños propios, no depende del ancho heredado del mismo modo) tapaba casi toda la fila y disimulaba que el fondo real no se veía. Al sacar esa tarjeta de los pisos automatizados (parte 24), el bug se volvió visible.
+- Lección para la sesión: cuando una captura de pantalla no alcanza para diagnosticar con certeza, conviene instalar Godot + Xvfb localmente y depurar con capturas propias en vez de iterar a ciegas sobre reportes del usuario.
+
 ## [2026-08-30] Fase 6 (parte 27) — Pisos de la mina más grandes e inmersivos
 
 **Qué se hizo:**

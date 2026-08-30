@@ -944,6 +944,18 @@ func _build_floors_section() -> ScrollContainer:
 	# cualquiera que se corrige enseguida.
 	floors_stack = Control.new()
 	floors_stack.custom_minimum_size = Vector2(0, GameManager.NUM_FLOORS * ROW_HEIGHT)
+	# ¡ACÁ estaba el bug real de "la mina se ve vacía/gris"! Sin este
+	# size_flags, el ScrollContainer le daba a floors_stack su ANCHO mínimo
+	# (0, porque custom_minimum_size.x quedó en 0 arriba) en vez de estirarlo
+	# a lo ancho de la pantalla — y como floors_container y cada fila de piso
+	# usan anclas ("full rect") relativas a este padre, TODO heredaba ancho 0.
+	# El fondo ilustrado de la mina (un TextureRect anclado) se volvía
+	# literalmente invisible (0px de ancho); el Minero y el cajón seguían
+	# viéndose porque usan .position fija en píxeles, no anclas — por eso
+	# solo se veían esos dos sueltos sobre gris. Confirmado depurando el
+	# juego real localmente (Godot + Xvfb) e imprimiendo los tamaños en
+	# tiempo real, no adivinando por captura de pantalla.
+	floors_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(floors_stack)
 
 	floors_container = VBoxContainer.new()
