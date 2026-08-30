@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 30) — Un solo Ascensorista, mina sin bordes (ancho completo), y picazos con pedacitos de carbón
+
+**Qué se hizo:**
+El usuario detectó, con razón, que había **dos Ascensoristas animados corriendo al mismo tiempo**: uno en un "pozo" chico y fijo (una escena de la Fase 6 vieja, antes de que la lista de pisos fuera la mina real y completa) y otro en el carril largo de verdad, dentro de la lista de 30 pisos. También pidió que los 30 pisos queden listos (candado en los que faltan desbloquear, carbón visible en los activos), una animación de pedacitos de carbón cuando el Minero pica, y — el punto más importante — que la mina se vea de ancho completo, sin bordes de color liso alrededor.
+
+1. **Un solo Ascensorista:** se sacó del todo el "pozo" fijo de arriba (`_build_collector_strip()`, con su propio Ascensorista y Minero animados aparte) — quedaba literalmente duplicado con el Ascensorista real del carril largo. El acceso para "Cambiar potenciador" de Minero y Ascensorista (que antes era tocar sus sprites en ese pozo) ahora son dos íconos nuevos en el HUD de arriba (pico ⛏️ para el Minero, el propio sprite del Ascensorista para él), al lado del ícono del almacén.
+2. **Mina de ancho completo:** el margen fijo de 20px a los costados (y abajo) que tenía TODA la pantalla — pensado para una lista de texto, no para una mina — se sacó (ahora es 0). Eso era la causa de los "bordes plomos": el fondo ilustrado de la mina quedaba con un borde parejo del color de fondo de la app alrededor en vez de llegar a los bordes reales de la pantalla. El HUD de arriba y la barra de íconos de abajo no se tocaron — ya tenían su propio margen aparte.
+3. **30 pisos listos:** ya estaba andando (se confirmó, no hizo falta tocar nada) — los pisos sin desbloquear muestran un ícono de candado, los activos muestran el fondo ilustrado de la mina (grietas, vigas, brillos — ver parte 26).
+4. **Pedacitos de carbón al picar:** nueva función `_spawn_coal_chips()` — en cada "picazo" del temblor del pico (medio ciclo de su animación), salen 3 pedacitos chicos (colores de carbón/brillo) desde la punta del pico de cada Minero activo, vuelan un poco hacia arriba/afuera y se desvanecen. Se verificó que dispara en el momento correcto y en la posición correcta de cada piso (no solo por captura de pantalla — se imprimieron las posiciones reales durante una corrida local).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (se saca `_build_collector_strip()`, `_run_scene_elevator_loop()`, `_scene_elevator_pass()`/`_scene_elevator_pass_duration()`, y las variables `scene_bg`/`scene_elevator_sprite`/`scene_miner_sprite`; `_build_top_bar()` gana los íconos de Minero/Ascensorista; `margin` pasa sus 4 constantes a 0; nueva `_spawn_coal_chips()` y `COAL_CHIP_COLORS`, llamada desde `_update_miner_bob()`)
+
+**Cómo verificar:** solo debería haber un Ascensorista visible, moviéndose por el carril de la lista de pisos (no dos). La mina debería llegar de borde a borde de la pantalla, sin franjas de color liso a los costados. Los pisos sin desbloquear muestran candado; los pisos automatizados, de vez en cuando, deberían tirar unos pedacitos chicos cerca del pico del Minero mientras pica (puede ser sutil — son chicos y duran poco).
+
+**Costo:** $0 (Godot + Xvfb corridos localmente en el entorno de la sesión, sin costo).
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+- Se verificó todo localmente (Godot + Xvfb) antes de subir: sin errores de parseo, un solo Ascensorista visible, ancho completo sin bordes, y los `_spawn_coal_chips()` disparando en las posiciones esperadas (confirmado con print, no solo por captura).
+- El efecto de los pedacitos de carbón es sutil por diseño (dura 0.35s) — si el usuario lo quiere más notorio (pedacitos más grandes, más cantidad, o que duren más), es un ajuste rápido de `_spawn_coal_chips()`.
+
 ## [2026-08-30] Fase 6 (parte 29) — Pantalla completa de verdad: la mina se estira para llenar todo el alto disponible
 
 **Qué se hizo:**

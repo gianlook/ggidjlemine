@@ -130,7 +130,7 @@ const ELEVATOR_STOP_SECONDS := 0.25        # pausa al "recoger" en un piso autom
 
 const COLLECTOR_SPRITE_SIZE := Vector2(58, 63)
 # Se achicó de 330 a 220 para dejarle sitio, a la derecha de la franja, al
-# indicador fijo del Ascensorista (ver _build_collector_strip) sin que el
+# indicador fijo del Ascensorista (ver _build_top_bar) sin que el
 # Recolector le pase por encima en su tramo más a la derecha.
 const COLLECTOR_TRACK_WIDTH := 220.0
 const COLLECTOR_BASE_PASS_SECONDS := 1.6
@@ -138,14 +138,6 @@ const COLLECTOR_MIN_PASS_SECONDS := 0.5
 const COLLECTOR_MAX_PASS_SECONDS := 3.0
 const COLLECTOR_BOB_AMPLITUDE := 4.0        # rebote de "pisada" mientras camina al almacén
 const COLLECTOR_BOB_STEPS := 3.0            # pisadas por tramo (tramo más largo que el del Minero)
-
-# Escena fija de arriba (Fase 6 — "todo en una sola pantalla"): un pozo
-# chico, siempre visible sin scroll, donde el Ascensorista sube y baja por
-# la izquierda mientras el Minero pica en su propio túnel a la derecha —
-# independiente del carril largo de más abajo (ese sigue existiendo para
-# ver el detalle real de cada piso al hacer scroll hasta ahí).
-const SCENE_SHAFT_WIDTH := 70.0
-const SCENE_PIT_HEIGHT := 150.0
 
 # Barra fija de arriba (ver _build_top_bar): el HUD de Dinero ya no es un
 # panel opaco aparte que empuja todo hacia abajo — ahora va superpuesto sobre
@@ -157,9 +149,13 @@ const TOP_BAR_HUD_HEIGHT := 56.0
 const TOP_BAR_SKY_HEIGHT := 84.0
 const TOP_BAR_HEIGHT := TOP_BAR_HUD_HEIGHT + TOP_BAR_SKY_HEIGHT
 
-const SCENE_ELEVATOR_BASE_SECONDS := 1.6
-const SCENE_ELEVATOR_MIN_SECONDS := 0.5
-const SCENE_ELEVATOR_MAX_SECONDS := 2.4
+# Pedacitos de carbón/roca que saltan cuando el Minero pica (ver
+# _spawn_coal_chips(), llamado desde _update_miner_bob()).
+const COAL_CHIP_COLORS := [
+	Color(0.16, 0.13, 0.10),
+	Color(0.22, 0.17, 0.12),
+	Color(0.95, 0.65, 0.25),
+]
 
 const MINER_WALK_DISTANCE := 40.0          # cuánto camina hacia el fondo del túnel, en píxeles
 const MINER_WORK_SECONDS := 2.2            # tiempo picando en el fondo
@@ -186,8 +182,8 @@ var role_action_buttons: Dictionary = {}
 # Panel entero (fondo + estado + botón "Trabajar") de Ascensorista/Recolector
 # en la pantalla principal — se oculta del todo una vez automatizado, porque
 # ya no queda nada que mostrar ahí (ver _refresh_single_role_panel): el
-# personaje mismo, en la escena de arriba, es el que abre el popup de
-# "Cambiar potenciador" (ver _build_collector_strip).
+# ícono correspondiente en el HUD de arriba es el que abre el popup de
+# "Cambiar potenciador" (ver _build_top_bar).
 var role_panels: Dictionary = {}
 
 # El separador que va justo antes de cada panel de rol — se esconde junto con
@@ -200,12 +196,6 @@ var floors_stack: Control
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
 var elevator_status_label: Label
-
-# Escena fija de arriba (ver SCENE_* más arriba): personajes propios, aparte
-# de los del carril largo — así sobreviven a la reconstrucción de los pisos.
-var scene_bg: TextureRect
-var scene_elevator_sprite: TextureRect
-var scene_miner_sprite: TextureRect
 
 # Posición Y (arriba de la fila) de cada piso dentro de floors_stack — hace
 # falta calcularlo a mano porque las filas ya no miden todas lo mismo (los
@@ -224,6 +214,10 @@ var _elevator_going_down: bool = true
 # Mineros con animación de "trabajando" activa en este momento (se reconstruye
 # cada vez que se reconstruyen los pisos). Cada ítem: {"sprite": ..., "base_x": ...}
 var _active_miner_sprites: Array = []
+
+# Último "picazo" (medio ciclo del temblor del pico) en el que ya se
+# dispararon los pedacitos de carbón — ver _update_miner_bob().
+var _last_pick_hit_index: int = -1
 
 # Popup modal (almacén / cambiar potenciador). Se abre encima de todo lo demás
 # cuando el jugador toca un potenciador instalado, o el ícono del almacén.
@@ -258,7 +252,6 @@ func _ready() -> void:
 	GameManager.state_changed.connect(_refresh_ui)
 	_refresh_ui()
 	_run_elevator_loop()
-	_run_scene_elevator_loop()
 	_run_collector_loop()
 	_show_splash_screen()
 
@@ -341,7 +334,7 @@ func _process(delta: float) -> void:
 # reconstruye (pasa hasta 1 vez por segundo), el nuevo sprite retoma la
 # animación en la fase exacta que le toca, sin saltos ni reinicios.
 func _update_miner_bob() -> void:
-	if _active_miner_sprites.is_empty() and not is_instance_valid(scene_miner_sprite):
+	if _active_miner_sprites.is_empty():
 		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var cycle := fmod(t, MINER_CYCLE_SECONDS)
@@ -353,7 +346,18 @@ func _update_miner_bob() -> void:
 		offset = MINER_WALK_DISTANCE + sin(cycle * MINER_PICK_SPEED) * MINER_PICK_AMPLITUDE
 		bob = -absf(sin(cycle * MINER_PICK_SPEED)) * MINER_IDLE_BOB_AMPLITUDE
 		flip = false
+		# Cada medio ciclo del temblor del pico es un "picazo" — ahí salen los
+		# pedacitos de carbón. _last_pick_hit_index evita repetir el mismo
+		# picazo en cuadros seguidos (esto corre una vez por frame).
+		var hit_index := int(cycle * MINER_PICK_SPEED / PI)
+		if hit_index != _last_pick_hit_index:
+			_last_pick_hit_index = hit_index
+			for entry in _active_miner_sprites:
+				var s: TextureRect = entry["sprite"]
+				if is_instance_valid(s):
+					_spawn_coal_chips(s.global_position + Vector2(s.size.x * 0.8, s.size.y * 0.4))
 	else:
+		_last_pick_hit_index = -1
 		cycle -= MINER_WORK_SECONDS
 		if cycle < MINER_WALK_SECONDS:
 			# Camina de vuelta hacia la entrada (a la izquierda). Antes solo
@@ -385,21 +389,6 @@ func _update_miner_bob() -> void:
 			sprite.position.x = entry["base_x"] + offset
 			sprite.position.y = entry["base_y"] + bob
 			sprite.flip_h = flip
-
-	# El Minero de la escena fija de arriba solo anima si hay al menos un
-	# piso automatizado de verdad (mismo criterio que _active_miner_sprites,
-	# ver arriba) — antes animaba siempre, y eso hacía parecer que había
-	# producción real aunque no hubiera ninguna.
-	if is_instance_valid(scene_miner_sprite):
-		var scene_miner_base_y: float = SCENE_PIT_HEIGHT - 78.0
-		if _active_miner_sprites.is_empty():
-			scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0
-			scene_miner_sprite.position.y = scene_miner_base_y
-			scene_miner_sprite.flip_h = false
-		else:
-			scene_miner_sprite.position.x = SCENE_SHAFT_WIDTH + 14.0 + offset
-			scene_miner_sprite.position.y = scene_miner_base_y + bob
-			scene_miner_sprite.flip_h = flip
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -459,15 +448,19 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 20)
-	# Antes acá había 48px reservados para el HUD de Dinero, que era el primer
-	# elemento del contenido scrolleable. Ahora el HUD es una franja fija
-	# (ver _build_top_bar), así que no hace falta ningún margen arriba — el
-	# espacio para no quedar tapado por esa franja lo reserva un espaciador
-	# explícito, más abajo, adentro de `root`.
+	# Antes había 20px de margen a los costados y abajo (y 48px arriba, para
+	# el HUD de Dinero) — pensados para una lista de texto/botones, no para
+	# una mina que tiene que llegar de punta a punta de la pantalla. Con esos
+	# 20px, el fondo ilustrado de la mina quedaba con un borde parejo del
+	# color de fondo de la app alrededor (los "bordes plomos" que se veían en
+	# la captura) en vez de tocar los bordes reales de la pantalla. Ahora los
+	# 4 son 0 — el HUD fijo de arriba y la barra de íconos de abajo siguen
+	# teniendo su propio margen (van aparte, ver _build_top_bar/bottom_bar_wrap
+	# más abajo), así que solo dejan de tenerlo la mina y los paneles de rol.
+	margin.add_theme_constant_override("margin_left", 0)
 	margin.add_theme_constant_override("margin_top", 0)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.add_theme_constant_override("margin_right", 0)
+	margin.add_theme_constant_override("margin_bottom", 0)
 	add_child(margin)
 
 	# Franja fija de arriba (HUD de Dinero superpuesto sobre el cielo del
@@ -508,14 +501,14 @@ func _build_ui() -> void:
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
 
-	# El panel "Minero" (ícono + título) que antes iba acá se sacó del todo —
-	# ya no queda nada que mostrar en la pantalla principal (el texto de
-	# estado se mudó al popup en la parte 19, y este rol nunca tuvo un botón
-	# propio como Ascensorista/Recolector). Ese mismo ícono + título ahora
-	# encabeza el popup de "Cambiar potenciador" de cada piso (ver
-	# _fill_install_popup) — es donde de verdad hace falta identificar que es
-	# del Minero.
-	root.add_child(_build_collector_strip())
+	# Antes acá iba un "pozo" chico y fijo (Fase 6) con su propio Ascensorista
+	# y Minero animados, aparte del carril real de la lista de pisos de abajo
+	# — era, literalmente, un segundo Ascensorista corriendo en paralelo al
+	# de verdad (el que sí recorre los 30 pisos). Se sacó del todo: ahora hay
+	# un solo Ascensorista (el del carril real, ver _build_floors_section) y
+	# la mina pasa a ocupar toda esa altura que antes ocupaba el pozo. El
+	# acceso para "Cambiar potenciador" de Minero/Ascensorista se mudó a dos
+	# íconos en el HUD de arriba (ver _build_top_bar).
 	root.add_child(_build_floors_section())
 
 	for role_name in SINGLE_ROLE_ORDER:
@@ -663,6 +656,30 @@ func _spawn_floating_text(pos: Vector2, text: String) -> void:
 	tween.chain().tween_callback(lbl.queue_free)
 
 
+# pos: posición GLOBAL (no relativa a ningún contenedor) de la punta del pico,
+# en el instante del picazo — ver _update_miner_bob(). Unos pedacitos chicos
+# (colores de COAL_CHIP_COLORS) saltan hacia arriba/afuera y se desvanecen.
+func _spawn_coal_chips(pos: Vector2) -> void:
+	var chip_count := 3
+	for i in range(chip_count):
+		var chip := ColorRect.new()
+		var chip_size: float = randf_range(3.0, 6.0)
+		chip.size = Vector2(chip_size, chip_size)
+		chip.color = COAL_CHIP_COLORS[randi() % COAL_CHIP_COLORS.size()]
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fx_layer.add_child(chip)
+		chip.global_position = pos + Vector2(randf_range(-3.0, 3.0), randf_range(-3.0, 3.0))
+		var dir := Vector2(randf_range(-1.0, 1.0), randf_range(-1.5, -0.4)).normalized()
+		var dist: float = randf_range(14.0, 26.0)
+		var target: Vector2 = chip.position + dir * dist
+
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(chip, "position", target, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(chip, "modulate:a", 0.0, 0.35).set_delay(0.08)
+		tween.chain().tween_callback(chip.queue_free)
+
+
 func _build_role_panel(role_name: String) -> PanelContainer:
 	# Antes este panel era un rectángulo vacío (sin fondo) — ahora cada rol
 	# tiene su propia escena de fondo (ver ROLE_PANEL_BG), envuelta en un
@@ -685,9 +702,9 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	# el Minero (ver _fill_install_popup): identificar "de qué rol es esto"
 	# ya no ocupa lugar fijo en la pantalla principal, ahora vive como
 	# encabezado del popup de "Cambiar potenciador" de este rol. Tampoco
-	# queda un botón "Cambiar potenciador" acá — ahora se abre tocando al
-	# personaje mismo en la escena de arriba (ver _build_collector_strip),
-	# así que este panel solo muestra lo que hace falta ver de un vistazo
+	# queda un botón "Cambiar potenciador" acá — ahora se abre con el ícono
+	# correspondiente en el HUD de arriba (ver _build_top_bar), así que este
+	# panel solo muestra lo que hace falta ver de un vistazo
 	# sin tocar nada: el estado (Nivel X/Y modo manual) y el botón
 	# "Trabajar"/"Obtener potenciador" — y una vez automatizado, ya no queda
 	# nada que mostrar acá, así que el panel entero se oculta (ver
@@ -714,10 +731,12 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 # Franja fija de arriba (no scrollea): el cielo exterior del Recolector,
 # extendido hacia arriba, con el HUD de Dinero superpuesto encima — en vez de
 # un panel opaco aparte (el viejo hud_wrap) que empujaba el resto de la
-# pantalla hacia abajo. La mitad de abajo (el Recolector, el envase, el
-# indicador del Ascensorista) es exactamente lo que antes vivía en la
-# "superficie" de _build_collector_strip, solo corrida hacia abajo para
-# dejarle lugar al HUD arriba.
+# pantalla hacia abajo. La mitad de abajo tiene al Recolector, el envase, y
+# los íconos de Minero/Ascensorista/Recolector que abren cada uno su popup de
+# "Cambiar potenciador" — antes esos dos primeros abrían tocando directamente
+# a los personajes en un "pozo" fijo aparte (ver Fase 6 parte 30 en la
+# bitácora), que se sacó del todo por duplicar al Ascensorista real (el del
+# carril largo, ver _build_floors_section).
 func _build_top_bar() -> Control:
 	var top_bar := Control.new()
 	top_bar.anchor_left = 0.0
@@ -782,6 +801,22 @@ func _build_top_bar() -> Control:
 	rate_label.clip_text = true
 	hud.add_child(money_row)
 	hud.add_child(rate_label)
+
+	# Íconos para abrir "Cambiar potenciador" de Minero y Ascensorista — antes
+	# se abrían tocando directamente a los personajes en un "pozo" fijo aparte
+	# (ver Fase 6 parte 30), que se sacó del todo porque duplicaba al
+	# Ascensorista real (el del carril largo, ver _build_floors_section).
+	var minero_btn := Button.new()
+	minero_btn.icon = ICON_PICKAXE
+	minero_btn.tooltip_text = "Minero — cambiar potenciador"
+	minero_btn.pressed.connect(func(): _open_minero_overview_popup())
+	hud.add_child(minero_btn)
+
+	var ascensorista_btn := Button.new()
+	ascensorista_btn.icon = TEX_ASCENSORISTA
+	ascensorista_btn.tooltip_text = "Ascensorista — cambiar potenciador"
+	ascensorista_btn.pressed.connect(func(): _open_role_popup("ascensorista"))
+	hud.add_child(ascensorista_btn)
 
 	var almacen_btn := Button.new()
 	almacen_btn.icon = ICON_BACKPACK
@@ -852,89 +887,6 @@ func _build_top_bar() -> Control:
 	top_bar.add_child(recolector_tap)
 
 	return top_bar
-
-
-# Escena fija (no scrollea) con el Ascensorista y el Minero trabajando a la
-# vez — el Recolector ya no vive acá, se mudó a la franja fija de arriba
-# junto con el HUD (ver _build_top_bar).
-func _build_collector_strip() -> Control:
-	# ---- Pozo: el Ascensorista sube y baja por la izquierda, el Minero
-	# pica en su propio túnel a la derecha — siempre visible, sin scroll. ----
-	var pit := Control.new()
-	pit.custom_minimum_size = Vector2(0, SCENE_PIT_HEIGHT)
-	pit.clip_contents = true
-
-	scene_bg = TextureRect.new()
-	scene_bg.texture = _mine_tex("floor_empty")
-	scene_bg.anchor_right = 1.0
-	scene_bg.anchor_bottom = 1.0
-	scene_bg.offset_left = SCENE_SHAFT_WIDTH
-	scene_bg.stretch_mode = TextureRect.STRETCH_SCALE
-	scene_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pit.add_child(scene_bg)
-
-	# Antes era un color plano — ahora es el mismo fondo de pozo de ascensor
-	# que el panel del Ascensorista de abajo (ver ROLE_PANEL_BG).
-	var shaft_bg := TextureRect.new()
-	shaft_bg.texture = ROLE_PANEL_BG["ascensorista"]
-	shaft_bg.anchor_bottom = 1.0
-	shaft_bg.offset_right = SCENE_SHAFT_WIDTH
-	shaft_bg.stretch_mode = TextureRect.STRETCH_SCALE
-	shaft_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pit.add_child(shaft_bg)
-
-	# El envase donde el Minero deja el material al volver del túnel, y de
-	# donde el Ascensorista lo levanta al pasar — abajo del pozo.
-	var shaft_crate := TextureRect.new()
-	shaft_crate.texture = ICON_CRATE
-	shaft_crate.custom_minimum_size = Vector2(24, 24)
-	shaft_crate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	shaft_crate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shaft_crate.position = Vector2(SCENE_SHAFT_WIDTH - 20, SCENE_PIT_HEIGHT - 30)
-	pit.add_child(shaft_crate)
-
-	scene_elevator_sprite = TextureRect.new()
-	scene_elevator_sprite.texture = TEX_ASCENSORISTA
-	scene_elevator_sprite.custom_minimum_size = Vector2(34, 38)
-	scene_elevator_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	scene_elevator_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scene_elevator_sprite.position = Vector2(18, 6)
-	pit.add_child(scene_elevator_sprite)
-
-	scene_miner_sprite = TextureRect.new()
-	scene_miner_sprite.texture = TEX_MINERO
-	scene_miner_sprite.custom_minimum_size = Vector2(64, 70)
-	scene_miner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	scene_miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scene_miner_sprite.position = Vector2(SCENE_SHAFT_WIDTH + 14.0, SCENE_PIT_HEIGHT - 78.0)
-	pit.add_child(scene_miner_sprite)
-
-	# El Ascensorista (columna izquierda, el pozo) es tocable — abre su
-	# popup de "Cambiar potenciador". Es una franja fija en vez del sprite
-	# exacto porque el personaje se mueve (sube y baja) — un blanco fijo es
-	# mucho más fácil de tocar en el celular que perseguir al sprite.
-	var ascensorista_tap := _make_tap_zone(func(): _open_role_popup("ascensorista"))
-	ascensorista_tap.anchor_left = 0.0
-	ascensorista_tap.anchor_top = 0.0
-	ascensorista_tap.anchor_right = 0.0
-	ascensorista_tap.anchor_bottom = 1.0
-	ascensorista_tap.offset_left = 0.0
-	ascensorista_tap.offset_right = SCENE_SHAFT_WIDTH
-	pit.add_child(ascensorista_tap)
-
-	# El Minero (columna derecha, el túnel) es tocable — abre el popup con la
-	# lista de sus pisos automatizados (ver _open_minero_overview_popup). Como
-	# el resto de la escena, es una franja fija en vez del sprite exacto,
-	# porque el Minero camina de un lado a otro del túnel.
-	var minero_tap := _make_tap_zone(func(): _open_minero_overview_popup())
-	minero_tap.anchor_left = 0.0
-	minero_tap.anchor_top = 0.0
-	minero_tap.anchor_right = 1.0
-	minero_tap.anchor_bottom = 1.0
-	minero_tap.offset_left = SCENE_SHAFT_WIDTH
-	pit.add_child(minero_tap)
-
-	return pit
 
 
 func _build_floors_section() -> ScrollContainer:
@@ -1045,7 +997,6 @@ func _refresh_labels() -> void:
 # El popup (si está abierto) NO se toca acá a propósito, por la misma razón:
 # reconstruirlo cada 1 seg podría romper un clic en curso dentro de él.
 func _refresh_ui() -> void:
-	scene_bg.texture = _mine_tex("floor_empty")
 	_refresh_labels()
 
 	for role_name in SINGLE_ROLE_ORDER:
@@ -1131,8 +1082,8 @@ func _refresh_single_role_panel(role_name: String) -> void:
 		# Una vez automatizado ya no queda nada que este panel necesite
 		# mostrar en la pantalla principal — el estado ("Automático — ...")
 		# y el "Cambiar potenciador" viven adentro del popup, que ahora se
-		# abre tocando al personaje mismo en la escena de arriba (ver
-		# _build_collector_strip), no desde acá. Se oculta el panel entero
+		# abre con el ícono correspondiente en el HUD de arriba (ver
+		# _build_top_bar), no desde acá. Se oculta el panel entero
 		# en vez de solo el texto para no dejar una casilla vacía. El
 		# separador de arriba se esconde junto con el panel — si no, quedaba
 		# una línea suelta con espacio en blanco alrededor, achicando sin
@@ -1545,37 +1496,6 @@ func _elevator_pass(going_down: bool) -> void:
 			await get_tree().create_timer(ELEVATOR_STOP_SECONDS).timeout
 
 
-# Ida y vuelta corta del Ascensorista en el pozo de la escena fija de arriba
-# — no representa un piso puntual (para eso está el carril largo de abajo),
-# es la versión "para mirar", siempre visible. La velocidad sigue la misma
-# capacidad real del rol, para que se note cuando mejora.
-func _run_scene_elevator_loop() -> void:
-	while is_inside_tree():
-		await _scene_elevator_pass(true)
-		await _scene_elevator_pass(false)
-
-
-func _scene_elevator_pass_duration() -> float:
-	var factor: float = GameManager.elevator_capacity_per_second() / GameManager.ELEVATOR_BASE_CAPACITY
-	var duration: float = SCENE_ELEVATOR_BASE_SECONDS / max(factor, 0.01)
-	return clamp(duration, SCENE_ELEVATOR_MIN_SECONDS, SCENE_ELEVATOR_MAX_SECONDS)
-
-
-func _scene_elevator_pass(going_down: bool) -> void:
-	if not is_inside_tree() or not is_instance_valid(scene_elevator_sprite):
-		return
-	# Mismo motivo que en _elevator_pass(): quieto hasta que el Ascensorista
-	# esté automatizado de verdad, para no simular producción que no existe.
-	if not GameManager.roles["ascensorista"].get("automated", false):
-		await get_tree().create_timer(0.5).timeout
-		return
-	var target_y: float = (SCENE_PIT_HEIGHT - 44.0) if going_down else 6.0
-	var tween := create_tween()
-	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(scene_elevator_sprite, "position:y", target_y, _scene_elevator_pass_duration())
-	await tween.finished
-
-
 func _run_collector_loop() -> void:
 	while is_inside_tree():
 		await _collector_pass(true)
@@ -1731,7 +1651,7 @@ func _open_floor_popup(floor_index: int) -> void:
 	)
 
 
-# Se abre al tocar al Minero en la escena de arriba (ver _build_collector_strip).
+# Se abre con el ícono del Minero en el HUD de arriba (ver _build_top_bar).
 # Antes cada piso automatizado mostraba su propio texto ("Piso N — produce...")
 # y botón "Cambiar potenciador" en la lista principal — con 12 pisos eso podía
 # ser 12 botones sueltos en pantalla. Ahora esa lista entera vive acá adentro,
