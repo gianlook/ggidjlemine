@@ -501,6 +501,17 @@ func _build_ui() -> void:
 
 	hud_wrap.add_child(hud)
 
+	# "Ver anuncio" ahora es solo el ícono de play (sin texto al lado) — el
+	# detalle ("x2 ganancia 30 min", o cuánto falta si ya está activo) queda
+	# en el tooltip (_refresh_labels lo actualiza) en vez de ocupar una fila
+	# entera de ancho completo.
+	ad_boost_button = Button.new()
+	ad_boost_button.icon = ICON_PLAY
+	ad_boost_button.custom_minimum_size = Vector2(46, 46)
+	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
+	root.add_child(ad_boost_button)
+
 	# Solo visible mientras hay un evento de temporada corriendo (ver
 	# GameManager.current_event()) — "aparece" durante esos días, en vez de
 	# ocupar lugar todo el año con algo que casi siempre está inactivo.
@@ -511,28 +522,16 @@ func _build_ui() -> void:
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
 
-	# Fila compacta: todos solo ícono (sin texto), uno al lado del otro en
-	# una sola fila — antes "Ver anuncio" quedaba solo, en su propia fila,
-	# separado del resto. "Mina" también perdió el texto ("Mina: Carbón") a
-	# pedido del usuario, el nombre de la mina activa queda en el tooltip.
+	# Fila compacta: los 3 son solo ícono (sin texto), agrupados al centro —
+	# "Mina" también perdió el texto ("Mina: Carbón") a pedido del usuario,
+	# el nombre de la mina activa queda en el tooltip en vez de en el botón.
 	var utility_row := HBoxContainer.new()
 	utility_row.add_theme_constant_override("separation", 10)
 	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	# Mismo tamaño fijo en los 4 (antes cada uno tenía el ancho/alto natural
-	# de su propio ícono, que no es igual entre un triángulo de play, un
-	# diamante, unas flechas y un globo — por eso se veían un poco "chuecos",
-	# desalineados entre sí).
-	# "Ver anuncio" solo tiene el ícono de play — el detalle ("x2 ganancia
-	# 30 min", o cuánto falta si ya está activo) queda en el tooltip
-	# (_refresh_labels lo actualiza) en vez de ocupar una fila aparte.
-	ad_boost_button = Button.new()
-	ad_boost_button.icon = ICON_PLAY
-	ad_boost_button.custom_minimum_size = Vector2(46, 46)
-	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
-	utility_row.add_child(ad_boost_button)
-
+	# Mismo tamaño fijo en los 3 (antes cada uno tenía el ancho/alto natural
+	# de su propio ícono, que no es igual entre un diamante, unas flechas y
+	# un globo — por eso se veían un poco "chuecos", desalineados entre sí).
 	prestige_btn = Button.new()
 	prestige_btn.icon = ICON_CRYSTAL
 	prestige_btn.custom_minimum_size = Vector2(46, 46)
@@ -667,20 +666,6 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	role_status_labels[role_name] = status
 	panel.add_child(status)
-
-	# El Minero no tiene un botón propio (se automatiza piso por piso, no
-	# como rol entero) — a pedido del usuario, su texto de estado ("X/Y
-	# pisos automatizados...") ahora arranca oculto y se muestra/oculta al
-	# tocar su ícono/nombre, en vez de estar siempre a la vista.
-	if role_name == "minero":
-		status.visible = false
-		header.mouse_filter = Control.MOUSE_FILTER_STOP
-		header.gui_input.connect(func(event: InputEvent):
-			var tapped := (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
-				or (event is InputEventScreenTouch and event.pressed)
-			if tapped:
-				status.visible = not status.visible
-		)
 
 	if role_name != "minero":
 		var action_btn := Button.new()

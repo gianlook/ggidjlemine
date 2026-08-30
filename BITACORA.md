@@ -15,7 +15,25 @@ Formato de cada entrada:
 
 ---
 
-## [2026-08-30] Fase 6 (parte 15) — Todos los íconos en una sola fila + estado del Minero oculto hasta tocarlo
+## [2026-08-30] Fase 6 (parte 16) — El juego dejó de cargar: se revierte el último cambio
+
+**Qué se hizo:**
+Después de publicar la Fase 6 (parte 15), el usuario avisó que el juego dejó de cargar del todo (pantalla gris, nunca termina). No pude comprobarlo yo mismo — probé llegar al link publicado de tres formas distintas (`curl` directo, `curl` por el proxy de este entorno, y la herramienta de fetch web) y las tres fueron rechazadas por la política de red de este entorno para ese dominio en particular; no es algo que pueda destrabar desde acá.
+
+El build en GitHub Actions había terminado bien (todos los pasos, incluida la subida a Cloudflare), así que no es un problema de despliegue — apunta a un error real al ejecutar el juego en el navegador, que la exportación de Godot en modo headless no llega a detectar (no corre el juego, solo lo empaqueta).
+
+Como no puedo abrir el juego yo mismo para encontrar la causa exacta, la decisión más responsable fue deshacer por completo el código de la Fase 6 (parte 15) — el toggle para ocultar/mostrar el texto del Minero (usando `gui_input` a mano) y el reacomodo de "Ver anuncio" a la fila de íconos — y volver exactamente al código de la Fase 6 (parte 14), que el usuario sí había confirmado funcionando poco antes. `game/scripts/Main.gd` quedó byte a byte igual al commit `81256af`.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (revertido a la versión de la Fase 6 parte 14)
+
+**Cómo verificar:** el juego debería volver a cargar y verse como antes de la Fase 6 (parte 15) — con "Ver anuncio" en su propia fila arriba de Prestigio/Mina/Continentes, y el texto del Minero siempre visible.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Los dos pedidos de la parte 15 (íconos en una sola fila, texto del Minero oculto hasta tocarlo) quedan pendientes de reintentar — una vez confirmado que el juego volvió a cargar bien, se puede reintentar con más cuidado (probablemente evitando `gui_input` a mano y usando un botón normal en su lugar, que es el patrón ya probado en todo el resto del juego).
+- No se pudo confirmar la causa exacta del cuelgue — solo se confirmó que revertir el código de esa parte es lo único que se puede hacer sin poder abrir el juego en un navegador real. — Todos los íconos en una sola fila + estado del Minero oculto hasta tocarlo
 
 **Qué se hizo:**
 Dos ajustes más sobre la última captura del usuario:
