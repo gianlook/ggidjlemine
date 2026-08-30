@@ -517,18 +517,13 @@ func _build_ui() -> void:
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
 
-	# Fila compacta (uno al lado del otro, no cada uno ocupando el ancho
-	# completo) — con el tema visual + la escena animada, la interfaz ya
-	# tiende a necesitar mucho scroll; menos filas de botones ayuda a que
-	# se llegue antes a los pisos, que es donde está el juego en sí.
+	# Fila compacta: los 3 son solo ícono (sin texto), agrupados al centro —
+	# "Mina" también perdió el texto ("Mina: Carbón") a pedido del usuario,
+	# el nombre de la mina activa queda en el tooltip en vez de en el botón.
 	var utility_row := HBoxContainer.new()
 	utility_row.add_theme_constant_override("separation", 10)
+	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	# Prestigio y Continentes ahora son solo ícono (sin texto): la cantidad
-	# de Cristales de Prestigio queda en el tooltip en vez de en el botón —
-	# ya no necesitan ocupar una porción ancha de la fila, así que "Mina"
-	# (que sí necesita texto, para mostrar cuál está activa) es el único que
-	# se expande a llenar el espacio.
 	prestige_btn = Button.new()
 	prestige_btn.icon = ICON_CRYSTAL
 	prestige_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -536,10 +531,8 @@ func _build_ui() -> void:
 	utility_row.add_child(prestige_btn)
 
 	mine_btn = Button.new()
-	mine_btn.text = "Mina"
 	mine_btn.icon = ICON_SWAP
-	mine_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mine_btn.clip_text = true
+	mine_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	mine_btn.pressed.connect(func(): _open_mine_popup())
 	utility_row.add_child(mine_btn)
 
@@ -828,7 +821,9 @@ func _refresh_labels() -> void:
 	# solo el ícono) — queda en el tooltip, y de forma completa adentro del
 	# popup al tocarlo.
 	prestige_btn.tooltip_text = "Prestigio (%s Cristales)" % GameManager.format_number(GameManager.crystals)
-	mine_btn.text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
+	# "Mina" también pasó a ser solo ícono — el nombre de la mina activa
+	# queda en el tooltip (antes decía "Mina: Carbón" en el propio botón).
+	mine_btn.tooltip_text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
 	if GameManager.roles["ascensorista"].get("automated", false):
 		elevator_status_label.text = "Piso %d/%d %s" % [
 			_elevator_display_floor,

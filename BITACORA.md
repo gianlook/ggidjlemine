@@ -15,7 +15,17 @@ Formato de cada entrada:
 
 ---
 
-## [2026-08-30] Fase 6 (parte 11) — Menú de arriba: solo ícono en Ver anuncio, Prestigio y Continentes
+## [2026-08-30] Fase 6 (parte 12) — "Mina" también pasa a ser solo ícono
+
+**Qué se hizo:**
+El usuario confirmó que el menú de arriba ya se veía bien (esta vez sí recargó de verdad) y pidió terminar de simplificarlo: sacarle el texto también al botón "Mina: Carbón" — el único que quedaba con texto en esa fila. Ahora los 3 (Prestigio, Mina, Continentes) son solo ícono, agrupados al centro de la fila. El nombre de la mina activa quedó en el tooltip, igual que ya se había hecho con los Cristales de Prestigio.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`mine_btn` sin `.text`; fila `utility_row` centrada con los 3 íconos agrupados)
+
+**Cómo verificar:** la fila de abajo del botón de play debería mostrar 3 íconos solos (cristal, flechas de intercambio, globo), sin texto, agrupados al centro.
+
+**Costo:** $0. — Menú de arriba: solo ícono en Ver anuncio, Prestigio y Continentes
 
 **Qué se hizo:**
 A pedido del usuario, los botones "Ver anuncio", "Prestigio" y "Continentes" perdieron el texto — ahora son solo el ícono, más compactos (antes ocupaban una fila entera o un tercio ancho de la fila, con texto al lado). Lo que decía el texto no se perdió del todo:
