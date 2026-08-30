@@ -15,6 +15,21 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 9) — La tarjeta de texto también tapaba al Minero (la causa real)
+
+**Qué se hizo:**
+El arreglo anterior (mover el resplandor de "piso automatizado" detrás del Minero) era real pero no era la única capa encima de él — el usuario mandó otra captura y seguía viéndose igual. Encontrada la segunda causa: la tarjeta semitransparente donde va el texto de cada piso ("Piso N — produce X/seg...") empezaba en el 28% del ancho de la fila, y la zona donde el Minero camina y pica llega hasta ~176px — es decir, la tarjeta (oscura, semitransparente) se metía justo en esa zona y le opacaba/tapaba las botas, que además ya son oscuras y se pierden fácil contra un fondo oscuro encima. Se corrigió corriendo la tarjeta para que empiece recién después de toda la zona donde se mueve el Minero (50% del ancho en vez de 28%), así nunca más se superponen.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_floor_row()`: la tarjeta de texto (`content`) ahora arranca en 50% del ancho en vez de 28%; el texto adentro se achicó un poco de ancho mínimo para seguir entrando bien en el espacio más angosto)
+
+**Cómo verificar:** en un piso automatizado, el Minero (pies incluidos) debería verse siempre completo y sin nada semitransparente encima, en cualquier punto de su caminata/picada.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Dos capas distintas tapaban al Minero por separado (el resplandor y la tarjeta de texto) — para la próxima, conviene revisar TODO lo que se agrega después de un sprite animado en vez de asumir que una sola capa es la causa.
+
 ## [2026-08-30] Fase 6 (parte 8) — El brillo del piso automatizado tapaba los pies del Minero
 
 **Qué se hizo:**

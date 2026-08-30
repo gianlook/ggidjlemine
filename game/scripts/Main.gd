@@ -1093,9 +1093,12 @@ func _build_floor_row(i: int) -> Control:
 		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x, "base_y": miner_sprite.position.y})
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
-	# ilustrado, sin importar qué parte de la roca/personaje quede detrás.
+	# ilustrado. Antes empezaba en el 28% del ancho, así que se metía justo
+	# en la zona donde camina y pica el Minero (hasta ~176px) — la tarjeta
+	# semitransparente, oscura, le tapaba/opacaba las botas ahí. Ahora arranca
+	# después de toda esa zona, para no superponerse nunca con el personaje.
 	var content := Control.new()
-	content.anchor_left = 0.28
+	content.anchor_left = 0.5
 	content.anchor_right = 1.0
 	content.anchor_top = 0.08
 	content.anchor_bottom = 0.92
@@ -1128,7 +1131,7 @@ func _build_floor_row(i: int) -> Control:
 	# le pide a los contenedores un ancho enorme sin envolver, y termina empujando
 	# TODA la pantalla más ancha que los 420px fijos (se ve todo corrido/con scroll).
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.custom_minimum_size = Vector2(200, 0)
+	label.custom_minimum_size = Vector2(150, 0)
 
 	if f.get("automated", false):
 		var pot = f.get("potenciador")
