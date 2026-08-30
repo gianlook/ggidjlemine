@@ -15,6 +15,22 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 15) — Todos los íconos en una sola fila + estado del Minero oculto hasta tocarlo
+
+**Qué se hizo:**
+Dos ajustes más sobre la última captura del usuario:
+
+**1. Todos los íconos en una sola fila.** "Ver anuncio" (play) estaba solo, en su propia fila, separado de Prestigio/Mina/Continentes. Ahora los 4 están juntos, uno al lado del otro, en la misma fila.
+
+**2. El estado del Minero ("X/Y pisos automatizados...") ahora arranca oculto.** Antes se veía siempre, ocupando lugar debajo del ícono y el nombre. Ahora aparece/desaparece al tocar el ícono o el nombre "Minero" — el Minero es el único rol sin botón propio (se automatiza piso por piso, no como bloque), así que no había antes ningún lugar para "tocarlo"; ahora el encabezado mismo (ícono + título) cumple ese rol.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ad_boost_button` pasó a la fila `utility_row`; `_build_role_panel()`: el `status` del Minero arranca `visible = false` y se activa/desactiva tocando el `header`)
+
+**Cómo verificar:** arriba deberían verse los 4 íconos (play, cristal, flechas, globo) juntos en una sola fila. En el panel del Minero, el texto de pisos automatizados no debería verse hasta tocar el ícono/nombre — y debería poder ocultarse de nuevo tocando otra vez.
+
+**Costo:** $0.
+
 ## [2026-08-30] Fase 6 (parte 14) — Los potenciadores activos ya no ocupan lugar arriba de todo
 
 **Qué se hizo:**
