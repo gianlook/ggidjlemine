@@ -15,6 +15,24 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 24) — El Minero también: tocarlo abre un popup con la lista de sus pisos
+
+**Qué se hizo:**
+El usuario eligió (entre 2 opciones que le presenté) consolidar también el Minero: antes, cada uno de sus pisos automatizados mostraba su propio texto ("Piso N — produce X/seg — potenciador") y botón "Cambiar potenciador" en la lista principal — con varios pisos automatizados eso eran varios botones sueltos, la parte de la pantalla con más "ruido". Ahora esos pisos automatizados solo muestran la escena animada (el Minero picando, sin texto ni botón encima) y **tocar al Minero en la escena fija de arriba abre un popup nuevo** con la lista completa: cada piso automatizado, su potenciador actual, y un botón "Cambiar" que abre el popup de instalar de ese piso puntual (reutiliza el mismo popup de siempre).
+
+Los pisos que **todavía no** están automatizados no se tocaron — siguen mostrando su texto y el botón "Trabajar"/"Obtener potenciador" en la lista, porque ahí no hay ningún popup al que mudarlos (es la acción principal para automatizarlos).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_floor_row()`: un piso automatizado ya no arma el texto ni "Cambiar potenciador"; nueva `_open_minero_overview_popup()` / `_fill_minero_overview_popup()`; `_build_collector_strip()` agrega una zona tocable sobre el túnel del Minero)
+
+**Cómo verificar:** los pisos automatizados en la lista deberían verse solo con la animación del Minero, sin texto ni botón encima. Tocar al Minero en el túnel (columna derecha del pozo, arriba de todo) debería abrir un popup con la lista de esos pisos y poder cambiarles el potenciador desde ahí.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Los pisos automatizados quedaron con la misma altura de fila que antes (168px), aunque ya no tengan texto/botón encima — les sobra un poco de alto vacío. No es urgente, pero se podría achicar más adelante.
+- Sigue pendiente el rediseño de pantalla completa (HUD superpuesto sobre el cielo extendido) que el usuario pidió — armé un plan por chat, a la espera de que lo confirme antes de tocar la estructura del layout.
+
 ## [2026-08-30] Fase 6 (parte 23) — Ascensorista y Recolector: tocar al personaje abre su popup
 
 **Qué se hizo:**

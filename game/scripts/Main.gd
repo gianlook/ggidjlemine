@@ -866,6 +866,18 @@ func _build_collector_strip() -> Control:
 	ascensorista_tap.offset_right = SCENE_SHAFT_WIDTH
 	pit.add_child(ascensorista_tap)
 
+	# El Minero (columna derecha, el túnel) es tocable — abre el popup con la
+	# lista de sus pisos automatizados (ver _open_minero_overview_popup). Como
+	# el resto de la escena, es una franja fija en vez del sprite exacto,
+	# porque el Minero camina de un lado a otro del túnel.
+	var minero_tap := _make_tap_zone(func(): _open_minero_overview_popup())
+	minero_tap.anchor_left = 0.0
+	minero_tap.anchor_top = 0.0
+	minero_tap.anchor_right = 1.0
+	minero_tap.anchor_bottom = 1.0
+	minero_tap.offset_left = SCENE_SHAFT_WIDTH
+	pit.add_child(minero_tap)
+
 	scene.add_child(pit)
 
 	return scene
@@ -1269,12 +1281,22 @@ func _build_floor_row(i: int) -> Control:
 
 	if is_automated:
 		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x, "base_y": miner_sprite.position.y})
+		# Un piso automatizado ya no muestra texto ni el botón "Cambiar
+		# potenciador" acá — antes cada uno de los 12 pisos podía sumar su
+		# propia fila de texto + botón, sobrecargando la pantalla. Ahora esa
+		# lista entera (piso + potenciador + "Cambiar") vive en un solo popup,
+		# al tocar al Minero en la escena de arriba (ver
+		# _open_minero_overview_popup) — acá solo queda la escena animada.
+		return row
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
 	# ilustrado. Antes empezaba en el 28% del ancho, así que se metía justo
 	# en la zona donde camina y pica el Minero (hasta ~176px) — la tarjeta
 	# semitransparente, oscura, le tapaba/opacaba las botas ahí. Ahora arranca
 	# después de toda esa zona, para no superponerse nunca con el personaje.
+	# Solo hace falta para pisos NO automatizados: son los únicos que todavía
+	# necesitan texto/botón siempre visibles (el progreso hacia el
+	# potenciador, y "Trabajar"/"Obtener potenciador").
 	var content := Control.new()
 	content.anchor_left = 0.5
 	content.anchor_right = 1.0
@@ -1310,21 +1332,6 @@ func _build_floor_row(i: int) -> Control:
 	# TODA la pantalla más ancha que los 420px fijos (se ve todo corrido/con scroll).
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	label.custom_minimum_size = Vector2(150, 0)
-
-	if f.get("automated", false):
-		var pot = f.get("potenciador")
-		if pot == null:
-			label.text = "Piso %d — produce %s/seg — sin potenciador instalado" % [i + 1, GameManager.format_number(f["production"])]
-		else:
-			label.text = "Piso %d — produce %s/seg — %s" % [i + 1, GameManager.format_number(f["production"]), GameManager.potenciador_label(pot)]
-		inner.add_child(label)
-		var change_btn := Button.new()
-		change_btn.text = "Cambiar potenciador"
-		change_btn.icon = ICON_SWAP
-		var idx4 := i
-		change_btn.pressed.connect(func(): _open_floor_popup(idx4))
-		inner.add_child(change_btn)
-		return row
 
 	var tap_level: int = int(f.get("tap_level", 0))
 	var threshold: int = GameManager.FLOOR_POTENCIADOR_THRESHOLD
@@ -1598,6 +1605,80 @@ func _open_floor_popup(floor_index: int) -> void:
 	_open_popup("Piso %d — Minero" % (floor_index + 1), func(container):
 		_fill_install_popup(container, "minero", floor_index)
 	)
+
+
+# Se abre al tocar al Minero en la escena de arriba (ver _build_collector_strip).
+# Antes cada piso automatizado mostraba su propio texto ("Piso N — produce...")
+# y botón "Cambiar potenciador" en la lista principal — con 12 pisos eso podía
+# ser 12 botones sueltos en pantalla. Ahora esa lista entera vive acá adentro,
+# y en la lista principal los pisos automatizados quedan solo con la escena
+# (el Minero picando), sin texto ni botón encima.
+func _open_minero_overview_popup() -> void:
+	_open_popup("Minero", func(container):
+		_fill_minero_overview_popup(container)
+	)
+
+
+func _fill_minero_overview_popup(container: VBoxContainer) -> void:
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	var header_icon := TextureRect.new()
+	header_icon.texture = ROLE_TEXTURES["minero"]
+	header_icon.custom_minimum_size = Vector2(40, 44)
+	header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header.add_child(header_icon)
+	var header_title := Label.new()
+	header_title.text = "Minero"
+	header_title.add_theme_font_size_override("font_size", 18)
+	header.add_child(header_title)
+	container.add_child(header)
+
+	var status_lbl := Label.new()
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	status_lbl.text = _minero_status_text()
+	container.add_child(status_lbl)
+
+	var buffs_text := _role_relevant_buffs_text("minero")
+	if buffs_text != "":
+		var buffs_lbl := Label.new()
+		buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		buffs_lbl.text = buffs_text
+		container.add_child(buffs_lbl)
+
+	container.add_child(HSeparator.new())
+
+	var found_any := false
+	for i in range(GameManager.floors.size()):
+		var f: Dictionary = GameManager.floors[i]
+		if not f.get("automated", false):
+			continue
+		found_any = true
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var pot = f.get("potenciador")
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "Piso %d — %s" % [i + 1, "sin potenciador" if pot == null else GameManager.potenciador_label(pot)]
+		row.add_child(lbl)
+
+		var change_btn := Button.new()
+		change_btn.text = "Cambiar"
+		change_btn.icon = ICON_SWAP
+		var idx := i
+		change_btn.pressed.connect(func(): _open_floor_popup(idx))
+		row.add_child(change_btn)
+
+		container.add_child(row)
+
+	if not found_any:
+		var empty_lbl := Label.new()
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		empty_lbl.text = "(todavía no automatizaste ningún piso — tocá 'Trabajar' en la lista de pisos para empezar)"
+		empty_lbl.modulate = Color(1, 1, 1, 0.6)
+		container.add_child(empty_lbl)
 
 
 func _open_role_popup(role_name: String) -> void:
