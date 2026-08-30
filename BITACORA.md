@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 29) — Pantalla completa de verdad: la mina se estira para llenar todo el alto disponible
+
+**Qué se hizo:**
+El usuario pidió específicamente "pantalla completa": que la mina ocupe todo el alto de la pantalla, con el menú inferior superpuesto abajo y todo lo demás (popups) por encima. Hasta ahora, aunque el HUD y la barra inferior ya eran fijos (partes 25-28), el contenido del medio (la escena del pozo + la lista de pisos) vivía adentro de una página con SU PROPIO scroll general, y la lista de pisos era, adentro de esa página, un segundo `ScrollContainer` con una altura fija de apenas 320px — quedaba una "cajita" chica de mina con un hueco vacío grande abajo antes de llegar a la barra de íconos. Se confirmó con capturas propias (mismo método de la parte 28: Godot + Xvfb corridos localmente) que ese hueco existía incluso después de arreglar el fondo invisible.
+
+Cambios:
+1. Se sacó el `ScrollContainer` que envolvía TODA la página — ahora el contenido (`root`) es hijo directo del `MarginContainer`, que ya lo estira a los cuatro bordes de la pantalla (menos el margen fijo).
+2. La lista de pisos (el único scroll que queda) ahora se estira (`size_flags_vertical = SIZE_EXPAND_FILL`) para ocupar TODO el alto que sobra dentro de `root`, en vez de una altura fija — así crece o se achica según cuánto midan los elementos fijos de arriba/abajo (escena del pozo, paneles de Ascensorista/Recolector si están visibles).
+3. De paso se encontró y corrigió un detalle relacionado: cuando Ascensorista/Recolector ya están automatizados, su panel se esconde pero el separador de arriba (una líne fina) seguía visible, dejando una tira de espacio en blanco con una línea suelta en el medio de la mina. Ahora el separador se esconde junto con el panel.
+
+Se verificaron ambos estados con capturas propias antes de subir el cambio: con varios pisos automatizados (la mina llena la pantalla de punta a punta, sin huecos) y con una partida nueva sin automatizar nada (los paneles "modo manual" de Ascensorista/Recolector se ven bien, sin superposiciones, y la mina se acomoda al espacio que queda).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_ui()`: saca el `ScrollContainer` de página completa, `root` pasa a ser hijo directo de `margin` con `size_flags_vertical = EXPAND_FILL`; `_build_floors_section()`: la lista de pisos usa `size_flags_vertical = EXPAND_FILL` en vez de una altura fija de 320px; nuevo `role_separators` — esconde el separador junto con el panel de Ascensorista/Recolector cuando están automatizados)
+
+**Cómo verificar:** la mina (escena del pozo + lista de pisos) debería ocupar todo el alto disponible de la pantalla, de punta a punta, sin un hueco vacío grande antes de la barra de íconos de abajo. El HUD de arriba y la barra de íconos de abajo siguen fijos, superpuestos.
+
+**Costo:** $0 (Godot + Xvfb corridos localmente en el entorno de la sesión, sin costo).
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+- Se verificó localmente (no solo por captura del usuario) antes de subir, incluyendo el estado de partida nueva (sin automatizar nada) para no romper ese caso.
+
 ## [2026-08-30] Fase 6 (parte 28) — Encontrado y corregido el bug real: el fondo de la mina tenía 0px de ancho
 
 **Qué se hizo:**

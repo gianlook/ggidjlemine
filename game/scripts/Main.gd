@@ -190,6 +190,11 @@ var role_action_buttons: Dictionary = {}
 # "Cambiar potenciador" (ver _build_collector_strip).
 var role_panels: Dictionary = {}
 
+# El separador que va justo antes de cada panel de rol — se esconde junto con
+# el panel cuando el rol está automatizado, para que no quede un tramo de
+# espacio en blanco con una línea suelta ahí (ver _refresh_single_role_panel).
+var role_separators: Dictionary = {}
+
 var floors_container: VBoxContainer
 var floors_stack: Control
 var elevator_sprite: TextureRect
@@ -471,20 +476,19 @@ func _build_ui() -> void:
 	# popups para que esos sigan por encima si llegaran a superponerse.
 	add_child(_build_top_bar())
 
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# Nunca debe aparecer una barra de scroll horizontal: si algún contenido
-	# llegara a pedir más ancho del disponible (un texto largo, un botón sin
-	# clip_text, etc.), esto lo obliga a encogerse/ajustarse en vez de
-	# empujar la página hacia los costados. El scroll vertical (para los
-	# pisos de la mina) sigue funcionando normal.
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	margin.add_child(scroll)
-
+	# Antes esto era una página entera adentro de un ScrollContainer (con la
+	# lista de pisos siendo, adentro, OTRO ScrollContainer de altura fija de
+	# 320px) — quedaba una cajita chica de mina con un hueco vacío enorme
+	# debajo, antes de llegar a la barra de abajo. Ahora `root` es hijo
+	# directo de `margin` (que ya lo estira a toda la pantalla, como
+	# cualquier Container) y es la lista de pisos, más abajo, la que se
+	# estira para ocupar TODO el espacio vertical que sobra — así la mina
+	# ocupa de punta a punta, con un solo scroll (el de los pisos), no dos.
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(root)
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(root)
 
 	# Espaciador del alto exacto de la franja fija de arriba (ver
 	# _build_top_bar) — sin esto, lo primero del contenido scrolleable
@@ -515,7 +519,9 @@ func _build_ui() -> void:
 	root.add_child(_build_floors_section())
 
 	for role_name in SINGLE_ROLE_ORDER:
-		root.add_child(HSeparator.new())
+		var role_sep := HSeparator.new()
+		role_separators[role_name] = role_sep
+		root.add_child(role_sep)
 		root.add_child(_build_role_panel(role_name))
 
 	# Espaciador al final del contenido scrolleable, del mismo alto que la
@@ -933,7 +939,12 @@ func _build_collector_strip() -> Control:
 
 func _build_floors_section() -> ScrollContainer:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 320)
+	# Antes tenía una altura fija (320px) — quedaba como una cajita chica de
+	# mina con un hueco vacío grande debajo antes de la barra inferior. Ahora
+	# se estira para ocupar TODO el alto que sobra dentro de `root` (el resto
+	# son elementos de tamaño fijo: escena del pozo, paneles de rol si están
+	# visibles) — así la mina llena la pantalla de punta a punta.
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 	# Los 30 pisos entran siempre (ya no hace falta la "ventana" de rendimiento
@@ -1122,9 +1133,14 @@ func _refresh_single_role_panel(role_name: String) -> void:
 		# y el "Cambiar potenciador" viven adentro del popup, que ahora se
 		# abre tocando al personaje mismo en la escena de arriba (ver
 		# _build_collector_strip), no desde acá. Se oculta el panel entero
-		# en vez de solo el texto para no dejar una casilla vacía.
+		# en vez de solo el texto para no dejar una casilla vacía. El
+		# separador de arriba se esconde junto con el panel — si no, quedaba
+		# una línea suelta con espacio en blanco alrededor, achicando sin
+		# necesidad el alto real que le toca a la mina (ver
+		# _build_floors_section, que ahora se estira a pantalla completa).
 		status.text = _role_automated_status_text(role_name)
 		wrap.visible = false
+		role_separators[role_name].visible = false
 		return
 
 	# En modo manual sí hace falta ver este panel: es el único lugar con el
@@ -1133,6 +1149,7 @@ func _refresh_single_role_panel(role_name: String) -> void:
 	# distinto, y "Trabajar" es la acción principal, así que se queda a la
 	# vista en vez de escondida detrás de un toque al personaje).
 	wrap.visible = true
+	role_separators[role_name].visible = true
 	var tap_level: int = int(role.get("tap_level", 0))
 	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
 
