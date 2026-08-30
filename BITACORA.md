@@ -15,6 +15,24 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 17) — Se reintenta "Ver anuncio" en la fila de íconos (sin el toggle riesgoso)
+
+**Qué se hizo:**
+De los dos cambios revertidos en la parte 16, se reintentó solo el que resultó ser inofensivo: "Ver anuncio" (ícono de play) se movió de su propia fila, arriba de todo, a la misma fila que Prestigio/Mina/Continentes — ahora son 4 íconos juntos, del mismo tamaño, agrupados al centro. El detalle ("x2 ganancia 30 min" o cuánto falta si ya está activo) sigue en el tooltip, como ya estaba.
+
+El otro cambio de la parte 15 (ocultar el texto del Minero hasta tocarlo) **no** se reintentó todavía — quedó pendiente a propósito, porque su implementación anterior usaba `gui_input` con una expresión booleana combinada (`and`/`or` con inferencia de tipo `:=`) que fue la causa real y confirmada del cuelgue: Godot exportó el juego "con éxito" pero el script tenía un error de sintaxis que impedía que cargara nada. Antes de reintentarlo hace falta un patrón más simple y ya probado (por ejemplo un botón normal, o un `if` explícito en vez de la expresión combinada).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ad_boost_button` se creó dentro de `utility_row`, como primer ícono, en vez de en su propia fila con `root.add_child()`)
+
+**Cómo verificar:** arriba deberían verse los 4 íconos (play, cristal, flechas, globo) juntos en una sola fila, del mismo tamaño. El texto del Minero sigue siempre visible (sin cambios ahí todavía). Se revisó además el log del job de GitHub Actions (no solo si terminó "success") para confirmar que no aparece ningún "SCRIPT ERROR"/"Parse error" antes de avisar que ya se puede probar.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Sigue pendiente ocultar el texto del Minero hasta tocarlo — se retomará con un patrón más seguro cuando el usuario lo vuelva a pedir.
+- Lección que queda anotada para todo el proyecto: la exportación headless de Godot **no falla** el job de CI aunque un script tenga un error de sintaxis — solo lo registra en el log y sigue empaquetando igual. De ahora en más, antes de avisar que un build está listo, hay que revisar el contenido del log del paso de exportación (no solo el resultado del job) buscando "SCRIPT ERROR" o "Parse error".
+
 ## [2026-08-30] Fase 6 (parte 16) — El juego dejó de cargar: se revierte el último cambio
 
 **Qué se hizo:**

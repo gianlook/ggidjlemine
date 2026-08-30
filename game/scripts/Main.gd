@@ -501,17 +501,6 @@ func _build_ui() -> void:
 
 	hud_wrap.add_child(hud)
 
-	# "Ver anuncio" ahora es solo el ícono de play (sin texto al lado) — el
-	# detalle ("x2 ganancia 30 min", o cuánto falta si ya está activo) queda
-	# en el tooltip (_refresh_labels lo actualiza) en vez de ocupar una fila
-	# entera de ancho completo.
-	ad_boost_button = Button.new()
-	ad_boost_button.icon = ICON_PLAY
-	ad_boost_button.custom_minimum_size = Vector2(46, 46)
-	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
-	root.add_child(ad_boost_button)
-
 	# Solo visible mientras hay un evento de temporada corriendo (ver
 	# GameManager.current_event()) — "aparece" durante esos días, en vez de
 	# ocupar lugar todo el año con algo que casi siempre está inactivo.
@@ -522,16 +511,25 @@ func _build_ui() -> void:
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
 
-	# Fila compacta: los 3 son solo ícono (sin texto), agrupados al centro —
-	# "Mina" también perdió el texto ("Mina: Carbón") a pedido del usuario,
-	# el nombre de la mina activa queda en el tooltip en vez de en el botón.
+	# Fila compacta: los 4 son solo ícono (sin texto), agrupados al centro —
+	# "Ver anuncio" se unió acá en vez de tener su propia fila arriba, y
+	# "Mina" también perdió el texto ("Mina: Carbón") a pedido del usuario;
+	# el nombre de la mina activa (y el detalle de "Ver anuncio") quedan en
+	# el tooltip en vez de en el botón.
 	var utility_row := HBoxContainer.new()
 	utility_row.add_theme_constant_override("separation", 10)
 	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	# Mismo tamaño fijo en los 3 (antes cada uno tenía el ancho/alto natural
+	# Mismo tamaño fijo en los 4 (antes cada uno tenía el ancho/alto natural
 	# de su propio ícono, que no es igual entre un diamante, unas flechas y
 	# un globo — por eso se veían un poco "chuecos", desalineados entre sí).
+	ad_boost_button = Button.new()
+	ad_boost_button.icon = ICON_PLAY
+	ad_boost_button.custom_minimum_size = Vector2(46, 46)
+	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
+	utility_row.add_child(ad_boost_button)
+
 	prestige_btn = Button.new()
 	prestige_btn.icon = ICON_CRYSTAL
 	prestige_btn.custom_minimum_size = Vector2(46, 46)
