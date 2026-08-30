@@ -143,6 +143,17 @@ const COLLECTOR_BOB_STEPS := 3.0            # pisadas por tramo (tramo más larg
 # ver el detalle real de cada piso al hacer scroll hasta ahí).
 const SCENE_SHAFT_WIDTH := 70.0
 const SCENE_PIT_HEIGHT := 150.0
+
+# Barra fija de arriba (ver _build_top_bar): el HUD de Dinero ya no es un
+# panel opaco aparte que empuja todo hacia abajo — ahora va superpuesto sobre
+# el mismo cielo exterior del Recolector (extendido hacia arriba), como una
+# sola franja fija de borde a borde. TOP_BAR_HUD_HEIGHT es el espacio de
+# arriba para el HUD; TOP_BAR_SKY_HEIGHT es el alto que ya tenía la franja
+# del Recolector (sin tocar).
+const TOP_BAR_HUD_HEIGHT := 56.0
+const TOP_BAR_SKY_HEIGHT := 84.0
+const TOP_BAR_HEIGHT := TOP_BAR_HUD_HEIGHT + TOP_BAR_SKY_HEIGHT
+
 const SCENE_ELEVATOR_BASE_SECONDS := 1.6
 const SCENE_ELEVATOR_MIN_SECONDS := 0.5
 const SCENE_ELEVATOR_MAX_SECONDS := 2.4
@@ -441,10 +452,21 @@ func _build_ui() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 48)
+	# Antes acá había 48px reservados para el HUD de Dinero, que era el primer
+	# elemento del contenido scrolleable. Ahora el HUD es una franja fija
+	# (ver _build_top_bar), así que no hace falta ningún margen arriba — el
+	# espacio para no quedar tapado por esa franja lo reserva un espaciador
+	# explícito, más abajo, adentro de `root`.
+	margin.add_theme_constant_override("margin_top", 0)
 	margin.add_theme_constant_override("margin_right", 20)
 	margin.add_theme_constant_override("margin_bottom", 20)
 	add_child(margin)
+
+	# Franja fija de arriba (HUD de Dinero superpuesto sobre el cielo del
+	# Recolector) — va DESPUÉS de `margin` para dibujarse encima del
+	# contenido scrolleable, y ANTES de no_ads_badge/bottom_bar_wrap/los
+	# popups para que esos sigan por encima si llegaran a superponerse.
+	add_child(_build_top_bar())
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -461,57 +483,13 @@ func _build_ui() -> void:
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(root)
 
-	# El cartel de entrada (imagen del banner) se sacó del todo — quedaba mal
-	# con el Dinero encima, apretado contra el arte de fondo. Ahora es un
-	# panel opaco simple con el HUD adentro, sin competir con ninguna imagen.
-	var hud_wrap := PanelContainer.new()
-	var hud_sb := StyleBoxFlat.new()
-	hud_sb.bg_color = Color(0.106, 0.09, 0.075)
-	hud_sb.corner_radius_top_left = 14
-	hud_sb.corner_radius_top_right = 14
-	hud_sb.corner_radius_bottom_left = 14
-	hud_sb.corner_radius_bottom_right = 14
-	hud_sb.content_margin_left = 16
-	hud_sb.content_margin_right = 16
-	hud_sb.content_margin_top = 10
-	hud_sb.content_margin_bottom = 10
-	hud_wrap.add_theme_stylebox_override("panel", hud_sb)
-	root.add_child(hud_wrap)
-
-	var hud := HBoxContainer.new()
-	hud.add_theme_constant_override("separation", 16)
-	# El ícono va en su propia fila (HBox) junto con el texto, no en el
-	# money_label directo — un Label no tiene una propiedad "icon" como los
-	# botones, así que se arma a mano con un TextureRect al lado.
-	var money_row := HBoxContainer.new()
-	money_row.add_theme_constant_override("separation", 6)
-	money_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var money_icon := TextureRect.new()
-	money_icon.texture = ICON_MONEY
-	money_icon.custom_minimum_size = Vector2(22, 22)
-	money_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	money_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	money_row.add_child(money_icon)
-	money_label = Label.new()
-	money_label.text = "Dinero: 0"
-	money_label.add_theme_font_size_override("font_size", 20)
-	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	money_label.clip_text = true
-	money_row.add_child(money_label)
-	rate_label = Label.new()
-	rate_label.text = "modo manual"
-	rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rate_label.clip_text = true
-	hud.add_child(money_row)
-	hud.add_child(rate_label)
-
-	var almacen_btn := Button.new()
-	almacen_btn.icon = ICON_BACKPACK
-	almacen_btn.tooltip_text = "Almacén de potenciadores"
-	almacen_btn.pressed.connect(func(): _open_general_popup())
-	hud.add_child(almacen_btn)
-
-	hud_wrap.add_child(hud)
+	# Espaciador del alto exacto de la franja fija de arriba (ver
+	# _build_top_bar) — sin esto, lo primero del contenido scrolleable
+	# quedaría dibujado debajo del HUD/cielo fijo en vez de empezar después.
+	# Mismo truco que ya usamos abajo con la barra de íconos (bottom_bar_wrap).
+	var top_spacer := Control.new()
+	top_spacer.custom_minimum_size = Vector2(0, TOP_BAR_HEIGHT)
+	root.add_child(top_spacer)
 
 	# Solo visible mientras hay un evento de temporada corriendo (ver
 	# GameManager.current_event()) — "aparece" durante esos días, en vez de
@@ -626,6 +604,8 @@ func _build_ui() -> void:
 	# Control simple, no un Container) con un rect fijo por offsets — igual
 	# que elevator_mini_icon/elevator_status_label más abajo — para que no
 	# scrollee con el resto ni un Container le imponga otro tamaño/posición.
+	# Justo debajo de la franja fija de arriba (ver _build_top_bar), para no
+	# superponerse con el HUD de Dinero ni con el Recolector.
 	# Se agrega ANTES del popup layer para que un popup abierto la tape (no
 	# tendría sentido poder tocarla con un popup encima).
 	no_ads_badge = Button.new()
@@ -638,9 +618,9 @@ func _build_ui() -> void:
 	no_ads_badge.anchor_top = 0.0
 	no_ads_badge.anchor_bottom = 0.0
 	no_ads_badge.offset_left = 14
-	no_ads_badge.offset_top = 52
+	no_ads_badge.offset_top = TOP_BAR_HEIGHT + 8
 	no_ads_badge.offset_right = 14 + 110
-	no_ads_badge.offset_bottom = 52 + 34
+	no_ads_badge.offset_bottom = TOP_BAR_HEIGHT + 8 + 34
 	no_ads_badge.pressed.connect(func(): _open_remove_ads_popup())
 	add_child(no_ads_badge)
 
@@ -723,30 +703,87 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	return wrap
 
 
-# Escena fija (no scrollea) con los 3 personajes trabajando a la vez, para
-# que se vea el recorrido completo del material de un vistazo sin tener que
-# buscar dónde quedó cada uno: el Recolector arriba entregando al almacén,
-# y abajo un pozo chico donde el Ascensorista sube y baja por la izquierda
-# mientras el Minero pica en su propio túnel a la derecha.
-func _build_collector_strip() -> Control:
-	var scene := VBoxContainer.new()
-	scene.add_theme_constant_override("separation", 0)
+# Franja fija de arriba (no scrollea): el cielo exterior del Recolector,
+# extendido hacia arriba, con el HUD de Dinero superpuesto encima — en vez de
+# un panel opaco aparte (el viejo hud_wrap) que empujaba el resto de la
+# pantalla hacia abajo. La mitad de abajo (el Recolector, el envase, el
+# indicador del Ascensorista) es exactamente lo que antes vivía en la
+# "superficie" de _build_collector_strip, solo corrida hacia abajo para
+# dejarle lugar al HUD arriba.
+func _build_top_bar() -> Control:
+	var top_bar := Control.new()
+	top_bar.anchor_left = 0.0
+	top_bar.anchor_right = 1.0
+	top_bar.anchor_top = 0.0
+	top_bar.anchor_bottom = 0.0
+	top_bar.offset_left = 20.0
+	top_bar.offset_right = -20.0
+	top_bar.offset_top = 0.0
+	top_bar.offset_bottom = TOP_BAR_HEIGHT
+	top_bar.clip_contents = true
 
-	# ---- Superficie: el Recolector va y viene entregando al almacén ----
-	var surface := Control.new()
-	surface.custom_minimum_size = Vector2(0, 84)
-	surface.clip_contents = true
+	# Antes era un color plano — el Recolector está afuera de la mina (lleva
+	# el material hasta el almacén, donde se vende), así que usa el mismo
+	# fondo exterior que su panel (ver ROLE_PANEL_BG), estirado para cubrir
+	# toda la franja, HUD incluido.
+	var bg := TextureRect.new()
+	bg.texture = ROLE_PANEL_BG["recolector"]
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_bar.add_child(bg)
 
-	# Antes era un color plano — el Recolector está afuera de la mina
-	# (lleva el material hasta el almacén, donde se vende), así que ahora
-	# tiene el mismo fondo exterior que su panel de abajo (ver ROLE_PANEL_BG).
-	var surface_bg := TextureRect.new()
-	surface_bg.texture = ROLE_PANEL_BG["recolector"]
-	surface_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	surface_bg.stretch_mode = TextureRect.STRETCH_SCALE
-	surface_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	surface.add_child(surface_bg)
+	# ---- HUD de Dinero, superpuesto arriba de todo ----
+	# Un velo semi-transparente (no un panel opaco) detrás del texto, para
+	# que se note que está superpuesto al cielo y no lo tape del todo.
+	var hud_scrim := ColorRect.new()
+	hud_scrim.color = Color(0.06, 0.05, 0.04, 0.55)
+	hud_scrim.anchor_right = 1.0
+	hud_scrim.offset_bottom = TOP_BAR_HUD_HEIGHT
+	top_bar.add_child(hud_scrim)
 
+	var hud := HBoxContainer.new()
+	hud.add_theme_constant_override("separation", 16)
+	hud.anchor_right = 1.0
+	hud.offset_left = 14.0
+	hud.offset_right = -14.0
+	hud.offset_top = 8.0
+	hud.offset_bottom = TOP_BAR_HUD_HEIGHT - 8.0
+
+	# El ícono va en su propia fila (HBox) junto con el texto, no en el
+	# money_label directo — un Label no tiene una propiedad "icon" como los
+	# botones, así que se arma a mano con un TextureRect al lado.
+	var money_row := HBoxContainer.new()
+	money_row.add_theme_constant_override("separation", 6)
+	money_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var money_icon := TextureRect.new()
+	money_icon.texture = ICON_MONEY
+	money_icon.custom_minimum_size = Vector2(22, 22)
+	money_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	money_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	money_row.add_child(money_icon)
+	money_label = Label.new()
+	money_label.text = "Dinero: 0"
+	money_label.add_theme_font_size_override("font_size", 20)
+	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	money_label.clip_text = true
+	money_row.add_child(money_label)
+	rate_label = Label.new()
+	rate_label.text = "modo manual"
+	rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rate_label.clip_text = true
+	hud.add_child(money_row)
+	hud.add_child(rate_label)
+
+	var almacen_btn := Button.new()
+	almacen_btn.icon = ICON_BACKPACK
+	almacen_btn.tooltip_text = "Almacén de potenciadores"
+	almacen_btn.pressed.connect(func(): _open_general_popup())
+	hud.add_child(almacen_btn)
+
+	top_bar.add_child(hud)
+
+	# ---- El Recolector, en la mitad de abajo de esta misma franja ----
 	# El "envase" donde el Ascensorista deja el material al llegar arriba, y
 	# de donde el Recolector lo levanta para arrancar su viaje — la otra
 	# punta del mismo envase que aparece abajo, en el pozo y en cada piso.
@@ -755,16 +792,16 @@ func _build_collector_strip() -> Control:
 	crate_icon.custom_minimum_size = Vector2(22, 22)
 	crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	crate_icon.position = Vector2(2, 2)
-	surface.add_child(crate_icon)
+	crate_icon.position = Vector2(2, 2 + TOP_BAR_HUD_HEIGHT)
+	top_bar.add_child(crate_icon)
 
 	collector_sprite = TextureRect.new()
 	collector_sprite.texture = TEX_RECOLECTOR
 	collector_sprite.custom_minimum_size = COLLECTOR_SPRITE_SIZE
 	collector_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	collector_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	collector_sprite.position = Vector2(0, 4)
-	surface.add_child(collector_sprite)
+	collector_sprite.position = Vector2(0, 4 + TOP_BAR_HUD_HEIGHT)
+	top_bar.add_child(collector_sprite)
 
 	# Indicador del Ascensorista SIEMPRE visible: aparte del pozo de abajo
 	# (que muestra su ida y vuelta real), esto confirma con texto en qué
@@ -777,9 +814,9 @@ func _build_collector_strip() -> Control:
 	elevator_mini_icon.anchor_right = 1.0
 	elevator_mini_icon.offset_left = -138
 	elevator_mini_icon.offset_right = -102
-	elevator_mini_icon.offset_top = 8
-	elevator_mini_icon.offset_bottom = 47
-	surface.add_child(elevator_mini_icon)
+	elevator_mini_icon.offset_top = 8 + TOP_BAR_HUD_HEIGHT
+	elevator_mini_icon.offset_bottom = 47 + TOP_BAR_HUD_HEIGHT
+	top_bar.add_child(elevator_mini_icon)
 
 	elevator_status_label = Label.new()
 	elevator_status_label.text = "Piso 1/%d" % GameManager.NUM_FLOORS
@@ -789,19 +826,30 @@ func _build_collector_strip() -> Control:
 	elevator_status_label.anchor_right = 1.0
 	elevator_status_label.offset_left = -96
 	elevator_status_label.offset_right = -6
-	elevator_status_label.offset_top = 20
-	elevator_status_label.offset_bottom = 60
-	surface.add_child(elevator_status_label)
+	elevator_status_label.offset_top = 20 + TOP_BAR_HUD_HEIGHT
+	elevator_status_label.offset_bottom = 60 + TOP_BAR_HUD_HEIGHT
+	top_bar.add_child(elevator_status_label)
 
-	# Toda esta franja (el Recolector) es tocable — abre su popup de
-	# "Cambiar potenciador" (con la opción de comprar más ahí mismo), en vez
-	# de un botón aparte más abajo que quedaba desconectado del personaje.
+	# Toda la mitad de abajo (el Recolector) es tocable — abre su popup de
+	# "Cambiar potenciador" (con la opción de comprar más ahí mismo). No
+	# incluye la franja del HUD de arriba, para no robarle el toque al botón
+	# del almacén (🎒).
 	var recolector_tap := _make_tap_zone(func(): _open_role_popup("recolector"))
-	recolector_tap.set_anchors_preset(Control.PRESET_FULL_RECT)
-	surface.add_child(recolector_tap)
+	recolector_tap.anchor_left = 0.0
+	recolector_tap.anchor_right = 1.0
+	recolector_tap.anchor_top = 0.0
+	recolector_tap.anchor_bottom = 0.0
+	recolector_tap.offset_top = TOP_BAR_HUD_HEIGHT
+	recolector_tap.offset_bottom = TOP_BAR_HEIGHT
+	top_bar.add_child(recolector_tap)
 
-	scene.add_child(surface)
+	return top_bar
 
+
+# Escena fija (no scrollea) con el Ascensorista y el Minero trabajando a la
+# vez — el Recolector ya no vive acá, se mudó a la franja fija de arriba
+# junto con el HUD (ver _build_top_bar).
+func _build_collector_strip() -> Control:
 	# ---- Pozo: el Ascensorista sube y baja por la izquierda, el Minero
 	# pica en su propio túnel a la derecha — siempre visible, sin scroll. ----
 	var pit := Control.new()
@@ -878,9 +926,7 @@ func _build_collector_strip() -> Control:
 	minero_tap.offset_left = SCENE_SHAFT_WIDTH
 	pit.add_child(minero_tap)
 
-	scene.add_child(pit)
-
-	return scene
+	return pit
 
 
 func _build_floors_section() -> ScrollContainer:

@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 25) — Pantalla de borde a borde: el HUD de Dinero va superpuesto sobre el cielo
+
+**Qué se hizo:**
+El usuario pidió que el juego se vea de borde a borde: que el panel de "Dinero" (que antes era una barra opaca separada, arriba de todo) vaya superpuesto sobre la escena en vez de empujarla hacia abajo, extendiendo el cielo del Recolector hacia arriba para que el HUD quede dibujado encima de ese fondo. Le presenté un plan de 5 pasos antes de tocar nada; con el "dale, seguí" se implementó tal cual:
+
+1. Se sacó el margen fijo de 48px que había arriba de todo el contenido.
+2. El panel de Dinero dejó de ser parte de la lista que hace scroll.
+3. Se extendió el fondo del cielo del Recolector hacia arriba (de 84px a ~140px de alto).
+4. El HUD de Dinero ahora se dibuja encima de ese cielo extendido, con un velo semi-transparente detrás del texto (no un panel opaco) — se nota que está superpuesto, no tapando el arte.
+5. Se agregó un espaciador al principio del contenido que hace scroll, para que no quede tapado por esta franja fija.
+
+En la práctica, la vieja "superficie" del Recolector (que ya vivía dentro de `_build_collector_strip`) se convirtió en una franja fija nueva (`_build_top_bar`, hijo directo de la raíz, no del contenido con scroll) — el Recolector, su envase y el indicador del Ascensorista quedaron en la misma posición relativa que tenían, solo corridos hacia abajo para dejarle lugar al HUD arriba. La insignia "NO ADS" se movió un poco más abajo para no chocar con la franja nueva, más alta que antes.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (nuevas constantes `TOP_BAR_HUD_HEIGHT`/`TOP_BAR_SKY_HEIGHT`/`TOP_BAR_HEIGHT`; nueva `_build_top_bar()`; `_build_collector_strip()` ya no arma la "superficie" del Recolector, solo el pozo; `_build_ui()`: `margin_top` a 0, agrega `_build_top_bar()` y un espaciador al principio de `root`; `no_ads_badge` reposicionada debajo de la franja nueva)
+
+**Cómo verificar:** el juego debería verse de borde a borde arriba — el cielo del Recolector llega hasta el borde superior de la pantalla, con "Dinero: ..." y el botón del almacén (🎒) flotando encima de ese fondo, no en una barra opaca aparte. El resto (Ascensorista, Minero, pisos, panel de abajo) debería seguir igual, solo empezando un poco más abajo.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- El estiramiento vertical del SVG del cielo (`exterior_panel_bg.svg`) puede verse un poco distinto ahora que cubre casi el doble de alto — si se ve raro, se puede ajustar el degradado o alargar el SVG en vez de solo estirarlo.
+- Se revisó el log completo del job de exportación antes de avisar que el build está listo.
+
 ## [2026-08-30] Fase 6 (parte 24) — El Minero también: tocarlo abre un popup con la lista de sus pisos
 
 **Qué se hizo:**
