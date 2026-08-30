@@ -15,6 +15,24 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-30] Fase 6 (parte 18) — Barra de íconos abajo de la pantalla + panel del Minero se achica al cambiar potenciador
+
+**Qué se hizo:**
+
+**1. La barra de íconos (Ver anuncio/Prestigio/Mina/Continentes) bajó al fondo de la pantalla.** Antes estaba pegada arriba de todo, lejos del pulgar en un celular sostenido con una mano. Ahora es una barra fija, pegada abajo, que no se mueve aunque se haga scroll — el usuario la tiene siempre a mano, sin tener que volver arriba. Se agregó también un espacio en blanco al final de la lista de pisos para que el último piso no quede tapado detrás de esta barra nueva al hacer scroll hasta el fondo.
+
+**2. El panel del Minero ("Minero — X/Y pisos automatizados...") se achica al tocar "Cambiar potenciador" de cualquier piso.** El texto de estado se oculta mientras ese popup está abierto (deja solo el ícono + el título "Minero", más chico) y vuelve a aparecer completo al cerrar el popup. A diferencia del intento anterior que rompió el juego (parte 15), esto se implementó con el mismo patrón simple y ya probado en el resto del juego: una asignación directa a `.visible` en el momento exacto de abrir/cerrar el popup — sin `gui_input` ni expresiones booleanas combinadas.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (nueva `BOTTOM_BAR_HEIGHT`; la fila de íconos pasó de `root` a un `bottom_bar_wrap` fijo, hijo directo de `self`, con espaciador al final de `root`; `_open_floor_popup()`/`_close_popup()` ocultan/muestran `role_status_labels["minero"]`)
+
+**Cómo verificar:** los 4 íconos deberían verse ahora pegados abajo de la pantalla, fijos aunque se haga scroll. Al tocar "Cambiar potenciador" en cualquier piso del Minero, el panel de arriba debería achicarse (perder el texto de "X/Y pisos automatizados"), y volver a su tamaño normal al cerrar el popup con "Cerrar".
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Se revisó el log completo del job de exportación (no solo el resultado del job) antes de avisar que el build está listo, siguiendo la lección de la parte 16.
+
 ## [2026-08-30] Fase 6 (parte 17) — Se reintenta "Ver anuncio" en la fila de íconos (sin el toggle riesgoso)
 
 **Qué se hizo:**

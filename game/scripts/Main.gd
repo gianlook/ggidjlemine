@@ -86,6 +86,13 @@ const ICON_MONEY := preload("res://assets/icons/money.svg")
 const ICON_GLOBE := preload("res://assets/icons/globe.svg")
 const ICON_PLAY := preload("res://assets/icons/play.svg")
 
+# Barra fija de íconos (Ver anuncio/Prestigio/Mina/Continentes), pegada abajo
+# de la pantalla en vez de arriba de todo — el pulgar la alcanza sin estirarse,
+# y no se pierde de vista al hacer scroll. Alto total del panel (usado tanto
+# para dibujarlo como para reservarle el mismo espacio abajo del contenido
+# scrolleable, así el último piso no queda tapado detrás).
+const BOTTOM_BAR_HEIGHT := 74.0
+
 # ---------- Fondos temáticos de cada panel de rol (Fase 6) ----------
 # Antes cada panel (Minero/Ascensorista/Recolector) era un rectángulo vacío,
 # sin nada de fondo — a pedido del usuario, cada uno tiene ahora su propia
@@ -511,11 +518,53 @@ func _build_ui() -> void:
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
 
-	# Fila compacta: los 4 son solo ícono (sin texto), agrupados al centro —
-	# "Ver anuncio" se unió acá en vez de tener su propia fila arriba, y
-	# "Mina" también perdió el texto ("Mina: Carbón") a pedido del usuario;
-	# el nombre de la mina activa (y el detalle de "Ver anuncio") quedan en
-	# el tooltip en vez de en el botón.
+	root.add_child(HSeparator.new())
+	root.add_child(_build_role_panel("minero"))
+	root.add_child(_build_collector_strip())
+	root.add_child(_build_floors_section())
+
+	for role_name in SINGLE_ROLE_ORDER:
+		root.add_child(HSeparator.new())
+		root.add_child(_build_role_panel(role_name))
+
+	# Espaciador al final del contenido scrolleable, del mismo alto que la
+	# barra fija de íconos de abajo (ver más abajo) — sin esto, el último piso
+	# de la lista quedaría parcialmente tapado detrás de la barra al hacer
+	# scroll hasta el fondo.
+	var bottom_spacer := Control.new()
+	bottom_spacer.custom_minimum_size = Vector2(0, BOTTOM_BAR_HEIGHT)
+	root.add_child(bottom_spacer)
+
+	# Barra fija de íconos (Ver anuncio/Prestigio/Mina/Continentes), pegada
+	# abajo de la pantalla — antes era una fila más adentro del contenido
+	# scrolleable, arriba de todo, lejos del pulgar. Va como hijo directo de
+	# la raíz (`self`), no de `root`/`scroll`, con un rect fijo por offsets —
+	# igual que no_ads_badge más abajo — para que no scrollee con el resto.
+	var bottom_bar_wrap := PanelContainer.new()
+	var bottom_bar_sb := StyleBoxFlat.new()
+	bottom_bar_sb.bg_color = Color(0.106, 0.09, 0.075)
+	bottom_bar_sb.corner_radius_top_left = 14
+	bottom_bar_sb.corner_radius_top_right = 14
+	bottom_bar_sb.corner_radius_bottom_left = 14
+	bottom_bar_sb.corner_radius_bottom_right = 14
+	bottom_bar_sb.content_margin_top = 10
+	bottom_bar_sb.content_margin_bottom = 10
+	bottom_bar_wrap.add_theme_stylebox_override("panel", bottom_bar_sb)
+	bottom_bar_wrap.anchor_left = 0.0
+	bottom_bar_wrap.anchor_right = 1.0
+	bottom_bar_wrap.anchor_top = 1.0
+	bottom_bar_wrap.anchor_bottom = 1.0
+	bottom_bar_wrap.offset_left = 20
+	bottom_bar_wrap.offset_right = -20
+	bottom_bar_wrap.offset_bottom = -16
+	bottom_bar_wrap.offset_top = -16 - BOTTOM_BAR_HEIGHT
+	add_child(bottom_bar_wrap)
+
+	# Los 4 son solo ícono (sin texto), agrupados al centro — "Ver anuncio"
+	# comparte fila con Prestigio/Mina/Continentes, y "Mina" también perdió
+	# el texto ("Mina: Carbón") a pedido del usuario; el nombre de la mina
+	# activa (y el detalle de "Ver anuncio") quedan en el tooltip en vez de
+	# en el botón.
 	var utility_row := HBoxContainer.new()
 	utility_row.add_theme_constant_override("separation", 10)
 	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -558,16 +607,7 @@ func _build_ui() -> void:
 	continents_button.pressed.connect(func(): _open_continents_popup())
 	utility_row.add_child(continents_button)
 
-	root.add_child(utility_row)
-
-	root.add_child(HSeparator.new())
-	root.add_child(_build_role_panel("minero"))
-	root.add_child(_build_collector_strip())
-	root.add_child(_build_floors_section())
-
-	for role_name in SINGLE_ROLE_ORDER:
-		root.add_child(HSeparator.new())
-		root.add_child(_build_role_panel(role_name))
+	bottom_bar_wrap.add_child(utility_row)
 
 	# Insignia flotante "NO ADS", fija en la esquina superior izquierda de la
 	# pantalla — no se mueve si el usuario hace scroll hacia abajo, a
@@ -1491,9 +1531,19 @@ func _refresh_open_popup() -> void:
 func _close_popup() -> void:
 	popup_layer.visible = false
 	_current_popup_open = Callable()
+	# Si se había achicado el panel del Minero (ver _open_floor_popup), vuelve
+	# a su tamaño normal al cerrar cualquier popup — asignar visible = true de
+	# nuevo no hace nada si ya estaba visible, así que no hace falta saber acá
+	# qué popup era.
+	role_status_labels["minero"].visible = true
 
 
 func _open_floor_popup(floor_index: int) -> void:
+	# El texto de estado del Minero ("X/Y pisos automatizados...") se oculta
+	# mientras el popup de "Cambiar potenciador" está abierto, para que el
+	# panel de arriba ocupe menos alto de pantalla — vuelve a aparecer solo
+	# al cerrar el popup (ver _close_popup).
+	role_status_labels["minero"].visible = false
 	_open_popup("Piso %d — Minero" % (floor_index + 1), func(container):
 		_fill_install_popup(container, "minero", floor_index)
 	)
