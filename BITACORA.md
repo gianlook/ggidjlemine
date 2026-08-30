@@ -15,7 +15,30 @@ Formato de cada entrada:
 
 ---
 
-## [2026-08-30] Fase 6 (parte 9) — La tarjeta de texto también tapaba al Minero (la causa real)
+## [2026-08-30] Fase 6 (parte 10) — La nube en los pies era el propio sprite del Minero + rediseño del menú de arriba
+
+**Qué se hizo:**
+El usuario mandó otra captura: el arreglo de la tarjeta de texto no alcanzó, seguía viéndose una "nube de tierra" en los pies. Esta vez la causa NO estaba en `Main.gd` sino en el propio dibujo del Minero (`game/assets/characters/minero.svg`): tenía dos formas de "sombra de piso" dibujadas al fondo de toda la imagen, del mismo color casi negro que las botas — a esta escala tan chica (74×81px), botas + sombra se fundían en un solo borrón oscuro indistinguible. Se sacaron esas dos formas (el suelo real ya lo pone el fondo de cada piso, no hacía falta que el personaje trajera el suyo propio) y se le agregó a cada bota una franja de suela en un tono más claro, para que ahora se lean claramente como botas.
+
+De paso, se hicieron los cambios de menú que pidió el usuario:
+- **Dinero** ahora tiene un ícono de billete verde al lado, en vez de ser solo texto.
+- **"Continentes"** cambió su ícono (antes usaba por error el mismo cristal de Prestigio) por uno de globo terráqueo.
+- **"Ver anuncio"** cambió su ícono de televisor por uno de botón de play (video).
+- **"Quitar anuncios"** dejó de ser una fila de botón de ancho completo — ahora es una insignia flotante chica, fija en la esquina superior izquierda de la pantalla (no se mueve al hacer scroll), con el texto "NO ADS". Tocarla abre el mismo popup de siempre explicando el pago único de $20.
+- **"Minijuego"** dejó de ser un botón aparte arriba de todo — ahora vive adentro del popup de "Continentes", y solo aparece ahí cuando el jugador ya desbloqueó las 5 minas de un continente y hay un continente siguiente al que aplicarle el minijuego (con un solo continente todavía no aparece; queda listo para cuando se agregue el segundo).
+
+**Archivos afectados:**
+- `game/assets/characters/minero.svg` (sacadas las 2 formas de sombra de piso; botas con suela de dos tonos)
+- `game/assets/icons/money.svg`, `globe.svg`, `play.svg` (nuevos)
+- `game/scripts/Main.gd` (ícono del Dinero, íconos de Continentes/Ver anuncio, insignia flotante "NO ADS" reemplaza el botón de ancho completo, "Minijuego" movido dentro de `_fill_continents_popup()`)
+
+**Cómo verificar:** el Minero debería verse con botas claras, sin ninguna mancha oscura debajo — en cualquier piso automatizado. Arriba: Dinero con billete verde, "Continentes" con globo, "Ver anuncio" con ícono de play, insignia "NO ADS" fija arriba a la izquierda, y "Minijuego" ya no aparece como botón suelto (solo dentro de Continentes, y solo si aplica).
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- Dos rondas de arreglos sobre el mismo síntoma buscaron la causa en `Main.gd` (capas por encima) antes de mirar el propio arte del personaje — para la próxima, con un problema visual persistente conviene revisar también el sprite en sí, no solo el layout que lo rodea.
+- El "desbloqueo real" de un continente 2 vía minijuego todavía no existe como tal (no hay continente 2 ni bloqueo a nivel de continente en GameManager) — la lógica ya queda preparada (se activa sola cuando se agregue), pero falta ese trabajo futuro. — La tarjeta de texto también tapaba al Minero (la causa real)
 
 **Qué se hizo:**
 El arreglo anterior (mover el resplandor de "piso automatizado" detrás del Minero) era real pero no era la única capa encima de él — el usuario mandó otra captura y seguía viéndose igual. Encontrada la segunda causa: la tarjeta semitransparente donde va el texto de cada piso ("Piso N — produce X/seg...") empezaba en el 28% del ancho de la fila, y la zona donde el Minero camina y pica llega hasta ~176px — es decir, la tarjeta (oscura, semitransparente) se metía justo en esa zona y le opacaba/tapaba las botas, que además ya son oscuras y se pierden fácil contra un fondo oscuro encima. Se corrigió corriendo la tarjeta para que empiece recién después de toda la zona donde se mueve el Minero (50% del ancho en vez de 28%), así nunca más se superponen.

@@ -82,6 +82,9 @@ const ICON_POT_EFECTO := preload("res://assets/icons/pot_efecto.svg")
 const ICON_CRYSTAL := preload("res://assets/icons/crystal.svg")
 const ICON_CRATE := preload("res://assets/icons/crate.svg")
 const ICON_NO_ADS := preload("res://assets/icons/no_ads.svg")
+const ICON_MONEY := preload("res://assets/icons/money.svg")
+const ICON_GLOBE := preload("res://assets/icons/globe.svg")
+const ICON_PLAY := preload("res://assets/icons/play.svg")
 
 # ---------- Minijuego "Memoria de minerales" (Fase 6) ----------
 # Prueba de concepto del "portón" para desbloquear un continente — reutiliza
@@ -143,10 +146,9 @@ var banner_rect: TextureRect
 var prestige_btn: Button
 var mine_btn: Button
 var ad_boost_button: Button
-var remove_ads_button: Button
+var no_ads_badge: Button
 var event_button: Button
 var continents_button: Button
-var minigame_button: Button
 var buffs_label: Label
 
 var role_status_labels: Dictionary = {}
@@ -457,16 +459,29 @@ func _build_ui() -> void:
 	hud.anchor_bottom = 1.0
 	hud.offset_left = 16
 	hud.offset_right = -16
+	# El ícono va en su propia fila (HBox) junto con el texto, no en el
+	# money_label directo — un Label no tiene una propiedad "icon" como los
+	# botones, así que se arma a mano con un TextureRect al lado.
+	var money_row := HBoxContainer.new()
+	money_row.add_theme_constant_override("separation", 6)
+	money_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var money_icon := TextureRect.new()
+	money_icon.texture = ICON_MONEY
+	money_icon.custom_minimum_size = Vector2(22, 22)
+	money_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	money_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	money_row.add_child(money_icon)
 	money_label = Label.new()
 	money_label.text = "Dinero: 0"
 	money_label.add_theme_font_size_override("font_size", 20)
 	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	money_label.clip_text = true
+	money_row.add_child(money_label)
 	rate_label = Label.new()
 	rate_label.text = "modo manual"
 	rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rate_label.clip_text = true
-	hud.add_child(money_label)
+	hud.add_child(money_row)
 	hud.add_child(rate_label)
 
 	var almacen_btn := Button.new()
@@ -482,19 +497,14 @@ func _build_ui() -> void:
 	buffs_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	root.add_child(buffs_label)
 
+	# "Ver anuncio" ahora es un botón de "dar play" (ícono de video/play) en
+	# vez del televisor genérico — más claro de qué se trata de un vistazo.
 	ad_boost_button = Button.new()
 	ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
-	ad_boost_button.icon = ICON_TV
+	ad_boost_button.icon = ICON_PLAY
 	ad_boost_button.clip_text = true
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	root.add_child(ad_boost_button)
-
-	remove_ads_button = Button.new()
-	remove_ads_button.text = "Quitar anuncios ($20, compra única)"
-	remove_ads_button.icon = ICON_NO_ADS
-	remove_ads_button.clip_text = true
-	remove_ads_button.pressed.connect(func(): _open_remove_ads_popup())
-	root.add_child(remove_ads_button)
 
 	# Solo visible mientras hay un evento de temporada corriendo (ver
 	# GameManager.current_event()) — "aparece" durante esos días, en vez de
@@ -505,29 +515,6 @@ func _build_ui() -> void:
 	event_button.clip_text = true
 	event_button.pressed.connect(func(): _open_event_popup())
 	root.add_child(event_button)
-
-	# Fila compacta, mismo motivo que utility_row de arriba (Prestigio/Mina):
-	# menos filas de ancho completo, menos scroll de más.
-	var continents_row := HBoxContainer.new()
-	continents_row.add_theme_constant_override("separation", 10)
-
-	continents_button = Button.new()
-	continents_button.text = "Continentes"
-	continents_button.icon = ICON_CRYSTAL
-	continents_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	continents_button.clip_text = true
-	continents_button.pressed.connect(func(): _open_continents_popup())
-	continents_row.add_child(continents_button)
-
-	minigame_button = Button.new()
-	minigame_button.text = "Minijuego"
-	minigame_button.icon = ICON_POT_EFECTO
-	minigame_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	minigame_button.clip_text = true
-	minigame_button.pressed.connect(func(): _open_minigame_popup())
-	continents_row.add_child(minigame_button)
-
-	root.add_child(continents_row)
 
 	# Fila compacta (uno al lado del otro, no cada uno ocupando el ancho
 	# completo) — con el tema visual + la escena animada, la interfaz ya
@@ -552,6 +539,20 @@ func _build_ui() -> void:
 	mine_btn.pressed.connect(func(): _open_mine_popup())
 	utility_row.add_child(mine_btn)
 
+	# El ícono del globo terráqueo deja claro de un vistazo que es sobre
+	# progreso geográfico (minas agrupadas), no solo otro botón de texto —
+	# antes usaba el mismo ícono de cristal que Prestigio, que no tenía nada
+	# que ver. "Minijuego" ya no es un botón aparte: ahora vive adentro del
+	# popup de Continentes (ver _fill_continents_popup), y solo aparece ahí
+	# cuando de verdad hay algo que desbloquear con él.
+	continents_button = Button.new()
+	continents_button.text = "Continentes"
+	continents_button.icon = ICON_GLOBE
+	continents_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	continents_button.clip_text = true
+	continents_button.pressed.connect(func(): _open_continents_popup())
+	utility_row.add_child(continents_button)
+
 	root.add_child(utility_row)
 
 	root.add_child(HSeparator.new())
@@ -562,6 +563,31 @@ func _build_ui() -> void:
 	for role_name in SINGLE_ROLE_ORDER:
 		root.add_child(HSeparator.new())
 		root.add_child(_build_role_panel(role_name))
+
+	# Insignia flotante "NO ADS", fija en la esquina superior izquierda de la
+	# pantalla — no se mueve si el usuario hace scroll hacia abajo, a
+	# diferencia del viejo botón "Quitar anuncios" (que era una fila más,
+	# perdida entre las demás). Va como hijo directo de la raíz (`self`, un
+	# Control simple, no un Container) con un rect fijo por offsets — igual
+	# que elevator_mini_icon/elevator_status_label más abajo — para que no
+	# scrollee con el resto ni un Container le imponga otro tamaño/posición.
+	# Se agrega ANTES del popup layer para que un popup abierto la tape (no
+	# tendría sentido poder tocarla con un popup encima).
+	no_ads_badge = Button.new()
+	no_ads_badge.text = "NO ADS"
+	no_ads_badge.icon = ICON_NO_ADS
+	no_ads_badge.clip_text = true
+	no_ads_badge.add_theme_font_size_override("font_size", 12)
+	no_ads_badge.anchor_left = 0.0
+	no_ads_badge.anchor_right = 0.0
+	no_ads_badge.anchor_top = 0.0
+	no_ads_badge.anchor_bottom = 0.0
+	no_ads_badge.offset_left = 14
+	no_ads_badge.offset_top = 52
+	no_ads_badge.offset_right = 14 + 110
+	no_ads_badge.offset_bottom = 52 + 34
+	no_ads_badge.pressed.connect(func(): _open_remove_ads_popup())
+	add_child(no_ads_badge)
 
 	_build_popup_layer()
 	_build_fx_layer()
@@ -824,12 +850,11 @@ func _refresh_labels() -> void:
 		ad_boost_button.text = "Ver anuncio (simulado): x2 ganancia 30 min"
 		ad_boost_button.disabled = false
 
-	if GameManager.ads_removed:
-		remove_ads_button.text = "Anuncios desactivados (simulado)"
-		remove_ads_button.disabled = false
-	else:
-		remove_ads_button.text = "Quitar anuncios ($20, compra única)"
-		remove_ads_button.disabled = false
+	# Con la compra ya hecha no queda nada que ofrecer — se esconde la
+	# insignia en vez de dejarla ahí sin sentido (antes el botón de texto
+	# completo cambiaba a "Anuncios desactivados"; una insignia chica que ya
+	# no aplica es mejor sacarla del medio).
+	no_ads_badge.visible = not GameManager.ads_removed
 
 	var ev := GameManager.current_event()
 	event_button.visible = not ev.is_empty()
@@ -1619,6 +1644,28 @@ func _fill_continents_popup(container: VBoxContainer) -> void:
 			row.add_child(lbl)
 			row.add_child(btn)
 			container.add_child(row)
+
+		# Una vez desbloqueadas las 5 minas del continente, si hay un
+		# continente siguiente, acá aparece el acceso al minijuego que lo
+		# desbloquea — antes "Minijuego" era un botón aparte arriba de todo,
+		# visible siempre aunque no hubiera nada que desbloquear con él.
+		var continent_completed := true
+		for mine_index in continent["mine_indices"]:
+			if not GameManager.can_switch_to_mine(mine_index):
+				continent_completed = false
+				break
+
+		if continent_completed and c + 1 < GameManager.CONTINENTS.size():
+			var minigame_lbl := Label.new()
+			minigame_lbl.text = "¡Completaste las 5 minas! Jugá el minijuego para desbloquear el siguiente continente."
+			minigame_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			container.add_child(minigame_lbl)
+
+			var minigame_btn := Button.new()
+			minigame_btn.text = "Minijuego"
+			minigame_btn.icon = ICON_POT_EFECTO
+			minigame_btn.pressed.connect(func(): _open_minigame_popup())
+			container.add_child(minigame_btn)
 
 
 func _open_minigame_popup() -> void:

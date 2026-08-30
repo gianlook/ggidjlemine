@@ -10,8 +10,6 @@
       <stop offset="100%" stop-color="#a24f24"/>
     </linearGradient>
   </defs>
-  <path d="M0 430 L40 405 L85 425 L130 398 L175 420 L215 400 L260 424 L305 402 L350 422 L395 404 L420 418 L420 460 L0 460 Z" fill="#1c1712"/>
-  <path d="M0 444 L55 424 L110 442 L170 420 L230 444 L290 422 L350 442 L420 426 L420 460 L0 460 Z" fill="#14100d"/>
   <circle cx="210" cy="150" r="130" fill="url(#lampGlow)"/>
   <rect x="288" y="205" width="16" height="150" rx="8" transform="rotate(28 296 280)" fill="#3a2e22"/>
   <path d="M330 168 L392 128 L404 148 L342 190 Z" fill="#6b7178"/>
@@ -20,6 +18,8 @@
   <rect x="223" y="352" width="34" height="58" rx="12" fill="#241c15"/>
   <rect x="158" y="398" width="46" height="26" rx="10" fill="#14100d"/>
   <rect x="216" y="398" width="46" height="26" rx="10" fill="#14100d"/>
+  <rect x="158" y="416" width="46" height="9" rx="4.5" fill="#3a2e22"/>
+  <rect x="216" y="416" width="46" height="9" rx="4.5" fill="#3a2e22"/>
   <path d="M150 260 Q150 220 210 216 Q270 220 270 260 L276 350 Q270 372 210 372 Q150 372 144 350 Z" fill="url(#suitShade)"/>
   <path d="M150 260 Q150 220 210 216 Q212 220 212 260 L214 372 Q180 372 150 350 Z" fill="#c1622c" opacity="0.55"/>
   <path d="M178 224 L166 340" stroke="#3a2e22" stroke-width="7" stroke-linecap="round" fill="none"/>
