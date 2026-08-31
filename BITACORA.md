@@ -15,6 +15,39 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-31] Fase 6 (parte 38) — Pisos más bajos (caben 3.5+ a la vez), montaña de carbón, barra inferior a pantalla completa, conexión visual Ascensorista↔Recolector, y Mineros que escalan con el Nivel
+
+**Qué se hizo:**
+A pedido del usuario (mensaje con 5 pedidos, autorizó ejecutar directo sin plan previo):
+
+1. **Pisos más bajos (alto, no ancho):** `ROW_HEIGHT` bajó de 210 a 160 (el ancho de cada piso sigue ocupando toda la pantalla, sin cambios ahí). Antes entraban ~2 pisos completos en la vista; ahora entran 4 y una quinta fila asomando. El sprite del Minero se achicó a la misma escala (`MINER_SPRITE_SIZE`, de 74x81 a 56x62) para que no domine una fila más baja.
+2. **Montaña de carbón en los 30 pisos:** nueva silueta de montículo (con contorno oscuro para que se note incluso con el brillo dorado de "piso automatizado" encima) agregada a `floor_empty.svg` — el fondo compartido por los 30 pisos — justo donde el Minero camina y pica, para que se lea como que está escarbando un montículo de verdad y no parado sobre piso liso. También se bajó la intensidad del brillo de "piso automatizado" (`floor_auto_fx.svg`), que antes tapaba casi del todo la montaña nueva.
+3. **Barra inferior a pantalla completa:** antes tenía 20px de margen a cada lado y 16px abajo (quedaba flotando como una "pastillita" con bordes visibles alrededor — lo que el usuario reportó como "bordes abajo"). Ahora toca los 3 bordes reales de la pantalla, igual que ya hacía la mina arriba.
+4. **Conexión visual Ascensorista↔Recolector:** el Ascensorista (recorre los 30 pisos) y el Recolector (camina en la franja fija de arriba) corren en dos animaciones independientes, a velocidades separadas según su propia economía — sincronizarlas de verdad los ataría entre sí de una forma que no tiene sentido en el diseño actual. En vez de eso: cada vez que el Ascensorista termina de subir y vuelve arriba de todo (junto al envase del HUD), ese envase se "pulsa" (se agranda y se ilumina un instante) — una señal visual de que ahí quedó la entrega, para que se note la relación entre los dos aunque cada uno se mueva a su propio ritmo.
+5. **Más Mineros por piso según el Nivel:** nueva `GameManager.floor_miner_count(level)` — 1 Minero por defecto, 2 desde nivel 10, 3 desde nivel 25, 4 desde nivel 50, 5 desde nivel 100, 6 desde nivel 200 (tope). Solo aplica a pisos **automatizados**: los que todavía se trabajan a mano solo tienen la mitad izquierda del piso libre (la otra mitad la ocupa la tarjeta de texto/botón), así que ahí siempre queda 1 solo Minero sin importar el Nivel. Es un cambio puramente visual (la producción real ya sube con el Nivel desde la parte 36) — más Mineros en pantalla es la forma de "mostrar" que ese piso está en un Nivel alto. Con 5-6 Mineros la separación entre ellos se comprime un poco para que el grupo entero no pise el botón "Nivel" de la esquina.
+
+Efecto secundario encontrado y corregido en el camino: con el piso más bajo, la tarjeta de texto de un piso NO automatizado (título + botón "Nivel" + botón "Trabajar"/"Obtener potenciador", antes apilados en 3 filas) ya no entraba sin que el último botón quedara cortado por el piso siguiente. Se pusieron "Nivel" y "Trabajar"/"Obtener" uno al lado del otro (una sola fila) en vez de apilados, y la tarjeta se corrió un poco más a la izquierda (sigue sin invadir la zona donde camina el Minero) para que el texto de los botones no quedara clipeado a 3-4 letras.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ROW_HEIGHT`, `MINER_SPRITE_SIZE`/`MINER_SLOT_SPACING`, spawn de varios Mineros por piso en `_build_floor_row`, tarjeta de piso manual con botones en fila, barra inferior a pantalla completa, `top_bar_crate_icon` + `_pulse_elevator_handoff()`).
+- `game/scripts/GameManager.gd` (`floor_miner_count()`).
+- `game/assets/mine/floor_empty.svg` (montaña de carbón).
+- `game/assets/mine/floor_auto_fx.svg` (brillo de piso automatizado, bajado de intensidad).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar": en la vista principal deben verse 4 pisos completos (antes ~2) más un quinto asomando, cada uno con una montaña de carbón oscura detrás del/los Minero(s).
+2. La barra inferior de íconos debe llegar de punta a punta de la pantalla, sin bordes visibles a los costados ni abajo.
+3. Con un piso automatizado, mirar el ícono del envase (arriba, junto al Recolector): cada vez que el Ascensorista completa su recorrido de subida (indicador "Piso 1/30 subiendo ↑" → llega a "Piso 1"), el envase se agranda y brilla un instante.
+4. Subir un piso a Nivel 10, 25, 50, 100 y 200 (popup "✦ Nivel N", botón "Subir a nivel N+1"): deben aparecer 2, 3, 4, 5 y 6 Mineros trabajando juntos en ese piso, respectivamente (solo si el piso está automatizado).
+5. Verificado en la corrida local (Godot + Xvfb, no solo visual): `floor_miner_count(1/10/25/50/100/200) = 1/2/3/4/5/6` exacto, y con 6 pisos de prueba en niveles distintos el total de sprites activos coincidió exacto con la suma esperada (45, y 44 al desautomatizar uno). El piso manual (no automatizado) se revisó por separado, con scroll forzado hasta él: el texto y los 2 botones en fila entran completos, sin cortarse contra el piso siguiente, tanto en el caso "Trabajar" como en "Obtener" (potenciador ya completo).
+
+**Costo:** $0.
+
+**Pendientes / notas:** La "conexión" Ascensorista↔Recolector sigue siendo un efecto visual (el pulso del envase), no una sincronización real de los dos loops — sincronizarlos de verdad ataría la velocidad de uno a la del otro, lo cual no tiene sentido con el diseño actual (cada rol tiene su propia economía/velocidad). Si el usuario después quiere que se vean "tomándose la posta" de forma más literal (ej. el Recolector arranca su viaje recién cuando ve el pulso), es un cambio aparte a evaluar. Sigue pendiente el resto de la lista de comparación con Idle Miner Tycoon que el usuario no priorizó todavía: navegación rápida entre pisos, rueda de bonus (mini-juego), managers con cronómetro visible.
+
+---
+
 ## [2026-08-31] Fase 6 (parte 37) — Bonificación por anuncio ("¡Veta encontrada!")
 
 **Qué se hizo:**

@@ -565,6 +565,27 @@ func level_up_floor(index: int) -> bool:
 	return true
 
 
+# Cuántos Mineros trabajando a la vez le corresponden a un piso, según su
+# Nivel — a pedido del usuario: arranca con 1 solo, y se van sumando más a
+# medida que el piso sube de Nivel, hasta un máximo de 6 en nivel 200 (no hay
+# más de 6 aunque el Nivel siga subiendo después de eso). Es puramente visual
+# (no cambia la producción real, que ya sube con el Nivel vía
+# floor_effective_production/FLOOR_LEVEL_PRODUCTION_GROWTH) — más Mineros en
+# pantalla es la forma de "mostrar" que ese piso ya está en un Nivel alto.
+func floor_miner_count(level: int) -> int:
+	if level >= 200:
+		return 6
+	if level >= 100:
+		return 5
+	if level >= 50:
+		return 4
+	if level >= 25:
+		return 3
+	if level >= 10:
+		return 2
+	return 1
+
+
 # Ascensorista / Recolector: un solo rol, sin pisos. Devuelve cuánto se
 # movió (Ascensorista, en unidades de material) o ganó (Recolector, en
 # Dinero) con este toque — mismo motivo que en tap_floor().

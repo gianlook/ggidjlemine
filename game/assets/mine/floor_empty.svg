@@ -5,6 +5,28 @@
   <path d="M380 60 L395 85 L385 105" stroke="#1c1712" stroke-width="2" fill="none" opacity="0.6"/>
   <path d="M560 100 L575 122 L568 145" stroke="#1c1712" stroke-width="2" fill="none" opacity="0.6"/>
   <path d="M720 70 L735 92 L726 112" stroke="#1c1712" stroke-width="2" fill="none" opacity="0.6"/>
+  <!-- Montaña de carbón: a pedido del usuario, para que se lea claro que el
+       Minero no está parado sobre piso liso sino escarbando un montículo de
+       verdad — se ubica en la zona donde camina y pica (a la derecha del
+       cajón/carril), asentada sobre la línea del piso (y=182) para los 30
+       pisos por igual. Un solo silueta redondeada (en vez de varios picos
+       sueltos, que a este tamaño en pantalla se leían como manchas sin forma
+       clara) en un tono café-carbón más CLARO que el fondo frío (#241d16)
+       para que se note el contorno del montículo incluso detrás/al lado del
+       Minero — encima van los trozos y vetas oscuras de siempre, como
+       textura, no como toda la forma.-->
+  <path d="M52 182 Q60 145 95 128 Q120 108 165 100 Q205 94 232 118 Q258 138 260 160 Q262 175 258 182 Z" fill="#352519" stroke="#120c07" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M52 182 Q60 148 95 132 Q118 114 160 105 L162 182 Z" fill="#241a10" opacity="0.55"/>
+  <polygon points="90,150 118,132 140,158 108,168" fill="#0d0b09"/>
+  <polygon points="150,130 182,112 205,140 168,152" fill="#0d0b09"/>
+  <polygon points="205,150 232,138 250,162 220,172" fill="#0d0b09"/>
+  <ellipse cx="118" cy="128" rx="15" ry="7" fill="#5c4a3a" opacity="0.55"/>
+  <ellipse cx="172" cy="110" rx="16" ry="7" fill="#5c4a3a" opacity="0.55"/>
+  <ellipse cx="222" cy="130" rx="13" ry="6" fill="#5c4a3a" opacity="0.45"/>
+  <circle cx="105" cy="145" r="3.5" fill="#f2a63d" opacity="0.8"/>
+  <circle cx="162" cy="112" r="4" fill="#f2a63d" opacity="0.85"/>
+  <circle cx="200" cy="138" r="3" fill="#f2a63d" opacity="0.7"/>
+  <circle cx="238" cy="152" r="3.5" fill="#f2a63d" opacity="0.75"/>
   <!-- Trozos de carbón: antes eran del mismo tono que el fondo (#2b241c
        sobre #241d16), casi invisibles. Ahora son negro brilloso de verdad,
        con una veta clara encima para que se lea como carbón y no como

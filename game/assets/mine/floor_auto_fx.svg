@@ -1,12 +1,17 @@
 <svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <radialGradient id="workerGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffd98a" stop-opacity="0.9"/>
-      <stop offset="45%" stop-color="#f2a63d" stop-opacity="0.5"/>
+      <stop offset="0%" stop-color="#ffd98a" stop-opacity="0.55"/>
+      <stop offset="45%" stop-color="#f2a63d" stop-opacity="0.28"/>
       <stop offset="100%" stop-color="#f2a63d" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <circle cx="150" cy="130" r="70" fill="url(#workerGlow)" opacity="0.7"/>
+  <!-- Antes más intensa (opacidad hasta ~0.9x0.7) — tapaba casi del todo la
+       montaña de carbón nueva (ver floor_empty.svg) justo donde queda
+       centrada (cx=150,cy=130), que es la misma zona donde pica el Minero.
+       Bajada de intensidad para que siga leyéndose como brillo/actividad sin
+       lavar el arte de abajo. -->
+  <circle cx="150" cy="130" r="70" fill="url(#workerGlow)" opacity="0.55"/>
   <circle cx="230" cy="90" r="4" fill="#ffd98a" opacity="0.85"/>
   <circle cx="245" cy="120" r="3" fill="#f2a63d" opacity="0.7"/>
   <circle cx="220" cy="150" r="3.5" fill="#ffd98a" opacity="0.8"/>

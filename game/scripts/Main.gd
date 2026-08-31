@@ -115,10 +115,14 @@ const MEMORY_GAME_MAX_MISTAKES := 8
 const MEMORY_GAME_REWARD_CRYSTALS := 5.0
 
 # ---------- Animación (Fase 2.5) ----------
-# Se agrandó (de 168 a 210) para que el arte de la mina de cada piso se vea
-# grande e inmersivo — el mismo fondo ilustrado de siempre, reutilizado piso a
-# piso, solo que ahora ocupa bastante más pantalla en vez de una franja fina.
-const ROW_HEIGHT := 210.0
+# Antes 210 — a pedido del usuario: con ese alto, en la vista real (420x860,
+# con el HUD de arriba + la barra de abajo restándole espacio) apenas entraban
+# ~2 pisos a la vez en pantalla. Reducido a 160 (alto SOLAMENTE — el ancho
+# sigue ocupando toda la pantalla, sin cambios ahí) para que entren 3.5+ pisos
+# de una sola vista, sin scrollear. El sprite del Minero (MINER_SPRITE_SIZE,
+# más abajo) se achicó en la misma proporción para que no domine una fila más
+# baja.
+const ROW_HEIGHT := 160.0
 # Pisos todavía bloqueados: fila compacta, sin el arte grande (no hay nada
 # animado ahí todavía) — es lo que más recorta el scroll cuando faltan
 # muchos pisos por desbloquear, sin tocar el alto de los pisos activos
@@ -160,6 +164,15 @@ const COAL_CHIP_COLORS := [
 	Color(0.95, 0.65, 0.25),
 ]
 
+# Antes 74x81 (fijo) — con ROW_HEIGHT reducido de 210 a 160 (ver más arriba)
+# ese tamaño ya no era proporcional a la fila. Achicado a la misma escala
+# (160/210 ≈ 0.76). También se usa como tamaño para cada Minero adicional
+# cuando un piso automatizado tiene más de uno (ver floor_miner_count en
+# GameManager.gd y _build_floor_row más abajo).
+const MINER_SPRITE_SIZE := Vector2(56, 62)
+# Separación horizontal entre Mineros cuando un piso automatizado tiene más
+# de uno trabajando a la vez (nivel 10+, ver GameManager.floor_miner_count).
+const MINER_SLOT_SPACING := 54.0
 const MINER_WALK_DISTANCE := 40.0          # cuánto camina hacia el fondo del túnel, en píxeles
 const MINER_WORK_SECONDS := 2.2            # tiempo picando en el fondo
 const MINER_WALK_SECONDS := 0.5            # tiempo caminando (ida o vuelta)
@@ -204,6 +217,7 @@ var floors_container: VBoxContainer
 var floors_stack: Control
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
+var top_bar_crate_icon: TextureRect
 var elevator_status_label: Label
 
 # Posición Y (arriba de la fila) de cada piso dentro de floors_stack — hace
@@ -532,21 +546,31 @@ func _build_ui() -> void:
 	var bottom_bar_wrap := PanelContainer.new()
 	var bottom_bar_sb := StyleBoxFlat.new()
 	bottom_bar_sb.bg_color = Color(0.106, 0.09, 0.075)
+	# Antes tenía 20px de margen a cada lado y 16px abajo (una "pastillita"
+	# flotante) — contra el fondo por defecto de la pantalla (sin cubrir), eso
+	# se veía como un borde/marco alrededor de la barra ("bordes abajo" que
+	# reportó el usuario). Ahora toca los 3 bordes reales de la pantalla
+	# (abajo e izquierda/derecha) — mismo criterio que ya se usa arriba con
+	# top_bar/la mina. Las esquinas de abajo pasan a rectas (ya no hay fondo
+	# detrás que se note en ellas); arriba se mantienen redondeadas para que
+	# siga leyéndose como una barra, no un borde duro.
 	bottom_bar_sb.corner_radius_top_left = 14
 	bottom_bar_sb.corner_radius_top_right = 14
-	bottom_bar_sb.corner_radius_bottom_left = 14
-	bottom_bar_sb.corner_radius_bottom_right = 14
+	bottom_bar_sb.corner_radius_bottom_left = 0
+	bottom_bar_sb.corner_radius_bottom_right = 0
 	bottom_bar_sb.content_margin_top = 10
 	bottom_bar_sb.content_margin_bottom = 10
+	bottom_bar_sb.content_margin_left = 12
+	bottom_bar_sb.content_margin_right = 12
 	bottom_bar_wrap.add_theme_stylebox_override("panel", bottom_bar_sb)
 	bottom_bar_wrap.anchor_left = 0.0
 	bottom_bar_wrap.anchor_right = 1.0
 	bottom_bar_wrap.anchor_top = 1.0
 	bottom_bar_wrap.anchor_bottom = 1.0
-	bottom_bar_wrap.offset_left = 20
-	bottom_bar_wrap.offset_right = -20
-	bottom_bar_wrap.offset_bottom = -16
-	bottom_bar_wrap.offset_top = -16 - BOTTOM_BAR_HEIGHT
+	bottom_bar_wrap.offset_left = 0
+	bottom_bar_wrap.offset_right = 0
+	bottom_bar_wrap.offset_bottom = 0
+	bottom_bar_wrap.offset_top = -BOTTOM_BAR_HEIGHT
 	add_child(bottom_bar_wrap)
 
 	# Los 7 son solo ícono (sin texto). Antes se agrupaban al centro con
@@ -1035,13 +1059,19 @@ func _build_top_bar() -> Control:
 	# El "envase" donde el Ascensorista deja el material al llegar arriba, y
 	# de donde el Recolector lo levanta para arrancar su viaje — la otra
 	# punta del mismo envase que aparece abajo, en el pozo y en cada piso.
-	var crate_icon := TextureRect.new()
-	crate_icon.texture = ICON_CRATE
-	crate_icon.custom_minimum_size = Vector2(22, 22)
-	crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	crate_icon.position = Vector2(2, 2 + TOP_BAR_HUD_HEIGHT)
-	top_bar.add_child(crate_icon)
+	# Guardado como var de instancia (antes era local) para poder "pulsarlo"
+	# cada vez que el Ascensorista termina de subir (ver
+	# _pulse_elevator_handoff, llamado desde _elevator_pass) — a pedido del
+	# usuario: que se note el momento en que el Ascensorista "le deja el
+	# envase" al Recolector, en vez de dos animaciones sueltas sin relación.
+	top_bar_crate_icon = TextureRect.new()
+	top_bar_crate_icon.texture = ICON_CRATE
+	top_bar_crate_icon.custom_minimum_size = Vector2(22, 22)
+	top_bar_crate_icon.pivot_offset = Vector2(11, 11)
+	top_bar_crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	top_bar_crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_bar_crate_icon.position = Vector2(2, 2 + TOP_BAR_HUD_HEIGHT)
+	top_bar.add_child(top_bar_crate_icon)
 
 	collector_sprite = TextureRect.new()
 	collector_sprite.texture = TEX_RECOLECTOR
@@ -1559,14 +1589,36 @@ func _build_floor_row(i: int) -> Control:
 		fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		row.add_child(fx)
 
-	var miner_sprite := TextureRect.new()
-	miner_sprite.texture = TEX_MINERO
-	miner_sprite.custom_minimum_size = Vector2(74, 81)
-	miner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	miner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	# Cuántos Mineros picando a la vez le tocan a este piso, según su Nivel
+	# (ver GameManager.floor_miner_count) — solo aplica a pisos automatizados:
+	# los que se trabajan a mano solo tienen la mitad izquierda del piso libre
+	# (la otra mitad la ocupa la tarjeta de texto/botón, ver `content` más
+	# abajo), así que ahí siempre queda 1 solo Minero, sin importar el Nivel.
+	var miner_count := 1
+	if is_automated:
+		miner_count = GameManager.floor_miner_count(int(f.get("level", 1)))
 	var miner_base_x := 62.0
-	miner_sprite.position = Vector2(miner_base_x, ROW_HEIGHT - 90.0)
-	row.add_child(miner_sprite)
+	# Con 5-6 Mineros a la separación normal (MINER_SLOT_SPACING), el último
+	# terminaba pisando el botón "Nivel" (esquina inferior derecha del piso,
+	# ver más abajo) — para 1-4 Mineros entran holgados a 54px de separación,
+	# para 5-6 se comprime un poco (nunca por debajo de este límite) para que
+	# el grupo entero quede a la izquierda de esa esquina.
+	const MINER_SLOTS_SAFE_RIGHT_X := 320.0
+	var miner_spacing := MINER_SLOT_SPACING
+	if miner_count > 1:
+		var max_span: float = MINER_SLOTS_SAFE_RIGHT_X - miner_base_x - MINER_SPRITE_SIZE.x
+		miner_spacing = min(MINER_SLOT_SPACING, max_span / float(miner_count - 1))
+	for slot in range(miner_count):
+		var slot_x := miner_base_x + slot * miner_spacing
+		var slot_sprite := TextureRect.new()
+		slot_sprite.texture = TEX_MINERO
+		slot_sprite.custom_minimum_size = MINER_SPRITE_SIZE
+		slot_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		slot_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		slot_sprite.position = Vector2(slot_x, ROW_HEIGHT - MINER_SPRITE_SIZE.y - 9.0)
+		row.add_child(slot_sprite)
+		if is_automated:
+			_active_miner_sprites.append({"sprite": slot_sprite, "base_x": slot_x, "base_y": slot_sprite.position.y})
 
 	# El "envase" donde el Minero deja el material al volver de picar, justo
 	# donde pasa el carril del Ascensorista (x=4 a 62) — es la zona de
@@ -1581,7 +1633,6 @@ func _build_floor_row(i: int) -> Control:
 	row.add_child(crate_icon)
 
 	if is_automated:
-		_active_miner_sprites.append({"sprite": miner_sprite, "base_x": miner_base_x, "base_y": miner_sprite.position.y})
 		# Un piso automatizado ya no muestra texto ni el botón "Cambiar
 		# potenciador" acá — antes cada uno de los 12 pisos podía sumar su
 		# propia fila de texto + botón, sobrecargando la pantalla. Ahora esa
@@ -1633,8 +1684,14 @@ func _build_floor_row(i: int) -> Control:
 	# Solo hace falta para pisos NO automatizados: son los únicos que todavía
 	# necesitan texto/botón siempre visibles (el progreso hacia el
 	# potenciador, y "Trabajar"/"Obtener potenciador").
+	# Antes 0.5 — con "Nivel"/"Trabajar" ahora uno al lado del otro (ver
+	# btn_row más abajo) hacía falta más ancho para que el texto de los 2
+	# botones no quedara clipeado a 3-4 letras. El Minero, aun en su punto
+	# más lejano de picar (base_x 62 + MINER_WALK_DISTANCE 40 + su propio
+	# ancho ~56px), no pasa de ~158px, así que 0.40 (~165px en 412) sigue sin
+	# invadirlo.
 	var content := Control.new()
-	content.anchor_left = 0.5
+	content.anchor_left = 0.40
 	content.anchor_right = 1.0
 	content.anchor_top = 0.08
 	content.anchor_bottom = 0.92
@@ -1680,24 +1737,45 @@ func _build_floor_row(i: int) -> Control:
 	label.text = "Piso %d — produce %s/seg — potenciador %d/%d" % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f)), tap_level, threshold]
 	inner.add_child(label)
 
+	# "Nivel" y "Trabajar"/"Obtener potenciador" van uno al lado del otro (antes
+	# apilados) — con el ROW_HEIGHT más bajo (ver más arriba) ya no entraban
+	# los 3 (texto + 2 botones apilados) sin que el de abajo quedara cortado
+	# por el piso siguiente. En una sola fila ocupan la mitad del alto.
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 6)
+	inner.add_child(btn_row)
+
 	var level_btn := Button.new()
 	level_btn.icon = ICON_SPARKLE
+	level_btn.add_theme_font_size_override("font_size", 13)
+	level_btn.add_theme_constant_override("icon_max_width", 15)
 	var idx1 := i
 	level_btn.text = "Nivel %d" % int(f.get("level", 1))
+	level_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level_btn.clip_text = true
 	level_btn.pressed.connect(func(): _open_floor_level_popup(idx1))
-	inner.add_child(level_btn)
+	btn_row.add_child(level_btn)
 
 	if tap_level >= threshold:
 		var claim_btn := Button.new()
-		claim_btn.text = "Obtener potenciador"
+		claim_btn.text = "Obtener"
+		claim_btn.tooltip_text = "Obtener potenciador"
 		claim_btn.icon = ICON_GIFT
+		claim_btn.add_theme_font_size_override("font_size", 13)
+		claim_btn.add_theme_constant_override("icon_max_width", 15)
+		claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		claim_btn.clip_text = true
 		var idx2 := i
 		claim_btn.pressed.connect(func(): GameManager.claim_floor_potenciador(idx2))
-		inner.add_child(claim_btn)
+		btn_row.add_child(claim_btn)
 	else:
 		var work_btn := Button.new()
 		work_btn.text = "Trabajar"
 		work_btn.icon = ICON_PICKAXE
+		work_btn.add_theme_font_size_override("font_size", 13)
+		work_btn.add_theme_constant_override("icon_max_width", 15)
+		work_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		work_btn.clip_text = true
 		var idx3 := i
 		work_btn.pressed.connect(func():
 			var spawn_pos: Vector2 = work_btn.global_position + work_btn.size / 2.0
@@ -1705,7 +1783,7 @@ func _build_floor_row(i: int) -> Control:
 			if produced > 0.0:
 				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
 		)
-		inner.add_child(work_btn)
+		btn_row.add_child(work_btn)
 
 	return row
 
@@ -1768,6 +1846,36 @@ func _elevator_pass(going_down: bool) -> void:
 		await tween.finished
 		if i < GameManager.floors.size() and GameManager.floors[i].get("automated", false):
 			await get_tree().create_timer(ELEVATOR_STOP_SECONDS).timeout
+
+	# El Ascensorista y el Recolector corren en dos loops separados, a
+	# velocidades independientes (cada uno según su propia capacidad
+	# económica — ver _elevator_pass_duration/_collector_pass_duration), así
+	# que sincronizarlos de verdad (que el Recolector solo arranque cuando el
+	# Ascensorista "de verdad" llega) los ataría entre sí de una forma que no
+	# tiene sentido en el diseño actual (uno se volvería tan lento como el
+	# otro). En vez de eso: cuando el Ascensorista termina de SUBIR (vuelve al
+	# piso 1, arriba de todo, junto al envase del HUD), se pulsa ese envase —
+	# la señal visual de "acá dejó la carga" — para que se lea como una
+	# entrega, aunque el Recolector la levante en su propio momento.
+	if not going_down:
+		_pulse_elevator_handoff()
+
+
+# Ver comentario en _elevator_pass — pulso visual (no lógico) del envase del
+# HUD para marcar el momento en que el Ascensorista "entrega" arriba de todo.
+func _pulse_elevator_handoff() -> void:
+	if not is_instance_valid(top_bar_crate_icon):
+		return
+	top_bar_crate_icon.scale = Vector2(1.0, 1.0)
+	top_bar_crate_icon.modulate = Color(1, 1, 1)
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.set_parallel(true)
+	tw.tween_property(top_bar_crate_icon, "scale", Vector2(1.6, 1.6), 0.14)
+	tw.tween_property(top_bar_crate_icon, "modulate", Color(1.6, 1.35, 0.7), 0.14)
+	tw.chain().set_parallel(true)
+	tw.tween_property(top_bar_crate_icon, "scale", Vector2(1.0, 1.0), 0.26)
+	tw.tween_property(top_bar_crate_icon, "modulate", Color(1, 1, 1), 0.26)
 
 
 func _run_collector_loop() -> void:
