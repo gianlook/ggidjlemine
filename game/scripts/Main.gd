@@ -1543,6 +1543,27 @@ func _build_floor_row(i: int) -> Control:
 		floor_tag.offset_right = -8
 		floor_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(floor_tag)
+
+		# Botón de Nivel, abajo a la derecha (lejos del cartelito "Piso N" y del
+		# tilde verde de "automatizado" arriba a la derecha, y del Minero/cajón
+		# que ocupan la izquierda) — a pedido del usuario: el piso automatizado
+		# también tiene que poder seguir subiendo de nivel, no solo los que
+		# todavía se trabajan a mano.
+		var level_btn := Button.new()
+		level_btn.icon = ICON_SPARKLE
+		level_btn.add_theme_font_size_override("font_size", 13)
+		level_btn.text = "Nivel %d" % int(f.get("level", 1))
+		level_btn.anchor_left = 1.0
+		level_btn.anchor_right = 1.0
+		level_btn.anchor_top = 1.0
+		level_btn.anchor_bottom = 1.0
+		level_btn.offset_left = -96
+		level_btn.offset_right = -8
+		level_btn.offset_top = -36
+		level_btn.offset_bottom = -8
+		var idx0 := i
+		level_btn.pressed.connect(func(): _open_floor_level_popup(idx0))
+		row.add_child(level_btn)
 		return row
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
@@ -1591,8 +1612,21 @@ func _build_floor_row(i: int) -> Control:
 
 	var tap_level: int = int(f.get("tap_level", 0))
 	var threshold: int = GameManager.FLOOR_POTENCIADOR_THRESHOLD
-	label.text = "Piso %d — produce %s/seg — nivel %d" % [i + 1, GameManager.format_number(f["production"]), tap_level]
+	# Antes decía "nivel %d" acá mismo usando tap_level (0 a 5, solo cuenta
+	# hasta el potenciador) — a pedido del usuario, ese número no cambia nada
+	# solo, se queda ahí sin motivo para seguir jugando ese piso. Ahora dice
+	# "potenciador" para no confundirlo con el Nivel de verdad (infinito, ver
+	# el botón de abajo / _open_floor_level_popup), que sí sigue subiendo la
+	# producción mientras el jugador quiera seguir pagándolo.
+	label.text = "Piso %d — produce %s/seg — potenciador %d/%d" % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f)), tap_level, threshold]
 	inner.add_child(label)
+
+	var level_btn := Button.new()
+	level_btn.icon = ICON_SPARKLE
+	var idx1 := i
+	level_btn.text = "Nivel %d" % int(f.get("level", 1))
+	level_btn.pressed.connect(func(): _open_floor_level_popup(idx1))
+	inner.add_child(level_btn)
 
 	if tap_level >= threshold:
 		var claim_btn := Button.new()
@@ -1842,6 +1876,53 @@ func _open_floor_popup(floor_index: int) -> void:
 	_open_popup("Piso %d — Minero" % (floor_index + 1), func(container):
 		_fill_install_popup(container, "minero", floor_index)
 	)
+
+
+# Nivel de piso (infinito, aparte de los potenciadores) — ver GameManager
+# floor_effective_production()/floor_level_up_cost()/level_up_floor().
+func _open_floor_level_popup(floor_index: int) -> void:
+	_open_popup("Piso %d — Nivel" % (floor_index + 1), func(container):
+		_fill_floor_level_popup(container, floor_index)
+	)
+
+
+func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void:
+	var f: Dictionary = GameManager.floors[floor_index]
+	var level: int = int(f.get("level", 1))
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = "Subir de nivel un piso cuesta Dinero y sube su producción para siempre — no tiene techo, siempre hay un nivel más."
+	container.add_child(intro)
+	container.add_child(HSeparator.new())
+
+	var now_lbl := Label.new()
+	now_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	now_lbl.text = "Nivel %d — produce %s/seg ahora mismo." % [level, GameManager.format_number(GameManager.floor_effective_production(f))]
+	container.add_child(now_lbl)
+
+	var cost := GameManager.floor_level_up_cost(floor_index)
+	var next_production: float = f["production"] * pow(GameManager.FLOOR_LEVEL_PRODUCTION_GROWTH, level)
+	var next_lbl := Label.new()
+	next_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	next_lbl.text = "Nivel %d — produciría %s/seg." % [level + 1, GameManager.format_number(next_production)]
+	container.add_child(next_lbl)
+
+	container.add_child(HSeparator.new())
+
+	var up_btn := Button.new()
+	up_btn.icon = ICON_SPARKLE
+	if GameManager.money < cost:
+		up_btn.text = "Te faltan %s" % GameManager.format_number(cost - GameManager.money)
+		up_btn.disabled = true
+	else:
+		up_btn.text = "Subir a nivel %d (%s)" % [level + 1, GameManager.format_number(cost)]
+		var idx := floor_index
+		up_btn.pressed.connect(func():
+			GameManager.level_up_floor(idx)
+			_refresh_open_popup()
+		)
+	container.add_child(up_btn)
 
 
 # Se abre con el ícono del Minero en el HUD de arriba (ver _build_top_bar).

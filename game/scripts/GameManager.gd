@@ -21,6 +21,17 @@ const ELEVATOR_BASE_CAPACITY := 5.0       # placeholder, unidades/seg
 const COLLECTOR_BASE_CAPACITY := 5.0      # placeholder, unidades/seg
 const MANUAL_TAP_SECONDS := 1.0           # cada toque manual equivale a "1 seg" de trabajo
 
+# ---------- Nivel de piso (infinito, sube gastando Dinero) ----------
+# A pedido del usuario: antes lo único que "subía" por piso era tap_level, un
+# contador de 0 a 5 que solo servía para habilitar UN potenciador y ahí se
+# quedaba — no había ninguna razón para seguir jugando ese piso después. Este
+# "Nivel" es aparte: no tiene techo, sube el propio "production" del piso cada
+# vez que se compra con Dinero (más caro cada nivel), y le da al jugador un
+# motivo permanente para seguir jugando y ganando más.
+const FLOOR_LEVEL_COST_BASE_MULT := 0.6    # nivel 2 cuesta 60% del costo de desbloqueo del piso
+const FLOOR_LEVEL_COST_GROWTH := 1.15      # cada nivel siguiente cuesta 15% más que el anterior
+const FLOOR_LEVEL_PRODUCTION_GROWTH := 1.10 # cada nivel multiplica x1.10 la producción del piso
+
 # ---------- Automatización: clics necesarios para habilitar la casilla de potenciador ----------
 # Un piso (Minero) o un rol completo (Ascensorista/Recolector) necesita este número
 # de toques manuales para que aparezca la casilla "Obtener potenciador".
@@ -235,6 +246,7 @@ func _init_floors() -> void:
 			"production": prod,
 			"unlock_cost": cost,
 			"tap_level": 0,
+			"level": 1,
 			"automated": false,
 			"potenciador": null,
 		})
@@ -261,7 +273,7 @@ func _process(delta: float) -> void:
 	var produced := 0.0
 	for f in floors:
 		if f["unlocked"] and f.get("automated", false):
-			produced += f["production"] * floor_installed_multiplier(f)
+			produced += floor_effective_production(f) * floor_installed_multiplier(f)
 	if produced > 0.0:
 		buffer_minero += produced * _speed_and_effect_multiplier("minero") * delta
 
@@ -404,7 +416,7 @@ func total_miner_production_per_second() -> float:
 	var total := 0.0
 	for f in floors:
 		if f["unlocked"] and f.get("automated", false):
-			total += f["production"] * floor_installed_multiplier(f)
+			total += floor_effective_production(f) * floor_installed_multiplier(f)
 	return total * _speed_and_effect_multiplier("minero")
 
 
@@ -455,10 +467,44 @@ func tap_floor(index: int) -> float:
 	if not f["unlocked"] or f.get("automated", false):
 		return 0.0
 	f["tap_level"] = int(f.get("tap_level", 0)) + 1
-	var produced: float = f["production"] * _speed_and_effect_multiplier("minero") * MANUAL_TAP_SECONDS
+	var produced: float = floor_effective_production(f) * _speed_and_effect_multiplier("minero") * MANUAL_TAP_SECONDS
 	buffer_minero += produced
 	emit_signal("state_changed")
 	return produced
+
+
+# Producción real del piso AHORA MISMO, con su Nivel ya aplicado — este es el
+# número que hay que usar en cualquier lado que antes leía floors[i]["production"]
+# directo (ese campo sigue siendo la base del piso, sin el Nivel).
+func floor_effective_production(f: Dictionary) -> float:
+	var level: int = int(f.get("level", 1))
+	return f["production"] * pow(FLOOR_LEVEL_PRODUCTION_GROWTH, level - 1)
+
+
+func floor_level_up_cost(index: int) -> float:
+	if index < 0 or index >= floors.size():
+		return 0.0
+	var f: Dictionary = floors[index]
+	var level: int = int(f.get("level", 1))
+	return f["unlock_cost"] * FLOOR_LEVEL_COST_BASE_MULT * pow(FLOOR_LEVEL_COST_GROWTH, level - 1)
+
+
+# Sube el Nivel del piso en 1, gastando Dinero (no Cristales) — el costo sube
+# solo, no hace falta desbloquear nada más para poder subir de nivel un piso
+# ya desbloqueado, esté automatizado o no.
+func level_up_floor(index: int) -> bool:
+	if index < 0 or index >= floors.size():
+		return false
+	var f: Dictionary = floors[index]
+	if not f["unlocked"]:
+		return false
+	var cost := floor_level_up_cost(index)
+	if money < cost:
+		return false
+	money -= cost
+	f["level"] = int(f.get("level", 1)) + 1
+	emit_signal("state_changed")
+	return true
 
 
 # Ascensorista / Recolector: un solo rol, sin pisos. Devuelve cuánto se
@@ -842,6 +888,7 @@ func _apply_mine_state_dict(state: Dictionary) -> void:
 			var sf: Dictionary = saved_floors[i]
 			floors[i]["unlocked"] = sf.get("unlocked", floors[i]["unlocked"])
 			floors[i]["tap_level"] = sf.get("tap_level", 0)
+			floors[i]["level"] = sf.get("level", 1)
 			floors[i]["automated"] = sf.get("automated", false)
 			floors[i]["potenciador"] = sf.get("potenciador", null)
 

@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-31] Fase 6 (parte 36) — Nivel infinito por piso (sube gastando Dinero, sin techo)
+
+**Qué se hizo:**
+A pedido explícito del usuario: antes lo único que "subía" en cada piso era `tap_level` (0 a 5), un contador que solo servía para habilitar UN potenciador al azar y ahí se quedaba — no había ningún motivo para seguir jugando ese piso después. Ahora cada uno de los 30 pisos tiene un **Nivel real, sin techo**, que sube gastando Dinero y aumenta la producción de ese piso para siempre.
+
+1. **`GameManager.gd`:** cada piso tiene un nuevo campo `level` (arranca en 1, se guarda/carga con el resto del piso). Nuevas funciones: `floor_effective_production(f)` (producción base del piso × `1.10^(nivel-1)` — cada nivel suma +10%), `floor_level_up_cost(index)` (cuesta 60% del costo de desbloqueo del piso en el nivel 2, +15% más caro cada nivel siguiente), y `level_up_floor(index)` (cobra el costo, sube el nivel, emite `state_changed`). Los 3 lugares que antes leían `floors[i]["production"]` directo (producción pasiva del Minero automatizado, el cálculo de ritmo estimado, y el toque manual) ahora usan `floor_effective_production()`, así el Nivel se nota en TODO el flujo: Minero → Ascensorista → Recolector → Dinero de arriba.
+2. **`Main.gd`:** cada piso (automatizado o no) tiene un botón "Nivel N" — en los automatizados va abajo a la derecha de la escena (no pisa el cartelito "Piso N" ni el tilde verde de arriba); en los no automatizados va como botón extra en la tarjeta de texto. Abre un popup nuevo (`_open_floor_level_popup`) que muestra la producción actual, la producción si subís un nivel más, y un botón "Subir a nivel N+1 (costo)" — se deshabilita mostrando "Te faltan X" si no alcanza el Dinero.
+3. Se renombró el texto ambiguo "— nivel %d" (que en realidad mostraba `tap_level`, el contador viejo de 0 a 5) a "— potenciador %d/%d", para no confundirlo con el Nivel de verdad.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (campo `level` por piso, `floor_effective_production()`, `floor_level_up_cost()`, `level_up_floor()`, actualiza los 3 puntos que leían producción directo).
+- `game/scripts/Main.gd` (botón "Nivel N" en cada piso, popup nuevo, texto renombrado).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar": cualquier piso desbloqueado (automatizado o no) debe tener un botón "✦ Nivel 1".
+2. Tocarlo: el popup muestra "Nivel 1 — produce X/seg ahora mismo", "Nivel 2 — produciría Y/seg" y un botón "Subir a nivel 2 (costo)".
+3. Con Dinero suficiente, subir de nivel: el Dinero baja, el piso pasa a producir más — se nota en el ritmo de arriba si el piso está automatizado.
+4. Sin Dinero suficiente, el botón se deshabilita y avisa "Te faltan X".
+5. Verificado con datos reales en la corrida local (no solo visual): piso en nivel 1 (producción 1.0/seg, costo 6.0) → tras 6 subidas de nivel seguidas, nivel 7, producción 1.771561/seg (=1.0 × 1.10⁶, coincide exacto) y el próximo costo sube a 13.878... (=10×0.6×1.15⁶, coincide exacto).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto queda resuelto el ítem "Nivel infinito por piso" de la lista de comparación armada antes en el chat. Quedan sin tocar: rueda de bonus, navegación rápida entre pisos, carrito más "jugoso", managers con cronómetro visible. El usuario también pidió un plan (para aprobar, todavía SIN implementar) de una bonificación recurrente por ver anuncios — ese plan se le presentó en el chat, no en código, a la espera de su aprobación antes de tocar nada.
+
+---
+
 ## [2026-08-31] Fase 6 (parte 35) — Corrige 2 bugs visuales reales: texto del HUD cortado y popups que colapsaban a una columna angosta
 
 **Qué se hizo:**
