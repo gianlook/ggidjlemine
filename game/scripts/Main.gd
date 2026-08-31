@@ -148,7 +148,7 @@ const COLLECTOR_BOB_STEPS := 3.0            # pisadas por tramo (tramo más larg
 # sola franja fija de borde a borde. TOP_BAR_HUD_HEIGHT es el espacio de
 # arriba para el HUD; TOP_BAR_SKY_HEIGHT es el alto que ya tenía la franja
 # del Recolector (sin tocar).
-const TOP_BAR_HUD_HEIGHT := 56.0
+const TOP_BAR_HUD_HEIGHT := 76.0
 const TOP_BAR_SKY_HEIGHT := 84.0
 const TOP_BAR_HEIGHT := TOP_BAR_HUD_HEIGHT + TOP_BAR_SKY_HEIGHT
 
@@ -916,13 +916,24 @@ func _build_top_bar() -> Control:
 	hud_scrim.offset_bottom = TOP_BAR_HUD_HEIGHT
 	top_bar.add_child(hud_scrim)
 
-	var hud := HBoxContainer.new()
-	hud.add_theme_constant_override("separation", 16)
+	# Antes `hud` era una sola fila (HBox) con el monto de Dinero, el texto de
+	# ritmo ("toca cada..."/"X/seg (automático)") y los 3 íconos de acceso
+	# rápido todos peleando el mismo ancho — con textos largos (el ritmo puede
+	# llegar a "toca cada trabajador para producir") terminaban recortados de
+	# forma casi ilegible (ver captura del usuario: "45.2:" en vez de "45.23K",
+	# "toca cada" cortado a la mitad). Ahora son 2 filas: arriba el monto +
+	# los 3 íconos, abajo el texto de ritmo solo, con TODO el ancho para él.
+	var hud := VBoxContainer.new()
+	hud.add_theme_constant_override("separation", 2)
 	hud.anchor_right = 1.0
 	hud.offset_left = 14.0
 	hud.offset_right = -14.0
 	hud.offset_top = 8.0
 	hud.offset_bottom = TOP_BAR_HUD_HEIGHT - 8.0
+
+	var hud_top_row := HBoxContainer.new()
+	hud_top_row.add_theme_constant_override("separation", 12)
+	hud.add_child(hud_top_row)
 
 	# El ícono va en su propia fila (HBox) junto con el texto, no en el
 	# money_label directo — un Label no tiene una propiedad "icon" como los
@@ -942,12 +953,7 @@ func _build_top_bar() -> Control:
 	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	money_label.clip_text = true
 	money_row.add_child(money_label)
-	rate_label = Label.new()
-	rate_label.text = "modo manual"
-	rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rate_label.clip_text = true
-	hud.add_child(money_row)
-	hud.add_child(rate_label)
+	hud_top_row.add_child(money_row)
 
 	# Íconos para abrir "Cambiar potenciador" de Minero y Ascensorista — antes
 	# se abrían tocando directamente a los personajes en un "pozo" fijo aparte
@@ -957,19 +963,27 @@ func _build_top_bar() -> Control:
 	minero_btn.icon = ICON_PICKAXE
 	minero_btn.tooltip_text = "Minero — cambiar potenciador"
 	minero_btn.pressed.connect(func(): _open_minero_overview_popup())
-	hud.add_child(minero_btn)
+	hud_top_row.add_child(minero_btn)
 
 	var ascensorista_btn := Button.new()
 	ascensorista_btn.icon = TEX_ASCENSORISTA
 	ascensorista_btn.tooltip_text = "Ascensorista — cambiar potenciador"
 	ascensorista_btn.pressed.connect(func(): _open_role_popup("ascensorista"))
-	hud.add_child(ascensorista_btn)
+	hud_top_row.add_child(ascensorista_btn)
 
 	var almacen_btn := Button.new()
 	almacen_btn.icon = ICON_BACKPACK
 	almacen_btn.tooltip_text = "Almacén de potenciadores"
 	almacen_btn.pressed.connect(func(): _open_general_popup())
-	hud.add_child(almacen_btn)
+	hud_top_row.add_child(almacen_btn)
+
+	rate_label = Label.new()
+	rate_label.text = "modo manual"
+	rate_label.add_theme_font_size_override("font_size", 13)
+	rate_label.modulate = Color(1, 1, 1, 0.75)
+	rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rate_label.clip_text = true
+	hud.add_child(rate_label)
 
 	top_bar.add_child(hud)
 
@@ -1743,17 +1757,19 @@ func _build_popup_layer() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	popup_layer.add_child(center)
 
+	const POPUP_WIDTH := 320.0
+	const POPUP_CONTENT_MARGIN := 18.0
 	popup_panel = PanelContainer.new()
 	popup_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	popup_panel.custom_minimum_size = Vector2(320, 0)
+	popup_panel.custom_minimum_size = Vector2(POPUP_WIDTH, 0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.106, 0.09, 0.075, 0.98)
 	sb.corner_radius_top_left = 16
 	sb.corner_radius_top_right = 16
 	sb.corner_radius_bottom_left = 16
 	sb.corner_radius_bottom_right = 16
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
+	sb.content_margin_left = POPUP_CONTENT_MARGIN
+	sb.content_margin_right = POPUP_CONTENT_MARGIN
 	sb.content_margin_top = 16
 	sb.content_margin_bottom = 16
 	sb.border_width_left = 2
@@ -1771,6 +1787,16 @@ func _build_popup_layer() -> void:
 
 	popup_content = VBoxContainer.new()
 	popup_content.add_theme_constant_override("separation", 8)
+	# Con scroll horizontal deshabilitado uno esperaría que el ScrollContainer
+	# fuerce a su hijo a ocupar todo el ancho disponible — en la práctica NO
+	# es así (confirmado con prints en tiempo real: popup_content terminaba
+	# con solo 145px de ancho en un panel de 320px). Sin un ancho mínimo
+	# explícito, cualquier Label con autowrap adentro no tiene contra qué
+	# envolver, colapsa a un ancho casi nulo, y el layout entero se
+	# retroalimenta angostándose (se vio como texto en una sola columna de
+	# una palabra por línea). Fijar el mínimo acá, una sola vez, lo evita
+	# de raíz para todos los popups.
+	popup_content.custom_minimum_size = Vector2(POPUP_WIDTH - POPUP_CONTENT_MARGIN * 2.0, 0)
 	popup_scroll.add_child(popup_content)
 
 

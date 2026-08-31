@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-31] Fase 6 (parte 35) — Corrige 2 bugs visuales reales: texto del HUD cortado y popups que colapsaban a una columna angosta
+
+**Qué se hizo:**
+El usuario pidió revisar bien el juego para ver qué mejorar porque "todavía le falta mucho", pidiendo entrar al navegador al enlace ya conocido. Desde esta sesión en la nube NO puedo abrir esa URL directamente (el proxy de salida de este entorno bloquea ese dominio por política — lo confirmé intentándolo con un navegador real vía Playwright y con `curl`, ambos rechazados por el proxy). En cambio, hice una auditoría visual completa corriendo el juego real (Godot + Xvfb, mismo método que uso para verificar cada cambio) con datos de partida "de mitad de juego" (dinero, pisos mezclados automatizados/no, PREMIUM activo) y saqué capturas de las 12 pantallas/popups principales — ahí aparecieron 2 bugs reales, no cosméticos menores:
+
+1. **Texto del HUD de arriba cortado e ilegible:** "45.23K" se veía como "45.2:" y "toca cada trabajador para producir" se cortaba en "toca cada" — el monto y el texto de ritmo compartían una sola fila angosta con los 3 íconos de acceso rápido (Minero/Ascensorista/Almacén), sin espacio real para ninguno de los dos textos. Se separó en 2 filas: arriba el monto + los 3 íconos, abajo el texto de ritmo con TODO el ancho de la barra para él solo (`TOP_BAR_HUD_HEIGHT` sube de 56 a 76px para darle lugar a la segunda línea).
+2. **Popups colapsando a una columna de una palabra por línea:** en "Elegir mina" y "Continentes" en particular, el texto de cada fila ("Mina de Carbón (jugando ahora) (velocidad x1.00)") se leía partido en una palabra por renglón, carísimo de leer. La causa real (confirmada imprimiendo tamaños en tiempo real, no adivinando): el `ScrollContainer` de los popups, aunque tiene el scroll horizontal deshabilitado, NO estaba forzando a su contenido a ocupar el ancho del panel — el contenido colapsaba a solo 145px en vez de los ~284px disponibles, y como el `Label` con autowrap no tiene nada contra qué envolver, el layout entero se retroalimentaba angostándose. Se fijó un ancho mínimo explícito al contenido del popup (284px = 320 del panel menos los márgenes), de una sola vez — arregla el problema en TODOS los popups del juego, no solo en el de minas.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (HUD de arriba en 2 filas; ancho mínimo explícito del contenido de los popups).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar": el monto de dinero arriba debe leerse completo (ej. "45.23K"), con el texto de ritmo debajo, también completo, sin cortes.
+2. Abrir el popup de "Mina" (ícono de intercambio en la barra de abajo): el texto de cada mina debe leerse en 2-3 líneas normales, no una palabra por renglón.
+3. Mismo chequeo en "Continentes" — incluye el texto más largo del juego ("se desbloquea prestigiando la mina anterior").
+4. Verificado localmente con capturas de las 12 pantallas/popups principales (mina, continentes, prestigio, PREMIUM, ajustes, evento, Minero, Ascensorista, Recolector, quitar anuncios, cofre diario, almacén) — confirmado con los tamaños reales impresos en consola, no solo a ojo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** No pude revisar la captura/imagen que el usuario mencionó en su pedido porque no llegó adjunta a este mensaje (el texto llegó con varios errores de transcripción — probablemente un mensaje de voz). Si tenía una captura específica en mente con algo puntual para señalar, pedirle que la reenvíe. Sigue pendiente la lista larga de la comparación con la captura de Idle Miner Tycoon (Nivel infinito por piso, rueda de bonus, navegación rápida entre pisos, carrito más "jugoso", managers con cronómetro visible).
+
+---
+
 ## [2026-08-31] Fase 6 (parte 34) — Cofre diario gratis (sin anuncio)
 
 **Qué se hizo:**
