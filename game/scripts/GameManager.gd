@@ -66,6 +66,21 @@ const POTENCIADOR_BUY_COST := 200.0       # placeholder
 const AD_BOOST_MULTIPLIER := 2.0
 const AD_BOOST_DURATION := 30.0 * 60.0    # 30 minutos
 
+# ---------- Bonificación por anuncio ("¡Veta encontrada!") ----------
+# Cada 90 a 120 segundos (al azar, para que no se sienta mecánico) aparece un
+# ícono del Minero tocable en la escena por 7 segundos — si lo tocás a tiempo,
+# podés ver un anuncio (simulado, ver nota junto a ad_boost_active) y llevarte
+# de una sola vez lo que la mina produciría en 3 a 10 minutos (al azar).
+# Frecuencia ajustada a pedido del usuario: originalmente pidió cada 30
+# segundos, pero eso violaría las políticas de anuncios de Google Play
+# ("no interrumpir en exceso" / no incentivar clics compulsivos) — 90-120s es
+# lo que se acordó en el chat antes de implementar esto.
+const AD_BONUS_MIN_INTERVAL_SECONDS := 90.0
+const AD_BONUS_MAX_INTERVAL_SECONDS := 120.0
+const AD_BONUS_VISIBLE_SECONDS := 7.0
+const AD_BONUS_MIN_MINUTES := 3.0
+const AD_BONUS_MAX_MINUTES := 10.0
+
 # ---------- Cofre diario ----------
 # Regalo gratis, una vez cada 24hs (no hace falta ver ningún anuncio). El
 # premio es un % de lo ganado hasta ahora (con un piso mínimo) en vez de un
@@ -189,6 +204,16 @@ var buffer_ascensorista: float = 0.0  # material arriba esperando al recolector
 var ad_boost_active: bool = false
 var ad_boost_seconds_left: float = 0.0
 
+# Ver "---------- Bonificación por anuncio ----------" más arriba.
+# `ad_bonus_available` = true mientras el ícono está tocable en pantalla ahora
+# mismo; `ad_bonus_minutes` es cuántos minutos de producción vale ESTA
+# ronda (se sortea una sola vez al aparecer, no cada vez que se calcula el
+# premio, para que el número no cambie mientras el jugador mira el popup).
+var ad_bonus_available: bool = false
+var ad_bonus_seconds_left: float = 0.0
+var ad_bonus_next_in: float = 0.0
+var ad_bonus_minutes: float = 0.0
+
 # Momento (Unix, segundos) del último cofre diario reclamado. 0.0 = todavía
 # nunca se abrió uno, así que el primero está disponible apenas se juega por
 # primera vez, sin tener que esperar 24hs.
@@ -228,6 +253,7 @@ func _ready() -> void:
 	_init_active_buffs()
 	_init_mines_unlocked()
 	load_game()
+	ad_bonus_next_in = _rng.randf_range(AD_BONUS_MIN_INTERVAL_SECONDS, AD_BONUS_MAX_INTERVAL_SECONDS)
 
 
 func _init_mines_unlocked() -> void:
@@ -262,6 +288,7 @@ func _init_active_buffs() -> void:
 
 func _process(delta: float) -> void:
 	_tick_ad_boost(delta)
+	_tick_ad_bonus(delta)
 	_tick_active_buffs(delta)
 
 	# ---- Minero: cada piso automatizado produce solo; los demás necesitan toque manual ----
@@ -308,6 +335,24 @@ func _tick_ad_boost(delta: float) -> void:
 		if ad_boost_seconds_left <= 0.0:
 			ad_boost_active = false
 			emit_signal("state_changed")
+
+
+# NOTA: al igual que la producción pasiva de más abajo, esto tampoco emite
+# "state_changed" en cada tick — Main.gd revisa `ad_bonus_available` en su
+# propio _process() (ver _refresh_labels) para que el ícono aparezca/
+# desaparezca sin reconstruir toda la interfaz 60 veces por segundo.
+func _tick_ad_bonus(delta: float) -> void:
+	if ad_bonus_available:
+		ad_bonus_seconds_left -= delta
+		if ad_bonus_seconds_left <= 0.0:
+			ad_bonus_available = false
+			ad_bonus_next_in = _rng.randf_range(AD_BONUS_MIN_INTERVAL_SECONDS, AD_BONUS_MAX_INTERVAL_SECONDS)
+	else:
+		ad_bonus_next_in -= delta
+		if ad_bonus_next_in <= 0.0:
+			ad_bonus_available = true
+			ad_bonus_seconds_left = AD_BONUS_VISIBLE_SECONDS
+			ad_bonus_minutes = _rng.randf_range(AD_BONUS_MIN_MINUTES, AD_BONUS_MAX_MINUTES)
 
 
 func _tick_active_buffs(delta: float) -> void:
@@ -445,6 +490,19 @@ func estimated_rate_per_second() -> float:
 		return 0.0
 	var bottleneck: float = min(total_miner_production_per_second(), min(elevator_capacity_per_second(), collector_capacity_per_second()))
 	return bottleneck * current_multiplier()
+
+
+# Cuánto PODRÍA producir la mina por segundo si todos los pisos desbloqueados
+# estuvieran trabajando a la vez — a diferencia de estimated_rate_per_second(),
+# NO exige que esté 100% automatizada. Se usa para el premio de la
+# bonificación por anuncio: así vale la pena desde el principio, no solo
+# después de automatizar todo.
+func mine_potential_rate() -> float:
+	var total := 0.0
+	for f in floors:
+		if f["unlocked"]:
+			total += floor_effective_production(f)
+	return total * _speed_and_effect_multiplier("minero") * current_multiplier()
 
 
 func is_fully_automatic() -> bool:
@@ -729,6 +787,20 @@ func claim_daily_chest() -> float:
 	var reward := daily_chest_reward_amount()
 	_add_money(reward)
 	daily_chest_last_claim = Time.get_unix_time_from_system()
+	emit_signal("state_changed")
+	return reward
+
+
+# Reclama la bonificación por anuncio ("¡Veta encontrada!") — el anuncio real
+# todavía no está conectado (simulado, ver nota junto a ad_boost_active), así
+# que esto se llama directo al tocar "Ver anuncio y reclamar" en el popup.
+func claim_ad_bonus() -> float:
+	if not ad_bonus_available:
+		return 0.0
+	var reward: float = mine_potential_rate() * ad_bonus_minutes * 60.0
+	_add_money(reward)
+	ad_bonus_available = false
+	ad_bonus_next_in = _rng.randf_range(AD_BONUS_MIN_INTERVAL_SECONDS, AD_BONUS_MAX_INTERVAL_SECONDS)
 	emit_signal("state_changed")
 	return reward
 

@@ -183,6 +183,8 @@ var premium_btn: Button
 var settings_btn: Button
 var daily_chest_btn: Button
 var daily_chest_badge_dot: Panel
+var ad_bonus_btn: Button
+var _ad_bonus_was_visible: bool = false
 
 var role_status_labels: Dictionary = {}
 var role_action_buttons: Dictionary = {}
@@ -772,6 +774,48 @@ func _build_ui() -> void:
 	daily_chest_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	daily_chest_btn.add_child(daily_chest_badge_dot)
 
+	# Bonificación por anuncio ("¡Veta encontrada!") — ícono del Minero que
+	# aparece solo, en el medio-derecha de la pantalla (encima de la mina,
+	# no adentro de la lista scrolleable, para que no se pierda de vista si
+	# el jugador está scrolleado más abajo), cada 90-120s, y dura 7s. Fondo
+	# dorado para que se note que es distinto a un botón normal — arranca
+	# oculto, _refresh_labels() lo muestra/oculta según GameManager.ad_bonus_available.
+	ad_bonus_btn = Button.new()
+	ad_bonus_btn.icon = TEX_MINERO
+	ad_bonus_btn.expand_icon = true
+	ad_bonus_btn.tooltip_text = "¡Veta encontrada!"
+	ad_bonus_btn.visible = false
+	ad_bonus_btn.anchor_left = 1.0
+	ad_bonus_btn.anchor_right = 1.0
+	ad_bonus_btn.anchor_top = 0.5
+	ad_bonus_btn.anchor_bottom = 0.5
+	ad_bonus_btn.offset_left = -80
+	ad_bonus_btn.offset_right = -10
+	ad_bonus_btn.offset_top = -40
+	ad_bonus_btn.offset_bottom = 40
+	var bonus_sb := StyleBoxFlat.new()
+	bonus_sb.bg_color = Color(0.9, 0.68, 0.14)
+	bonus_sb.corner_radius_top_left = 16
+	bonus_sb.corner_radius_top_right = 16
+	bonus_sb.corner_radius_bottom_left = 16
+	bonus_sb.corner_radius_bottom_right = 16
+	bonus_sb.border_width_bottom = 3
+	bonus_sb.border_color = Color(0.6, 0.42, 0.05)
+	var bonus_hover := bonus_sb.duplicate()
+	bonus_hover.bg_color = Color(1.0, 0.78, 0.22)
+	ad_bonus_btn.add_theme_stylebox_override("normal", bonus_sb)
+	ad_bonus_btn.add_theme_stylebox_override("hover", bonus_hover)
+	ad_bonus_btn.add_theme_stylebox_override("focus", bonus_sb)
+	ad_bonus_btn.pressed.connect(func():
+		# Estirar un poco la ventana visible al abrir el popup, así no se
+		# vence justo mientras el jugador está leyendo/decidiendo tocar
+		# "Ver anuncio y reclamar".
+		if GameManager.ad_bonus_available:
+			GameManager.ad_bonus_seconds_left = max(GameManager.ad_bonus_seconds_left, 20.0)
+		_open_ad_bonus_popup()
+	)
+	add_child(ad_bonus_btn)
+
 	_build_popup_layer()
 	_build_fx_layer()
 
@@ -1155,6 +1199,21 @@ func _refresh_labels() -> void:
 	else:
 		daily_chest_badge_dot.visible = false
 		daily_chest_btn.tooltip_text = "Cofre diario — volvé en %s" % _format_offline_duration(GameManager.daily_chest_seconds_left())
+
+	# Bonificación por anuncio — chequeado acá (cada frame, como el resto de
+	# _refresh_labels) porque GameManager NO emite state_changed en su tick
+	# (ver _tick_ad_bonus), igual que la producción pasiva. Un "pop" chico de
+	# escala la primera vez que aparece, para que se note (no cada frame que
+	# sigue visible, sino solo en la transición oculto→visible).
+	ad_bonus_btn.visible = GameManager.ad_bonus_available
+	if GameManager.ad_bonus_available and not _ad_bonus_was_visible:
+		ad_bonus_btn.scale = Vector2(0.6, 0.6)
+		ad_bonus_btn.pivot_offset = ad_bonus_btn.size / 2.0
+		var pop_tween := create_tween()
+		pop_tween.set_trans(Tween.TRANS_BACK)
+		pop_tween.set_ease(Tween.EASE_OUT)
+		pop_tween.tween_property(ad_bonus_btn, "scale", Vector2.ONE, 0.3)
+	_ad_bonus_was_visible = GameManager.ad_bonus_available
 
 	# Ahora es un ícono fijo de la barra de abajo (ver _build_ui), siempre
 	# visible — el tooltip avisa si hay un evento corriendo ahora mismo.
@@ -2269,6 +2328,58 @@ func _fill_daily_chest_popup(container: VBoxContainer) -> void:
 		lbl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl2.text = "Ya abriste el cofre de hoy. Volvé en %s por el siguiente." % _format_offline_duration(GameManager.daily_chest_seconds_left())
 		container.add_child(lbl2)
+
+
+# Bonificación por anuncio ("¡Veta encontrada!") — ver GameManager
+# mine_potential_rate()/claim_ad_bonus() y _tick_ad_bonus().
+func _open_ad_bonus_popup() -> void:
+	_open_popup("¡Veta encontrada!", func(container):
+		_fill_ad_bonus_popup(container)
+	)
+
+
+func _fill_ad_bonus_popup(container: VBoxContainer) -> void:
+	var icon := TextureRect.new()
+	icon.texture = TEX_MINERO
+	icon.custom_minimum_size = Vector2(64, 70)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	container.add_child(icon)
+
+	if not GameManager.ad_bonus_available:
+		var gone_lbl := Label.new()
+		gone_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		gone_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		gone_lbl.text = "Se te escapó esta vez — la próxima veta aparece pronto, quedate atento."
+		container.add_child(gone_lbl)
+		return
+
+	var minutes: int = int(round(GameManager.ad_bonus_minutes))
+	var reward: float = GameManager.mine_potential_rate() * GameManager.ad_bonus_minutes * 60.0
+
+	var lbl := Label.new()
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.text = "El Minero encontró una veta escondida — mirá un anuncio y llevate de una sola vez lo que la mina produce en los próximos %d minutos: %s." % [minutes, GameManager.format_number(reward)]
+	container.add_child(lbl)
+
+	container.add_child(HSeparator.new())
+
+	var honesty := Label.new()
+	honesty.autowrap_mode = TextServer.AUTOWRAP_WORD
+	honesty.modulate = Color(1, 1, 1, 0.6)
+	honesty.text = "El anuncio real todavía no está conectado — falta configurar AdMob. Por ahora se simula, sin ver nada de verdad."
+	container.add_child(honesty)
+
+	var claim_btn := Button.new()
+	claim_btn.icon = ICON_PLAY
+	claim_btn.text = "Ver anuncio y reclamar (%s)" % GameManager.format_number(reward)
+	claim_btn.pressed.connect(func():
+		GameManager.claim_ad_bonus()
+		_close_popup()
+	)
+	container.add_child(claim_btn)
 
 
 func _open_event_popup() -> void:

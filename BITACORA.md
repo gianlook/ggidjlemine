@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-31] Fase 6 (parte 37) — Bonificación por anuncio ("¡Veta encontrada!")
+
+**Qué se hizo:**
+Plan aprobado por el usuario en el chat (con un ajuste de frecuencia que el propio usuario autorizó de antemano — ver "Pendientes/notas") e implementado:
+
+1. **`GameManager.gd`:** cada 90-120 segundos (al azar) aparece una ventana de 7 segundos en la que se puede reclamar una bonificación. El premio es lo que la mina produciría en 3 a 10 minutos (al azar, sorteado una sola vez al aparecer para que no cambie mientras el jugador mira el popup). Nueva `mine_potential_rate()`: a diferencia de `estimated_rate_per_second()`, NO exige que la mina esté 100% automatizada — suma la producción de TODOS los pisos desbloqueados (con su Nivel ya aplicado), así el premio vale la pena desde el principio, no solo después de automatizar todo. `claim_ad_bonus()` cobra el premio y reinicia el ciclo.
+2. **`Main.gd`:** ícono del Minero con fondo dorado, flotando en el medio-derecha de la pantalla (no en la lista scrolleable, para que no se pierda de vista), con una animación de "pop" al aparecer. Al tocarlo abre el popup "¡Veta encontrada!" con el texto pedido ("El Minero encontró una veta escondida — mirá un anuncio y llevate de una sola vez lo que la mina produce en los próximos N minutos") y un botón "Ver anuncio y reclamar". Mismo patrón de honestidad que el resto del juego: el anuncio real todavía no está conectado (falta AdMob), así que por ahora es simulado — el popup lo dice explícitamente.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (timer del ciclo, `mine_potential_rate()`, `claim_ad_bonus()`).
+- `game/scripts/Main.gd` (ícono flotante con animación, popup nuevo).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar" y esperar entre 90 y 120 segundos: debe aparecer el ícono dorado del Minero flotando a la derecha, con una animación de "pop".
+2. Tocarlo dentro de los 7 segundos: se abre el popup con el monto exacto del premio y el botón "Ver anuncio y reclamar".
+3. Si no se toca a tiempo, el ícono desaparece solo — vuelve a aparecer en 90-120s más.
+4. Verificado con datos reales en la corrida local (no solo visual): con `mine_potential_rate()=5.5` y una ronda sorteada en 9.879 minutos, el premio reclamado fue exactamente `5.5 × 9.879... × 60 = 3260.20` — coincide exacto con la fórmula. Confirmado también que después de reclamar el ícono desaparece (`ad_bonus_available=false`) y que si se deja vencer la ventana de 7s pasa lo mismo, sin cobrar nada.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El usuario pidió originalmente que la bonificación apareciera cada 30 segundos. Le expliqué que eso podía chocar con las políticas de anuncios de Google Play (anuncios "excesivos"/que incentivan clics compulsivos) y le propuse 90-120 segundos en su lugar — el usuario aprobó ese cambio explícitamente antes de que implementara esto ("si me dices que tiene que ser... entre noventa a ciento veinte segundos, entonces modifícalo y apruébalo"). Con esto queda resuelto el segundo ítem grande que pidió el usuario en el mismo mensaje (el primero, "Nivel infinito por piso", quedó en la parte 36). Sigue pendiente el resto de la lista de comparación con la captura de Idle Miner Tycoon: rueda de bonus (mini-juego aparte, no confundir con esta bonificación por anuncio), navegación rápida entre pisos, carrito más "jugoso", managers con cronómetro visible.
+
+---
+
 ## [2026-08-31] Fase 6 (parte 36) — Nivel infinito por piso (sube gastando Dinero, sin techo)
 
 **Qué se hizo:**
