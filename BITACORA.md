@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-31] Fase 6 (parte 33) — Botón "Potenciar" destacado (verde, grande, al medio de la barra)
+
+**Qué se hizo:**
+El usuario mandó una captura de otro juego idle (minero, con dos torres elevadoras y una barra inferior con un botón verde "¡Potenciar!" bien destacado en el medio) y pidió acercar nuestra barra inferior a esa referencia. Como primer paso (a pedido explícito, entre varias opciones que se le ofrecieron) se destacó el botón de "Ver anuncio" (que ya era, en los hechos, nuestro equivalente al "Potenciar" de la referencia: x2 de ganancia por 30 min) para que se note como LA acción principal, no un ícono más entre 7 iguales.
+
+1. **Botón "Potenciar" propio:** el que antes era `ad_boost_button` (solo ícono, mismo tamaño que los otros 6) ahora tiene texto ("Potenciar" / "¡Activo!" mientras el x2 está corriendo), es más grande, va al medio de la fila, y tiene su propio color verde (con su estado hover/presionado/deshabilitado) en vez del marrón genérico del resto de los botones.
+2. **Los otros 6 íconos se angostaron** (margen interno de 14px a 4px, solo en esta fila) para dejarle sitio real al botón grande sin que el 7º (Ajustes) quedara empujado fuera de la pantalla — el tema global de botones (usado en "Trabajar" y todos los popups) no se tocó, este ajuste es solo para la barra de abajo.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (reordena y restylea la barra de íconos de abajo; `_refresh_labels()` alterna el texto "Potenciar"/"¡Activo!").
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar" y mirar la barra de abajo: el botón verde "Potenciar" debe verse claramente más grande que los demás, centrado, con los otros 6 íconos repartidos parejo a los costados (sin que ninguno quede cortado/fuera de pantalla).
+2. Tocarlo: dispara el mismo x2 de siempre (simulado); mientras está activo el texto cambia a "¡Activo!" y el botón se deshabilita.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Esto fue solo el primer ítem de una lista más larga que armé comparando la captura de referencia contra nuestro juego (quedó planteada en el chat, no en código): un "Nivel" por piso que se sube con dinero sin techo (en vez del umbral fijo de tap_level que tenemos hoy), cofre diario gratis con notificación, rueda de bonus, navegación rápida entre pisos con flechas arriba/abajo, y un carrito de mineral más "jugoso" visualmente en cada piso. El usuario todavía no priorizó cuáles de esos quiere — quedan pendientes de una respuesta suya.
+
+---
+
 ## [2026-08-31] Fase 6 (parte 32) — Barra inferior a todo el ancho + carbón visible en cada piso
 
 **Qué se hizo:**

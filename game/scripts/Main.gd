@@ -551,22 +551,50 @@ func _build_ui() -> void:
 	# SIZE_EXPAND_FILL: la fila entera se estira de punta a punta y los 7
 	# quedan parejo distribuidos, con más separación entre ellos.
 	var utility_row := HBoxContainer.new()
-	utility_row.add_theme_constant_override("separation", 14)
+	utility_row.add_theme_constant_override("separation", 6)
 	utility_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	const UTILITY_ICON_SIZE := Vector2(42, 42)
+	const UTILITY_ICON_SIZE := Vector2(34, 42)
 
-	ad_boost_button = Button.new()
-	ad_boost_button.icon = ICON_PLAY
-	ad_boost_button.custom_minimum_size = UTILITY_ICON_SIZE
-	ad_boost_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
-	utility_row.add_child(ad_boost_button)
+	# El tema global (_build_theme) le pone 14px de margen a cada lado a
+	# TODOS los botones — bien para "Trabajar"/popups, pero con 6 íconos más
+	# el botón grande de "Potenciar" no entraban en la barra (el mínimo ya
+	# sumaba más que el ancho disponible y el 7º quedaba afuera de la
+	# pantalla). Estos 6 íconos usan un margen más angosto, solo acá.
+	var util_normal := StyleBoxFlat.new()
+	util_normal.bg_color = Color(0.271, 0.227, 0.180)
+	util_normal.corner_radius_top_left = 10
+	util_normal.corner_radius_top_right = 10
+	util_normal.corner_radius_bottom_left = 10
+	util_normal.corner_radius_bottom_right = 10
+	util_normal.content_margin_left = 4
+	util_normal.content_margin_right = 4
+	util_normal.content_margin_top = 8
+	util_normal.content_margin_bottom = 8
+	util_normal.border_width_bottom = 3
+	util_normal.border_color = Color(0.086, 0.071, 0.059)
+	var util_hover := util_normal.duplicate()
+	util_hover.bg_color = Color(0.353, 0.298, 0.235)
+	var util_pressed := util_normal.duplicate()
+	util_pressed.bg_color = Color(0.176, 0.145, 0.114)
+	util_pressed.border_width_bottom = 0
+	util_pressed.content_margin_top = 10
+	var util_disabled := util_normal.duplicate()
+	util_disabled.bg_color = Color(0.192, 0.160, 0.129)
+	util_disabled.border_color = Color(0.086, 0.071, 0.059, 0.4)
+
+	var _style_util_btn := func(btn: Button) -> void:
+		btn.add_theme_stylebox_override("normal", util_normal)
+		btn.add_theme_stylebox_override("hover", util_hover)
+		btn.add_theme_stylebox_override("pressed", util_pressed)
+		btn.add_theme_stylebox_override("focus", util_normal)
+		btn.add_theme_stylebox_override("disabled", util_disabled)
 
 	prestige_btn = Button.new()
 	prestige_btn.icon = ICON_CRYSTAL
 	prestige_btn.custom_minimum_size = UTILITY_ICON_SIZE
 	prestige_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prestige_btn.pressed.connect(func(): _open_prestige_popup())
+	_style_util_btn.call(prestige_btn)
 	utility_row.add_child(prestige_btn)
 
 	mine_btn = Button.new()
@@ -574,6 +602,7 @@ func _build_ui() -> void:
 	mine_btn.custom_minimum_size = UTILITY_ICON_SIZE
 	mine_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mine_btn.pressed.connect(func(): _open_mine_popup())
+	_style_util_btn.call(mine_btn)
 	utility_row.add_child(mine_btn)
 
 	# El ícono del globo terráqueo deja claro de un vistazo que es sobre
@@ -588,7 +617,58 @@ func _build_ui() -> void:
 	continents_button.custom_minimum_size = UTILITY_ICON_SIZE
 	continents_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	continents_button.pressed.connect(func(): _open_continents_popup())
+	_style_util_btn.call(continents_button)
 	utility_row.add_child(continents_button)
+
+	# "Potenciar" (ver anuncio -> x2 ganancia) va justo al medio de la barra,
+	# destacado (verde, más grande, con texto) en vez de un ícono más entre
+	# los otros 6 — a pedido del usuario, mirando una captura de otro juego
+	# donde el botón de refuerzo principal se nota de un vistazo como LA
+	# acción del momento, no un ícono perdido entre iguales.
+	ad_boost_button = Button.new()
+	ad_boost_button.icon = ICON_PLAY
+	ad_boost_button.text = "Potenciar"
+	ad_boost_button.clip_text = true
+	# custom_minimum_size fijo (no solo stretch_ratio) porque clip_text=true
+	# hace que Godot NO cuente el ancho del texto para el tamaño mínimo del
+	# botón (así puede clipearlo) — sin un mínimo explícito, cuando los otros
+	# 6 íconos ya casi llenan la barra no queda margen para repartir por
+	# stretch_ratio y el texto "Potenciar" termina invisible (0px).
+	ad_boost_button.custom_minimum_size = Vector2(126, 50)
+	ad_boost_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ad_boost_button.size_flags_stretch_ratio = 1.5
+	var boost_normal := StyleBoxFlat.new()
+	boost_normal.bg_color = Color(0.298, 0.686, 0.314)
+	boost_normal.corner_radius_top_left = 12
+	boost_normal.corner_radius_top_right = 12
+	boost_normal.corner_radius_bottom_left = 12
+	boost_normal.corner_radius_bottom_right = 12
+	boost_normal.content_margin_left = 8
+	boost_normal.content_margin_right = 8
+	boost_normal.content_margin_top = 10
+	boost_normal.content_margin_bottom = 10
+	boost_normal.border_width_bottom = 3
+	boost_normal.border_color = Color(0.153, 0.386, 0.157)
+	var boost_hover := boost_normal.duplicate()
+	boost_hover.bg_color = Color(0.376, 0.756, 0.392)
+	var boost_pressed := boost_normal.duplicate()
+	boost_pressed.bg_color = Color(0.184, 0.494, 0.196)
+	boost_pressed.border_width_bottom = 0
+	boost_pressed.content_margin_top = 12
+	var boost_disabled := boost_normal.duplicate()
+	boost_disabled.bg_color = Color(0.4, 0.45, 0.4)
+	boost_disabled.border_color = Color(0.153, 0.386, 0.157, 0.4)
+	ad_boost_button.add_theme_stylebox_override("normal", boost_normal)
+	ad_boost_button.add_theme_stylebox_override("hover", boost_hover)
+	ad_boost_button.add_theme_stylebox_override("pressed", boost_pressed)
+	ad_boost_button.add_theme_stylebox_override("focus", boost_normal)
+	ad_boost_button.add_theme_stylebox_override("disabled", boost_disabled)
+	ad_boost_button.add_theme_color_override("font_color", Color(1, 1, 1))
+	ad_boost_button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	ad_boost_button.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	ad_boost_button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
+	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
+	utility_row.add_child(ad_boost_button)
 
 	# Antes "Evento" era un botón de texto que solo aparecía en la pantalla
 	# principal mientras había un evento corriendo (y no ocupaba lugar el
@@ -601,6 +681,7 @@ func _build_ui() -> void:
 	event_button.custom_minimum_size = UTILITY_ICON_SIZE
 	event_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	event_button.pressed.connect(func(): _open_event_popup())
+	_style_util_btn.call(event_button)
 	utility_row.add_child(event_button)
 
 	premium_btn = Button.new()
@@ -609,6 +690,7 @@ func _build_ui() -> void:
 	premium_btn.custom_minimum_size = UTILITY_ICON_SIZE
 	premium_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	premium_btn.pressed.connect(func(): _open_premium_popup())
+	_style_util_btn.call(premium_btn)
 	utility_row.add_child(premium_btn)
 
 	settings_btn = Button.new()
@@ -617,6 +699,7 @@ func _build_ui() -> void:
 	settings_btn.custom_minimum_size = UTILITY_ICON_SIZE
 	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_btn.pressed.connect(func(): _open_settings_popup())
+	_style_util_btn.call(settings_btn)
 	utility_row.add_child(settings_btn)
 
 	bottom_bar_wrap.add_child(utility_row)
@@ -996,9 +1079,11 @@ func _refresh_labels() -> void:
 	# entero en vez de dejarlo ahí sin efecto.
 	ad_boost_button.visible = not GameManager.ads_are_removed()
 	if GameManager.ad_boost_active:
+		ad_boost_button.text = "¡Activo!"
 		ad_boost_button.tooltip_text = "x2 activo (%s restantes)" % GameManager.format_seconds(GameManager.ad_boost_seconds_left)
 		ad_boost_button.disabled = true
 	else:
+		ad_boost_button.text = "Potenciar"
 		ad_boost_button.tooltip_text = "Ver anuncio (simulado): x2 ganancia 30 min"
 		ad_boost_button.disabled = false
 
