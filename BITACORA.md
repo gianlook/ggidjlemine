@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-31] Fase 6 (parte 32) — Barra inferior a todo el ancho + carbón visible en cada piso
+
+**Qué se hizo:**
+El usuario mandó screenshot de la barra inferior recién agregada (parte 31): los 7 íconos quedaban agrupados al centro dejando espacio libre a los costados, en vez de cubrir todo el ancho de la barra. También pidió que se vea carbón de verdad en cada piso de la mina (los "brillos" que había eran casi invisibles).
+
+1. **Barra inferior de punta a punta:** los 7 botones tenían `size_flags_horizontal = SIZE_SHRINK_BEGIN` dentro de un `HBoxContainer` con `ALIGNMENT_CENTER` — por eso se amontonaban al medio. Se cambió cada botón a `SIZE_EXPAND_FILL` (se reparten el ancho completo de la barra en partes iguales) y se subió la separación de 8 a 14 para que se noten más distanciados entre sí.
+2. **Carbón visible en cada piso:** en `assets/mine/floor_empty.svg` (la mina "carbon", la que se ve por defecto) los 6 trozos de roca por piso eran del mismo tono que el fondo (`#2b241c` sobre `#241d16`), casi invisibles. Se recolorearon a negro brilloso (`#0d0b09`) con una veta clara encima (`#4a4550`, opacidad 0.45) para que se lean como carbón de verdad, no como manchas del fondo.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (barra inferior: `size_flags_horizontal` de los 7 botones + separación del `HBoxContainer`).
+- `game/assets/mine/floor_empty.svg` (6 trozos de carbón recoloreados + veta de brillo).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev` (incógnito o hard-refresh).
+2. Tocar "Jugar" y bajar hasta la barra de íconos de abajo: los 7 deben cubrir todo el ancho, con espacio parejo entre ellos, sin huecos a los costados.
+3. Mirar cualquier piso desbloqueado de la mina "carbón": deben verse trozos negros brillosos (con una veta clara) bien diferenciados del fondo, no manchas que se pierden.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El carbón nuevo solo se aplicó a la mina "carbón" (`assets/mine/floor_empty.svg`, la mina inicial/por defecto — es la que se ve en el screenshot). Las otras minas (cobre/plata/oro/diamante) ya tenían su propio color de mineral en los mismos puntos y no se tocaron. Si se quiere el mismo tratamiento (mineral bien contrastado, con veta de brillo) en esas minas, es un cambio aparte.
+
+---
+
 ## [2026-08-30] Fase 6 (parte 31) — Barra de íconos completa (Ajustes/Eventos/PREMIUM) + plan de suscripción PREMIUM ($2.99/mes)
 
 **Qué se hizo:**

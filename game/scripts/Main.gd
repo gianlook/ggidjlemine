@@ -544,35 +544,35 @@ func _build_ui() -> void:
 	bottom_bar_wrap.offset_top = -16 - BOTTOM_BAR_HEIGHT
 	add_child(bottom_bar_wrap)
 
-	# Los 7 son solo ícono (sin texto), agrupados al centro. Antes eran 4
-	# (Ver anuncio/Prestigio/Mina/Continentes) con 46x46 y separación 10 —
-	# con solo 4 quedaba bastante espacio libre a los costados de la barra
-	# ("descuadrado"). Ahora que se suman Eventos/PREMIUM/Ajustes, se
-	# achicaron un poco (42x42, separación 8) para que las 7 entren derechas
-	# y la fila se sienta llena, no para que quepan de apuro.
+	# Los 7 son solo ícono (sin texto). Antes se agrupaban al centro con
+	# ALIGNMENT_CENTER + SIZE_SHRINK_BEGIN en cada botón, así que quedaban
+	# amontonados en el medio en vez de cubrir todo el ancho de la barra
+	# (se veían espacios libres a los costados). Ahora cada botón tiene
+	# SIZE_EXPAND_FILL: la fila entera se estira de punta a punta y los 7
+	# quedan parejo distribuidos, con más separación entre ellos.
 	var utility_row := HBoxContainer.new()
-	utility_row.add_theme_constant_override("separation", 8)
-	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	utility_row.add_theme_constant_override("separation", 14)
+	utility_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	const UTILITY_ICON_SIZE := Vector2(42, 42)
 
 	ad_boost_button = Button.new()
 	ad_boost_button.icon = ICON_PLAY
 	ad_boost_button.custom_minimum_size = UTILITY_ICON_SIZE
-	ad_boost_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ad_boost_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	utility_row.add_child(ad_boost_button)
 
 	prestige_btn = Button.new()
 	prestige_btn.icon = ICON_CRYSTAL
 	prestige_btn.custom_minimum_size = UTILITY_ICON_SIZE
-	prestige_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	prestige_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prestige_btn.pressed.connect(func(): _open_prestige_popup())
 	utility_row.add_child(prestige_btn)
 
 	mine_btn = Button.new()
 	mine_btn.icon = ICON_SWAP
 	mine_btn.custom_minimum_size = UTILITY_ICON_SIZE
-	mine_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	mine_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mine_btn.pressed.connect(func(): _open_mine_popup())
 	utility_row.add_child(mine_btn)
 
@@ -586,7 +586,7 @@ func _build_ui() -> void:
 	continents_button.icon = ICON_GLOBE
 	continents_button.tooltip_text = "Continentes"
 	continents_button.custom_minimum_size = UTILITY_ICON_SIZE
-	continents_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	continents_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	continents_button.pressed.connect(func(): _open_continents_popup())
 	utility_row.add_child(continents_button)
 
@@ -599,7 +599,7 @@ func _build_ui() -> void:
 	event_button.icon = ICON_SPARKLE
 	event_button.tooltip_text = "Eventos"
 	event_button.custom_minimum_size = UTILITY_ICON_SIZE
-	event_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	event_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	event_button.pressed.connect(func(): _open_event_popup())
 	utility_row.add_child(event_button)
 
@@ -607,7 +607,7 @@ func _build_ui() -> void:
 	premium_btn.icon = ICON_CROWN
 	premium_btn.tooltip_text = "PREMIUM"
 	premium_btn.custom_minimum_size = UTILITY_ICON_SIZE
-	premium_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	premium_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	premium_btn.pressed.connect(func(): _open_premium_popup())
 	utility_row.add_child(premium_btn)
 
@@ -615,7 +615,7 @@ func _build_ui() -> void:
 	settings_btn.icon = ICON_GEAR
 	settings_btn.tooltip_text = "Ajustes"
 	settings_btn.custom_minimum_size = UTILITY_ICON_SIZE
-	settings_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_btn.pressed.connect(func(): _open_settings_popup())
 	utility_row.add_child(settings_btn)
 
