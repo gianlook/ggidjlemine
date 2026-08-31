@@ -87,6 +87,7 @@ const ICON_GLOBE := preload("res://assets/icons/globe.svg")
 const ICON_PLAY := preload("res://assets/icons/play.svg")
 const ICON_GEAR := preload("res://assets/icons/gear.svg")
 const ICON_CROWN := preload("res://assets/icons/crown.svg")
+const ICON_CHEST := preload("res://assets/icons/chest.svg")
 
 # Barra fija de íconos (Ver anuncio/Prestigio/Mina/Continentes), pegada abajo
 # de la pantalla en vez de arriba de todo — el pulgar la alcanza sin estirarse,
@@ -180,6 +181,8 @@ var event_button: Button
 var continents_button: Button
 var premium_btn: Button
 var settings_btn: Button
+var daily_chest_btn: Button
+var daily_chest_badge_dot: Panel
 
 var role_status_labels: Dictionary = {}
 var role_action_buttons: Dictionary = {}
@@ -730,6 +733,45 @@ func _build_ui() -> void:
 	no_ads_badge.pressed.connect(func(): _open_remove_ads_popup())
 	add_child(no_ads_badge)
 
+	# Cofre diario: mismo tipo de ícono flotante que no_ads_badge, justo al
+	# lado (si no_ads_badge está oculto por tener "sin anuncios"/PREMIUM,
+	# igual queda ahí solo, no se reacomoda — no vale la pena una fila entera
+	# por 1-2 íconos). El puntito rojo avisa cuando hay uno para abrir, igual
+	# que la campanita/insignia de notificación de otros juegos.
+	daily_chest_btn = Button.new()
+	daily_chest_btn.icon = ICON_CHEST
+	daily_chest_btn.expand_icon = true
+	daily_chest_btn.tooltip_text = "Cofre diario"
+	daily_chest_btn.anchor_left = 0.0
+	daily_chest_btn.anchor_right = 0.0
+	daily_chest_btn.anchor_top = 0.0
+	daily_chest_btn.anchor_bottom = 0.0
+	daily_chest_btn.offset_left = 14 + 46 + 10
+	daily_chest_btn.offset_top = TOP_BAR_HEIGHT + 8
+	daily_chest_btn.offset_right = 14 + 46 + 10 + 46
+	daily_chest_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
+	daily_chest_btn.pressed.connect(func(): _open_daily_chest_popup())
+	add_child(daily_chest_btn)
+
+	daily_chest_badge_dot = Panel.new()
+	var dot_sb := StyleBoxFlat.new()
+	dot_sb.bg_color = Color(0.867, 0.204, 0.204)
+	dot_sb.corner_radius_top_left = 8
+	dot_sb.corner_radius_top_right = 8
+	dot_sb.corner_radius_bottom_left = 8
+	dot_sb.corner_radius_bottom_right = 8
+	daily_chest_badge_dot.add_theme_stylebox_override("panel", dot_sb)
+	daily_chest_badge_dot.anchor_left = 1.0
+	daily_chest_badge_dot.anchor_right = 1.0
+	daily_chest_badge_dot.anchor_top = 0.0
+	daily_chest_badge_dot.anchor_bottom = 0.0
+	daily_chest_badge_dot.offset_left = -6
+	daily_chest_badge_dot.offset_right = 10
+	daily_chest_badge_dot.offset_top = -6
+	daily_chest_badge_dot.offset_bottom = 10
+	daily_chest_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	daily_chest_btn.add_child(daily_chest_badge_dot)
+
 	_build_popup_layer()
 	_build_fx_layer()
 
@@ -1092,6 +1134,13 @@ func _refresh_labels() -> void:
 	# completo cambiaba a "Anuncios desactivados"; una insignia chica que ya
 	# no aplica es mejor sacarla del medio).
 	no_ads_badge.visible = not GameManager.ads_are_removed()
+
+	if GameManager.can_claim_daily_chest():
+		daily_chest_badge_dot.visible = true
+		daily_chest_btn.tooltip_text = "Cofre diario — ¡listo para abrir!"
+	else:
+		daily_chest_badge_dot.visible = false
+		daily_chest_btn.tooltip_text = "Cofre diario — volvé en %s" % _format_offline_duration(GameManager.daily_chest_seconds_left())
 
 	# Ahora es un ícono fijo de la barra de abajo (ver _build_ui), siempre
 	# visible — el tooltip avisa si hay un evento corriendo ahora mismo.
@@ -2076,6 +2125,43 @@ func _fill_reset_confirm_popup(container: VBoxContainer) -> void:
 		_open_settings_popup()
 	)
 	container.add_child(cancel_btn)
+
+
+func _open_daily_chest_popup() -> void:
+	_open_popup("Cofre diario", func(container):
+		_fill_daily_chest_popup(container)
+	)
+
+
+func _fill_daily_chest_popup(container: VBoxContainer) -> void:
+	var icon := TextureRect.new()
+	icon.texture = ICON_CHEST
+	icon.custom_minimum_size = Vector2(72, 72)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	container.add_child(icon)
+
+	if GameManager.can_claim_daily_chest():
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.text = "¡Hay un cofre esperando! Abrilo y llevate %s de regalo, gratis — no hace falta ver ningún anuncio." % GameManager.format_number(GameManager.daily_chest_reward_amount())
+		container.add_child(lbl)
+
+		var open_btn := Button.new()
+		open_btn.text = "Abrir cofre"
+		open_btn.icon = ICON_CHEST
+		open_btn.pressed.connect(func():
+			GameManager.claim_daily_chest()
+			_refresh_open_popup()
+		)
+		container.add_child(open_btn)
+	else:
+		var lbl2 := Label.new()
+		lbl2.autowrap_mode = TextServer.AUTOWRAP_WORD
+		lbl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl2.text = "Ya abriste el cofre de hoy. Volvé en %s por el siguiente." % _format_offline_duration(GameManager.daily_chest_seconds_left())
+		container.add_child(lbl2)
 
 
 func _open_event_popup() -> void:

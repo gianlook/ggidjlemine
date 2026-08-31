@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-08-31] Fase 6 (parte 34) — Cofre diario gratis (sin anuncio)
+
+**Qué se hizo:**
+Siguiente ítem de la lista de comparación con la captura de referencia (Idle Miner Tycoon) — lo elegí yo, entre los que quedaban sin priorizar: un cofre gratis, una vez cada 24hs, que no depende de ver ningún anuncio. Lo elegí primero entre los pendientes porque es una feature autocontenida (no toca la economía existente ni el loop de producción) y agrega un motivo real para volver todos los días.
+
+1. **`GameManager.gd`:** nuevo `daily_chest_last_claim` (persistido en el guardado), con `can_claim_daily_chest()` / `daily_chest_seconds_left()` / `daily_chest_reward_amount()` / `claim_daily_chest()`. El premio es dinero (no Cristales, para no inflar el prestigio): 5% de `total_money_earned` con un piso de 25 — así sigue siendo relevante tanto al principio como bien avanzada la partida, sin tener que re-balancearlo a mano.
+2. **`Main.gd`:** ícono nuevo flotante arriba a la izquierda (al lado de la insignia de "sin anuncios"), con un puntito rojo que avisa cuando hay un cofre listo. Al tocarlo abre un popup: si hay uno disponible, muestra el monto exacto que va a dar y un botón "Abrir cofre"; si no, muestra cuánto falta para el siguiente ("volvé en Xh Ym").
+3. **`game/assets/icons/chest.svg`** (nuevo): ícono de cofre del tesoro (tapa curva, candado dorado).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (estado + lógica del cofre, guardado/cargado).
+- `game/scripts/Main.gd` (ícono flotante, puntito de notificación, popup).
+- `game/assets/icons/chest.svg` (nuevo).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar": debe verse el ícono de cofre arriba a la izquierda (al lado del de "sin anuncios") con un puntito rojo.
+2. Tocarlo: el popup debe mostrar el monto del premio y el botón "Abrir cofre".
+3. Tocar "Abrir cofre": el dinero sube, el puntito rojo desaparece, y si volvés a abrir el popup dice "Ya abriste el cofre de hoy. Volvé en 23h 59m".
+4. Verificado también con datos reales en la corrida local (no solo visual): con `total_money_earned = 5000`, el cofre dio exactamente `250` (5%), y quedó bloqueado (`can_claim_daily_chest() = false`) justo después de reclamarlo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Igual que con el resto de la lista de comparación armada en el chat, quedan sin tocar: "Nivel" infinito por piso, rueda de bonus/mini-juego, navegación rápida entre pisos con flechas, carrito de mineral más "jugoso", y managers con cronómetro visible en pantalla. El usuario puede pedir cuál sigue, o seguir eligiendo yo en orden de menor riesgo/mayor autoconcución, como con este.
+
+---
+
 ## [2026-08-31] Fase 6 (parte 33) — Botón "Potenciar" destacado (verde, grande, al medio de la barra)
 
 **Qué se hizo:**

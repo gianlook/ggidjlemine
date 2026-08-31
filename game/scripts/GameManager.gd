@@ -55,6 +55,15 @@ const POTENCIADOR_BUY_COST := 200.0       # placeholder
 const AD_BOOST_MULTIPLIER := 2.0
 const AD_BOOST_DURATION := 30.0 * 60.0    # 30 minutos
 
+# ---------- Cofre diario ----------
+# Regalo gratis, una vez cada 24hs (no hace falta ver ningún anuncio). El
+# premio es un % de lo ganado hasta ahora (con un piso mínimo) en vez de un
+# número fijo, para que siga siendo relevante tanto al principio como bien
+# avanzada la partida, sin tener que re-balancearlo a mano cada tanto.
+const DAILY_CHEST_COOLDOWN_SECONDS := 24.0 * 3600.0
+const DAILY_CHEST_MONEY_PCT := 5.0        # % de total_money_earned
+const DAILY_CHEST_MONEY_MIN := 25.0       # piso para que valga la pena incluso recién empezando
+
 const SAVE_PATH := "user://mina_wiki_idle_save.json"
 const AUTOSAVE_INTERVAL := 10.0
 
@@ -168,6 +177,11 @@ var buffer_ascensorista: float = 0.0  # material arriba esperando al recolector
 
 var ad_boost_active: bool = false
 var ad_boost_seconds_left: float = 0.0
+
+# Momento (Unix, segundos) del último cofre diario reclamado. 0.0 = todavía
+# nunca se abrió uno, así que el primero está disponible apenas se juega por
+# primera vez, sin tener que esperar 24hs.
+var daily_chest_last_claim: float = 0.0
 
 # Compra única real ("quitar anuncios", $20 USD) — el cobro real todavía no
 # se puede procesar (falta el export a Android + la cuenta de Google Play
@@ -649,6 +663,30 @@ func activate_ad_boost() -> void:
 	emit_signal("state_changed")
 
 
+func can_claim_daily_chest() -> bool:
+	return Time.get_unix_time_from_system() - daily_chest_last_claim >= DAILY_CHEST_COOLDOWN_SECONDS
+
+
+func daily_chest_seconds_left() -> float:
+	return max(0.0, DAILY_CHEST_COOLDOWN_SECONDS - (Time.get_unix_time_from_system() - daily_chest_last_claim))
+
+
+# Cuánto daría el cofre AHORA MISMO si se abriera — separado de
+# claim_daily_chest() para poder mostrarlo en el popup antes de tocar "Abrir".
+func daily_chest_reward_amount() -> float:
+	return max(DAILY_CHEST_MONEY_MIN, total_money_earned * DAILY_CHEST_MONEY_PCT / 100.0)
+
+
+func claim_daily_chest() -> float:
+	if not can_claim_daily_chest():
+		return 0.0
+	var reward := daily_chest_reward_amount()
+	_add_money(reward)
+	daily_chest_last_claim = Time.get_unix_time_from_system()
+	emit_signal("state_changed")
+	return reward
+
+
 # "Compra" simulada de quitar anuncios (sin cobro real — ver nota junto a
 # ads_removed más arriba). Cuando se conecte el pago real de Google Play,
 # esta misma función es la que hay que llamar al confirmarse la compra.
@@ -907,6 +945,7 @@ func save_game() -> void:
 		"active_buffs": active_buffs,
 		"ads_removed": ads_removed,
 		"premium_active": premium_active,
+		"daily_chest_last_claim": daily_chest_last_claim,
 		"unlocked_skins": unlocked_skins,
 		"active_skin": active_skin,
 		"last_save_time": Time.get_unix_time_from_system(),
@@ -935,6 +974,7 @@ func load_game() -> void:
 	inventory = parsed.get("inventory", [])
 	ads_removed = parsed.get("ads_removed", false)
 	premium_active = parsed.get("premium_active", false)
+	daily_chest_last_claim = parsed.get("daily_chest_last_claim", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])
 	active_skin = parsed.get("active_skin", "")
 
