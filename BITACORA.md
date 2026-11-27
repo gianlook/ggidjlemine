@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-27] Fase 6 (parte 39) — Navegación rápida entre pisos (▲ Piso 1 / ▼ piso actual)
+
+**Qué se hizo:**
+A pedido del usuario, de la lista de comparación con Idle Miner Tycoon que había quedado pendiente: antes la única forma de llegar al Piso 1 o al piso donde el jugador está progresando de verdad (el primero todavía bloqueado, a donde vuelve una y otra vez a juntar Dinero) era arrastrar el scroll a mano por los 30 pisos.
+
+Se agregaron 2 botones flotantes (▲ / ▼) en la misma fila de íconos de arriba-izquierda donde ya viven "NO ADS" y "Cofre diario" — mismo tamaño e idéntico lenguaje visual, así no agregan una fila nueva. Primer intento descartado: ponerlos en el borde derecho (donde en otros juegos suelen ir) — ahí chocaban de lleno con el botón "Nivel N" de cada piso (confirmado con captura, se veía "N1v..." cortado a la mitad). El rincón arriba-izquierda, en cambio, queda vacío en TODOS los pisos desbloqueados (el Minero/cajón están más abajo, y el cartelito "Piso N" + tilde verde está arriba A LA DERECHA), así que ahí no tapan nada.
+
+- **▲ (Ir al Piso 1):** anima el scroll (no salto brusco) hasta arriba de todo.
+- **▼ (Ir al piso actual):** anima el scroll hasta el primer piso todavía bloqueado (la "frontera"); si ya desbloqueó los 30, va al último. Nueva `_frontier_floor_scroll_y()`.
+- Segundo bug encontrado y corregido con la propia captura de verificación: un piso bloqueado mide solo 56px de alto y su botón "Desbloquear" ocupa TODA esa franja (a diferencia de uno desbloqueado, donde arriba-izquierda siempre está vacío) — al saltar justo a la frontera, ese botón quedaba tapado por los íconos flotantes de arriba. Se corrigió restando un margen de 60px al destino del scroll, así el piso de la frontera queda completo, visible debajo de los íconos, con un pedacito del piso anterior asomando arriba (da contexto de hacia dónde se saltó).
+- 2 íconos nuevos (`arrow_up.svg`, `arrow_down.svg`), mismo estilo que el resto (ámbar, trazo grueso).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`floors_scroll` guardado como var de instancia, `_frontier_floor_scroll_y()`, `_scroll_floors_to()`, 2 botones nuevos).
+- `game/assets/icons/arrow_up.svg`, `game/assets/icons/arrow_down.svg` (nuevos).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar": al lado del ícono del cofre, arriba a la izquierda, deben verse 2 flechas (▲/▼).
+2. Scrollear manualmente a la mitad de la mina, tocar ▲: debe subir con una animación suave hasta el Piso 1, sin saltar en seco.
+3. Tocar ▼: debe bajar hasta el primer piso bloqueado, con el botón "Desbloquear" completo y visible (no tapado por los íconos de arriba).
+4. Verificado en la corrida local (Godot + Xvfb) con datos reales, no solo visual: con 5 pisos desbloqueados (Piso 6 = la frontera, en `_floor_y_offsets[5]=800` con ROW_HEIGHT=160), `_frontier_floor_scroll_y()` dio exactamente `740` (800 − 60 de margen), y tras tocar ▼/▲ el `scroll_vertical` real del ScrollContainer terminó en `740` y `0` respectivamente — coincide exacto. Capturas confirmaron el Piso 6 completo y legible tras el salto (antes del margen, se veía parcialmente tapado).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Igual que no_ads_badge/daily_chest_btn (ya existentes desde antes), estos 2 íconos flotan en una posición fija de pantalla — si el jugador scrollea a mano hasta dejar un piso bloqueado justo pegado arriba de todo (sin usar el botón ▼, que ya evita esto con el margen), los íconos de esa fila superior podrían tapar un poco su botón "Desbloquear". Es la misma limitación que ya tenían los otros 2 íconos de esa fila; no se resolvió de raíz (requeriría que los íconos floten solo sobre pisos desbloqueados, más trabajo) pero el caso más común — usar el botón ▼ — ya queda cubierto por el margen. Sigue pendiente el resto de la lista de Idle Miner Tycoon: rueda de bonus (mini-juego) y managers con cronómetro visible.
+
+---
+
 ## [2026-08-31] Fase 6 (parte 38) — Pisos más bajos (caben 3.5+ a la vez), montaña de carbón, barra inferior a pantalla completa, conexión visual Ascensorista↔Recolector, y Mineros que escalan con el Nivel
 
 **Qué se hizo:**

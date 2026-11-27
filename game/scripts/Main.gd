@@ -88,6 +88,8 @@ const ICON_PLAY := preload("res://assets/icons/play.svg")
 const ICON_GEAR := preload("res://assets/icons/gear.svg")
 const ICON_CROWN := preload("res://assets/icons/crown.svg")
 const ICON_CHEST := preload("res://assets/icons/chest.svg")
+const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
+const ICON_ARROW_DOWN := preload("res://assets/icons/arrow_down.svg")
 
 # Barra fija de íconos (Ver anuncio/Prestigio/Mina/Continentes), pegada abajo
 # de la pantalla en vez de arriba de todo — el pulgar la alcanza sin estirarse,
@@ -215,6 +217,7 @@ var role_separators: Dictionary = {}
 
 var floors_container: VBoxContainer
 var floors_stack: Control
+var floors_scroll: ScrollContainer
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
 var top_bar_crate_icon: TextureRect
@@ -798,6 +801,45 @@ func _build_ui() -> void:
 	daily_chest_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	daily_chest_btn.add_child(daily_chest_badge_dot)
 
+	# Navegación rápida entre pisos: antes la única forma de llegar al piso 1
+	# o al piso donde el jugador está progresando de verdad (el primero
+	# todavía bloqueado) era arrastrar el scroll a mano por los 30 pisos.
+	# Van en la misma fila flotante que no_ads_badge/daily_chest_btn (ícono
+	# solo, mismo tamaño 46x46) — ese rincón arriba-a-la-izquierda de la mina
+	# queda vacío en TODOS los pisos desbloqueados (el Minero/cajón están más
+	# abajo, y el cartelito "Piso N"+tilde verde está arriba A LA DERECHA),
+	# así que, a diferencia del borde derecho (ahí sí choca con el botón
+	# "Nivel" de cada piso, probado y descartado), acá no tapan nada.
+	var floor_nav_up_btn := Button.new()
+	floor_nav_up_btn.icon = ICON_ARROW_UP
+	floor_nav_up_btn.expand_icon = true
+	floor_nav_up_btn.tooltip_text = "Ir al Piso 1"
+	floor_nav_up_btn.anchor_left = 0.0
+	floor_nav_up_btn.anchor_right = 0.0
+	floor_nav_up_btn.anchor_top = 0.0
+	floor_nav_up_btn.anchor_bottom = 0.0
+	floor_nav_up_btn.offset_left = 14 + 46 + 10 + 46 + 10
+	floor_nav_up_btn.offset_top = TOP_BAR_HEIGHT + 8
+	floor_nav_up_btn.offset_right = 14 + 46 + 10 + 46 + 10 + 46
+	floor_nav_up_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
+	floor_nav_up_btn.pressed.connect(func(): _scroll_floors_to(0.0))
+	add_child(floor_nav_up_btn)
+
+	var floor_nav_down_btn := Button.new()
+	floor_nav_down_btn.icon = ICON_ARROW_DOWN
+	floor_nav_down_btn.expand_icon = true
+	floor_nav_down_btn.tooltip_text = "Ir al piso actual"
+	floor_nav_down_btn.anchor_left = 0.0
+	floor_nav_down_btn.anchor_right = 0.0
+	floor_nav_down_btn.anchor_top = 0.0
+	floor_nav_down_btn.anchor_bottom = 0.0
+	floor_nav_down_btn.offset_left = 14 + 46 + 10 + 46 + 10 + 46 + 10
+	floor_nav_down_btn.offset_top = TOP_BAR_HEIGHT + 8
+	floor_nav_down_btn.offset_right = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46
+	floor_nav_down_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
+	floor_nav_down_btn.pressed.connect(func(): _scroll_floors_to(_frontier_floor_scroll_y()))
+	add_child(floor_nav_down_btn)
+
 	# Bonificación por anuncio ("¡Veta encontrada!") — ícono del Minero que
 	# aparece solo, en el medio-derecha de la pantalla (encima de la mina,
 	# no adentro de la lista scrolleable, para que no se pierda de vista si
@@ -1126,6 +1168,7 @@ func _build_top_bar() -> Control:
 
 func _build_floors_section() -> ScrollContainer:
 	var scroll := ScrollContainer.new()
+	floors_scroll = scroll
 	# Antes tenía una altura fija (320px) — quedaba como una cajita chica de
 	# mina con un hueco vacío grande debajo antes de la barra inferior. Ahora
 	# se estira para ocupar TODO el alto que sobra dentro de `root` (el resto
@@ -1493,6 +1536,42 @@ func _icon_for_potenciador(pot: Dictionary) -> Texture2D:
 
 func _floor_row_height(f: Dictionary) -> float:
 	return ROW_HEIGHT if f["unlocked"] else ROW_HEIGHT_LOCKED
+
+
+# El "piso actual" para la navegación rápida (botón ▼, ver _build_ui) es el
+# primer piso todavía bloqueado — es a donde el jugador vuelve una y otra vez
+# a juntar Dinero para desbloquear el siguiente. Si ya desbloqueó los 30,
+# no hay frontera: va al último piso (el más nuevo/alto en Nivel).
+func _frontier_floor_scroll_y() -> float:
+	var y := 0.0
+	var found := false
+	for i in range(GameManager.floors.size()):
+		if not GameManager.floors[i]["unlocked"]:
+			y = _floor_y_offsets[i] if i < _floor_y_offsets.size() else 0.0
+			found = true
+			break
+	if not found and not _floor_y_offsets.is_empty():
+		y = _floor_y_offsets[_floor_y_offsets.size() - 1]
+	# Sin este margen, un piso bloqueado (solo 56px de alto, todo su botón de
+	# "Desbloquear" ocupado) quedaba JUSTO debajo de la barra fija de arriba,
+	# tapado por los íconos flotantes de navegación/cofre/NO ADS que viven ahí
+	# (ver _build_ui) — que para un piso DESBLOQUEADO (160px, con la parte de
+	# arriba-izquierda siempre vacía) no tapan nada, pero para uno bloqueado sí
+	# tapaban el único botón que tiene. Restando esto, el piso de la frontera
+	# queda un poco más abajo, visible completo debajo de esos íconos.
+	return max(0.0, y - 60.0)
+
+
+# Scroll animado (no salto brusco) de la lista de pisos hacia target_y —
+# usado por los botones de navegación rápida (▲ Piso 1 / ▼ piso actual).
+# ScrollContainer ya clampea solo cualquier valor fuera de rango (no hace
+# falta calcular el máximo acá).
+func _scroll_floors_to(target_y: float) -> void:
+	if not is_instance_valid(floors_scroll):
+		return
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(floors_scroll, "scroll_vertical", int(target_y), 0.4)
 
 
 func _refresh_floors() -> void:
