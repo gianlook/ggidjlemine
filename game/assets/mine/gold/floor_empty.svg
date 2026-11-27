@@ -5,12 +5,30 @@
   <path d="M380 60 L395 85 L385 105" stroke="#241c0c" stroke-width="2" fill="none" opacity="0.6"/>
   <path d="M560 100 L575 122 L568 145" stroke="#241c0c" stroke-width="2" fill="none" opacity="0.6"/>
   <path d="M720 70 L735 92 L726 112" stroke="#241c0c" stroke-width="2" fill="none" opacity="0.6"/>
+    <path d="M52 182 Q60 145 95 128 Q120 108 165 100 Q205 94 232 118 Q258 138 260 160 Q262 175 258 182 Z" fill="#4a3c18" stroke="#120c07" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M52 182 Q60 148 95 132 Q118 114 160 105 L162 182 Z" fill="#241c0c" opacity="0.55"/>
+  <polygon points="90,150 118,132 140,158 108,168" fill="#3d3015"/>
+  <polygon points="150,130 182,112 205,140 168,152" fill="#3d3015"/>
+  <polygon points="205,150 232,138 250,162 220,172" fill="#3d3015"/>
+  <ellipse cx="118" cy="128" rx="15" ry="7" fill="#8a6f28" opacity="0.55"/>
+  <ellipse cx="172" cy="110" rx="16" ry="7" fill="#8a6f28" opacity="0.55"/>
+  <ellipse cx="222" cy="130" rx="13" ry="6" fill="#8a6f28" opacity="0.45"/>
+  <circle cx="105" cy="145" r="3.5" fill="#ffd700" opacity="0.8"/>
+  <circle cx="162" cy="112" r="4" fill="#ffd700" opacity="0.85"/>
+  <circle cx="200" cy="138" r="3" fill="#ffd700" opacity="0.7"/>
+  <circle cx="238" cy="152" r="3.5" fill="#ffd700" opacity="0.75"/>
   <polygon points="90,20 150,10 170,55 120,70 80,50" fill="#3d3015"/>
+  <ellipse cx="110" cy="28" rx="14" ry="8" fill="#8a6f28" opacity="0.45"/>
   <polygon points="420,15 480,25 470,60 410,55" fill="#3d3015"/>
+  <ellipse cx="435" cy="25" rx="13" ry="7" fill="#8a6f28" opacity="0.45"/>
   <polygon points="600,20 660,12 680,50 630,62 590,48" fill="#3d3015"/>
+  <ellipse cx="625" cy="24" rx="13" ry="7" fill="#8a6f28" opacity="0.45"/>
   <polygon points="260,140 320,130 330,168 270,176" fill="#3d3015"/>
+  <ellipse cx="285" cy="140" rx="12" ry="6" fill="#8a6f28" opacity="0.45"/>
   <polygon points="500,140 560,132 575,172 515,178" fill="#3d3015"/>
+  <ellipse cx="527" cy="142" rx="12" ry="6" fill="#8a6f28" opacity="0.45"/>
   <polygon points="680,140 740,130 750,172 690,178" fill="#3d3015"/>
+  <ellipse cx="705" cy="141" rx="12" ry="6" fill="#8a6f28" opacity="0.45"/>
   <circle cx="130" cy="38" r="4" fill="#ffd700" opacity="0.7"/>
   <circle cx="450" cy="35" r="3.5" fill="#ffd700" opacity="0.6"/>
   <circle cx="645" cy="34" r="4" fill="#ffd700" opacity="0.7"/>

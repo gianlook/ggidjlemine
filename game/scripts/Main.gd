@@ -49,6 +49,25 @@ const MINE_PALETTES := {
 		"floor_empty": preload("res://assets/mine/diamond/floor_empty.svg"),
 		"floor_auto_fx": preload("res://assets/mine/diamond/floor_auto_fx.svg"),
 	},
+	# El "banner" no se usa en ningún lado (ver _mine_tex() más abajo, solo
+	# lee floor_empty/floor_auto_fx) — queda desde antes de que se sacara el
+	# cartel de entrada (Fase 6 parte 30). Reutiliza el de carbón en vez de
+	# sumar un archivo nuevo que ninguna pantalla llega a mostrar.
+	"esmeralda": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/esmeralda/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/esmeralda/floor_auto_fx.svg"),
+	},
+	"rubi": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/rubi/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/rubi/floor_auto_fx.svg"),
+	},
+	"zafiro": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/zafiro/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/zafiro/floor_auto_fx.svg"),
+	},
 }
 const ROLE_TEXTURES := {
 	"minero": TEX_MINERO,

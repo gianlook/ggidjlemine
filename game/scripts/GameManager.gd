@@ -159,13 +159,20 @@ const MINES := [
 	{"id": "plata", "name": "Mina de Plata", "speed": 1.3},
 	{"id": "oro", "name": "Mina de Oro", "speed": 1.5},
 	{"id": "diamante", "name": "Mina de Diamante", "speed": 1.7},
+	{"id": "esmeralda", "name": "Mina de Esmeralda", "speed": 1.9},
+	{"id": "rubi", "name": "Mina de Rubí", "speed": 2.15},
+	{"id": "zafiro", "name": "Mina de Zafiro", "speed": 2.45},
 ]
 
 # ---------- Continentes (Fase 6) ----------
-# Cada 5 minas completadas forman un continente. Por ahora solo existe el
-# primero (las 5 minas de arriba) — cuando se agreguen más minas, se suma
-# acá otro continente, con su propio minijuego de por medio para
-# desbloquearlo (ver MinigameScene / minijuego de memoria).
+# Cada 5 minas completadas forman un continente. Esmeralda/Rubí/Zafiro (las
+# 3 minas nuevas de la parte 42) son apenas el comienzo del Continente 2 —
+# todavía no son 5, así que ese segundo continente (con su propio minijuego
+# de por medio para desbloquearlo) se agrega recién cuando se sumen 2 minas
+# más. Mientras tanto esas 3 minas ya son jugables igual (se desbloquean
+# prestigiando en orden, ver do_prestige()) — el popup de Continentes
+# simplemente todavía no las agrupa en nada, _fill_mine_popup() (el de
+# "Elegir mina") las lista sin depender de esto.
 const CONTINENTS := [
 	{"id": "continente_1", "name": "Continente 1", "mine_indices": [0, 1, 2, 3, 4]},
 ]

@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-27] Fase 6 (parte 42) — Más contenido para las minas: 3 minas nuevas (Esmeralda/Rubí/Zafiro) + parejo el arte de las 4 minas intermedias
+
+**Qué se hizo:**
+A pedido del usuario ("avanza con más contenido para las minas"):
+
+1. **3 minas nuevas** después de Diamante: Esmeralda (velocidad x1.90), Rubí (x2.15) y Zafiro (x2.45), agregadas a `MINES` en `GameManager.gd`. Se desbloquean solas con el progreso normal de prestigio (igual que las 5 minas existentes — `do_prestige()` ya desbloqueaba "la mina siguiente" sin importar cuántas hubiera, así que no hizo falta tocar esa lógica). Cada una tiene su propio set de arte de piso (`floor_empty.svg`/`floor_auto_fx.svg`) nuevo, con su color propio (verde esmeralda, rojo rubí, azul zafiro) y la misma composición que las demás (vetas flotantes, destellos, montaña de mineral con relieve).
+2. **Parejo el arte de Cobre/Plata/Oro/Diamante con el de Carbón**: Carbón era la única mina que tenía (a) una "montaña" de mineral en el piso y (b) relieve/brillo en los trozos de veta flotantes — una mejora que se le había hecho solo a Carbón en una sesión anterior y nunca se replicó al resto. Así quedaban mejor las minas nuevas que las que el jugador más usa. Se agregó la montaña + relieve a los 4 pisos de Cobre/Plata/Oro/Diamante, y se bajó la intensidad de su brillo de piso automatizado (`floor_auto_fx.svg`) al mismo nivel ya ajustado de Carbón (Fase 6 parte 38/41) — si no, el brillo más fuerte que tenían tapaba la montaña nueva, el mismo bug que ya se había encontrado y corregido para Carbón.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (3 minas nuevas en `MINES`).
+- `game/scripts/Main.gd` (3 entradas nuevas en `MINE_PALETTES`).
+- `game/assets/mine/esmeralda/`, `game/assets/mine/rubi/`, `game/assets/mine/zafiro/` (carpetas nuevas, `floor_empty.svg` + `floor_auto_fx.svg` cada una).
+- `game/assets/mine/copper/floor_empty.svg`, `copper/floor_auto_fx.svg`, `silver/floor_empty.svg`, `silver/floor_auto_fx.svg`, `gold/floor_empty.svg`, `gold/floor_auto_fx.svg`, `diamond/floor_empty.svg`, `diamond/floor_auto_fx.svg` (parejo el arte con Carbón).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar el ícono de minas (🌐) y scrollear la lista "Elegir mina": debajo de Diamante deben verse Esmeralda (x1.90), Rubí (x2.15) y Zafiro (x2.45).
+2. Entrar a cada una de las 8 minas y ver que el piso tenga su propia montaña de mineral con relieve (antes solo Carbón la tenía) y que, con un piso automatizado, el brillo no tape la montaña.
+3. Progresar vía Prestigio normalmente hasta pasar Diamante: Esmeralda/Rubí/Zafiro se desbloquean solas, sin pasos extra.
+4. Verificado localmente (Godot + Xvfb): capturas de las 8 minas con un piso automatizado forzado muestran la montaña y el relieve correctos en cada una, sin que el brillo las tape; el popup "Elegir mina" lista las 8 minas correctamente vía `GameManager.MINES`.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Las 3 minas nuevas no forman todavía un "segundo continente" propio en el popup de Continentes (`CONTINENTS` sigue agrupando solo Carbón–Diamante) — son perfectamente jugables igual, solo no tienen todavía su propio grupo visual ahí; se puede sumar más adelante si se arma contenido para un segundo continente completo (minijuego de desbloqueo incluido). El resto de los gaps de producto (Android, monetización real) siguen igual que en la entrada anterior.
+
+---
+
 ## [2026-11-27] Fase 6 (parte 41) — Revisión general jugando: corregido un bug real (pedacitos de carbón encima de los popups)
 
 **Qué se hizo:**
