@@ -90,6 +90,8 @@ const ICON_CROWN := preload("res://assets/icons/crown.svg")
 const ICON_CHEST := preload("res://assets/icons/chest.svg")
 const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
 const ICON_ARROW_DOWN := preload("res://assets/icons/arrow_down.svg")
+const ICON_WHEEL := preload("res://assets/icons/wheel.svg")
+const TEX_WHEEL_DIAL := preload("res://assets/mine/wheel_dial.svg")
 
 # Barra fija de íconos (Ver anuncio/Prestigio/Mina/Continentes), pegada abajo
 # de la pantalla en vez de arriba de todo — el pulgar la alcanza sin estirarse,
@@ -198,6 +200,13 @@ var premium_btn: Button
 var settings_btn: Button
 var daily_chest_btn: Button
 var daily_chest_badge_dot: Panel
+var wheel_btn: Button
+var wheel_badge_dot: Panel
+# Último premio ganado en la Rueda de bonus, para mostrarlo en el popup justo
+# después de girar (ver _fill_wheel_popup) — se limpia cada vez que el popup
+# se abre de nuevo "en limpio" (ver _open_wheel_popup), para no mostrar un
+# resultado viejo de la vez anterior.
+var _wheel_last_result: Dictionary = {}
 var ad_bonus_btn: Button
 var _ad_bonus_was_visible: bool = false
 
@@ -840,6 +849,42 @@ func _build_ui() -> void:
 	floor_nav_down_btn.pressed.connect(func(): _scroll_floors_to(_frontier_floor_scroll_y()))
 	add_child(floor_nav_down_btn)
 
+	# Rueda de bonus: último ícono de esta misma fila flotante (NO ADS, cofre,
+	# ▲/▼, rueda) — mismo tamaño 46x46, mismo rincón vacío de arriba-izquierda
+	# (ver comentario de floor_nav_up_btn más arriba).
+	wheel_btn = Button.new()
+	wheel_btn.icon = ICON_WHEEL
+	wheel_btn.expand_icon = true
+	wheel_btn.anchor_left = 0.0
+	wheel_btn.anchor_right = 0.0
+	wheel_btn.anchor_top = 0.0
+	wheel_btn.anchor_bottom = 0.0
+	wheel_btn.offset_left = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10
+	wheel_btn.offset_top = TOP_BAR_HEIGHT + 8
+	wheel_btn.offset_right = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46
+	wheel_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
+	wheel_btn.pressed.connect(func(): _open_wheel_popup())
+	add_child(wheel_btn)
+
+	wheel_badge_dot = Panel.new()
+	var wheel_dot_sb := StyleBoxFlat.new()
+	wheel_dot_sb.bg_color = Color(0.867, 0.204, 0.204)
+	wheel_dot_sb.corner_radius_top_left = 8
+	wheel_dot_sb.corner_radius_top_right = 8
+	wheel_dot_sb.corner_radius_bottom_left = 8
+	wheel_dot_sb.corner_radius_bottom_right = 8
+	wheel_badge_dot.add_theme_stylebox_override("panel", wheel_dot_sb)
+	wheel_badge_dot.anchor_left = 1.0
+	wheel_badge_dot.anchor_right = 1.0
+	wheel_badge_dot.anchor_top = 0.0
+	wheel_badge_dot.anchor_bottom = 0.0
+	wheel_badge_dot.offset_left = -6
+	wheel_badge_dot.offset_right = 10
+	wheel_badge_dot.offset_top = -6
+	wheel_badge_dot.offset_bottom = 10
+	wheel_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wheel_btn.add_child(wheel_badge_dot)
+
 	# Bonificación por anuncio ("¡Veta encontrada!") — ícono del Minero que
 	# aparece solo, en el medio-derecha de la pantalla (encima de la mina,
 	# no adentro de la lista scrolleable, para que no se pierda de vista si
@@ -1272,6 +1317,13 @@ func _refresh_labels() -> void:
 	else:
 		daily_chest_badge_dot.visible = false
 		daily_chest_btn.tooltip_text = "Cofre diario — volvé en %s" % _format_offline_duration(GameManager.daily_chest_seconds_left())
+
+	if GameManager.can_spin_wheel_free():
+		wheel_badge_dot.visible = true
+		wheel_btn.tooltip_text = "Rueda de bonus — ¡giro gratis listo!"
+	else:
+		wheel_badge_dot.visible = false
+		wheel_btn.tooltip_text = "Rueda de bonus — volvé en %s" % _format_offline_duration(GameManager.wheel_free_spin_seconds_left())
 
 	# Bonificación por anuncio — chequeado acá (cada frame, como el resto de
 	# _refresh_labels) porque GameManager NO emite state_changed en su tick
@@ -2515,6 +2567,151 @@ func _fill_daily_chest_popup(container: VBoxContainer) -> void:
 		lbl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl2.text = "Ya abriste el cofre de hoy. Volvé en %s por el siguiente." % _format_offline_duration(GameManager.daily_chest_seconds_left())
 		container.add_child(lbl2)
+
+
+# ============================================================
+# Rueda de bonus — distinta de la bonificación por anuncio ("¡Veta
+# encontrada!", que aparece sola): esta la pide el jugador tocando el ícono
+# de la rueda (ver wheel_btn). Girar gratis una vez por día, o ver un
+# anuncio (simulado) para un giro extra cada 10 minutos. Ver
+# GameManager.WHEEL_PRIZES / spin_wheel_free() / spin_wheel_ad() /
+# claim_wheel_prize().
+# ============================================================
+
+func _open_wheel_popup() -> void:
+	_wheel_last_result = {}
+	_open_popup("Rueda de bonus", func(container):
+		_fill_wheel_popup(container)
+	)
+
+
+func _fill_wheel_popup(container: VBoxContainer) -> void:
+	if not _wheel_last_result.is_empty():
+		var result: Dictionary = _wheel_last_result
+		var won_lbl := Label.new()
+		won_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		won_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		won_lbl.add_theme_font_size_override("font_size", 18)
+		won_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+		var amount_text: String = result["amount_text"]
+		won_lbl.text = "¡Ganaste %s!" % amount_text
+		container.add_child(won_lbl)
+
+	# ---- La rueda: un fondo de 8 franjas (wheel_dial.svg) con un ícono de
+	# Dinero o Cristal superpuesto en cada una, según WHEEL_PRIZES — el
+	# círculo entero (wheel_spin) es lo que gira al tocar un botón de abajo.
+	# La flechita de arriba queda FIJA (no es hija de wheel_spin).
+	const WHEEL_SIZE := 220.0
+	var wheel_wrap := Control.new()
+	wheel_wrap.custom_minimum_size = Vector2(WHEEL_SIZE, WHEEL_SIZE + 16)
+	wheel_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	container.add_child(wheel_wrap)
+
+	var wheel_spin := Control.new()
+	wheel_spin.name = "WheelSpin"
+	wheel_spin.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	wheel_spin.position = Vector2(0, 16)
+	wheel_spin.custom_minimum_size = Vector2(WHEEL_SIZE, WHEEL_SIZE)
+	wheel_spin.pivot_offset = Vector2(WHEEL_SIZE / 2.0, WHEEL_SIZE / 2.0)
+	wheel_wrap.add_child(wheel_spin)
+
+	var wheel_bg := TextureRect.new()
+	wheel_bg.texture = TEX_WHEEL_DIAL
+	wheel_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wheel_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	wheel_spin.add_child(wheel_bg)
+
+	var prize_count: int = GameManager.WHEEL_PRIZES.size()
+	var slice_deg: float = 360.0 / float(prize_count)
+	var center := Vector2(WHEEL_SIZE / 2.0, WHEEL_SIZE / 2.0)
+	var icon_radius: float = WHEEL_SIZE * 0.355
+	for i in range(prize_count):
+		var prize: Dictionary = GameManager.WHEEL_PRIZES[i]
+		var slice_icon := TextureRect.new()
+		slice_icon.texture = ICON_CRYSTAL if prize["type"] == "crystals" else ICON_MONEY
+		slice_icon.custom_minimum_size = Vector2(24, 24)
+		slice_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		# -90° para que la franja 0 arranque arriba (donde está la flechita
+		# fija) en vez de a la derecha — mismo criterio que el ángulo de giro
+		# final más abajo, para que ícono y franja terminen coincidiendo.
+		var angle_rad: float = deg_to_rad(i * slice_deg + slice_deg / 2.0 - 90.0)
+		slice_icon.position = center + Vector2(cos(angle_rad), sin(angle_rad)) * icon_radius - Vector2(12, 12)
+		wheel_spin.add_child(slice_icon)
+
+	var pointer := Label.new()
+	pointer.text = "▼"
+	pointer.add_theme_font_size_override("font_size", 22)
+	pointer.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	pointer.anchor_left = 0.5
+	pointer.anchor_right = 0.5
+	pointer.offset_left = -11
+	pointer.offset_right = 11
+	pointer.offset_top = -2
+	pointer.offset_bottom = 20
+	wheel_wrap.add_child(pointer)
+
+	# Gira wheel_spin varias vueltas completas y lo frena justo con la franja
+	# "index" bajo la flechita fija de arriba — misma fórmula de ángulo que
+	# el ícono de esa franja (ver más arriba), solo que acá hay que ir para
+	# el otro lado (restar de 360) porque estamos rotando la RUEDA, no
+	# ubicando un punto fijo sobre ella.
+	if GameManager.can_spin_wheel_free():
+		var free_btn := Button.new()
+		free_btn.text = "Girar gratis"
+		free_btn.icon = ICON_WHEEL
+		free_btn.pressed.connect(func():
+			free_btn.disabled = true
+			var idx: int = GameManager.spin_wheel_free()
+			if idx >= 0:
+				_wheel_spin_and_claim(wheel_spin, slice_deg, idx)
+		)
+		container.add_child(free_btn)
+	else:
+		var free_lbl := Label.new()
+		free_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		free_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		free_lbl.text = "Ya usaste tu giro gratis de hoy. Volvé en %s por el siguiente." % _format_offline_duration(GameManager.wheel_free_spin_seconds_left())
+		container.add_child(free_lbl)
+
+	if GameManager.can_spin_wheel_ad():
+		var ad_btn := Button.new()
+		ad_btn.text = "Ver anuncio y girar de nuevo"
+		ad_btn.icon = ICON_TV
+		ad_btn.pressed.connect(func():
+			ad_btn.disabled = true
+			var idx: int = GameManager.spin_wheel_ad()
+			if idx >= 0:
+				_wheel_spin_and_claim(wheel_spin, slice_deg, idx)
+		)
+		container.add_child(ad_btn)
+	else:
+		var ad_lbl := Label.new()
+		ad_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		ad_lbl.modulate = Color(1, 1, 1, 0.7)
+		ad_lbl.text = "Podés ver otro anuncio por un giro extra en %s." % _format_offline_duration(GameManager.wheel_ad_spin_seconds_left())
+		container.add_child(ad_lbl)
+
+
+# Gira wheel_spin varias vueltas completas y lo frena justo con la franja
+# "index" bajo la flechita fija de arriba (mismo criterio de ángulo que el
+# ícono de esa franja en _fill_wheel_popup, solo que acá se gira la RUEDA en
+# vez de ubicar un punto fijo sobre ella, así que va para el lado contrario).
+# Función aparte (no una lambda local) porque necesita "await" — igual que
+# _elevator_pass()/_collector_pass(), se llama sin esperarla (fire-and-forget:
+# el popup se actualiza solo una vez que termina de girar).
+func _wheel_spin_and_claim(wheel_spin: Control, slice_deg: float, index: int) -> void:
+	var target: float = 360.0 * 5.0 + (360.0 - (index * slice_deg + slice_deg / 2.0))
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(wheel_spin, "rotation_degrees", target, 2.2)
+	await tw.finished
+	if not is_instance_valid(wheel_spin):
+		return
+	var prize: Dictionary = GameManager.WHEEL_PRIZES[index]
+	var amount: float = GameManager.claim_wheel_prize(index)
+	var amount_text: String = ("%s Cristales" % GameManager.format_number(amount)) if prize["type"] == "crystals" else GameManager.format_number(amount)
+	_wheel_last_result = {"amount_text": amount_text}
+	_refresh_open_popup()
 
 
 # Bonificación por anuncio ("¡Veta encontrada!") — ver GameManager

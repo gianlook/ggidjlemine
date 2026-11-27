@@ -15,6 +15,34 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-27] Fase 6 (parte 40) — Rueda de bonus (giro gratis diario + giro extra viendo un anuncio)
+
+**Qué se hizo:**
+A pedido del usuario, el último ítem pendiente de la lista de comparación con Idle Miner Tycoon: una rueda de premios, distinta de la bonificación por anuncio "¡Veta encontrada!" (esa aparece sola cada 90-120s; esta la pide el jugador cuando quiere, tocando un ícono nuevo).
+
+1. **`GameManager.gd`:** `WHEEL_PRIZES`, 8 premios con pesos (del más común al más raro): "lo que la mina produciría en N minutos" (mismo criterio que `mine_potential_rate()` de la bonificación por anuncio, 1/2/4/8/20 minutos) o Cristales directos (1/2/5). Un giro gratis cada 24hs (mismo patrón que el cofre diario) + giros extra viendo un anuncio (simulado, mismo aviso de honestidad que el resto del juego) con su PROPIO enfriamiento de 10 minutos — separado a propósito del de 24hs, para que la rueda no termine reemplazando a la bonificación por anuncio como el loop principal de "ver anuncios" del juego. El sorteo (`spin_wheel_free()`/`spin_wheel_ad()`) marca el enfriamiento y elige el premio al instante (para que un segundo toque rápido no vuelva a sortear), pero recién lo entrega (`claim_wheel_prize()`) una vez que la animación de la rueda en pantalla termina de girar — así el Dinero/Cristales no saltan antes de que se vea en qué franja cayó.
+2. **`Main.gd`:** ícono nuevo (rueda) en la misma fila flotante de arriba-izquierda que NO ADS/cofre/▲▼ (con su propio puntito rojo cuando hay un giro gratis listo). El popup dibuja una rueda de verdad: 8 franjas (`wheel_dial.svg`, nuevo) con un ícono de Dinero o Cristal en cada una según `WHEEL_PRIZES`, una flechita fija arriba, y la rueda entera gira varias vueltas y frena justo en la franja sorteada antes de mostrar "¡Ganaste X!".
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`WHEEL_PRIZES`, `can_spin_wheel_free/ad()`, `*_seconds_left()`, `spin_wheel_free/ad()`, `claim_wheel_prize()`, guardado/cargado de los 2 timestamps nuevos).
+- `game/scripts/Main.gd` (ícono + popup + animación de giro + `_wheel_spin_and_claim()`).
+- `game/assets/icons/wheel.svg` (ícono de la rueda, nuevo).
+- `game/assets/mine/wheel_dial.svg` (el dibujo de la rueda de 8 franjas, nuevo).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar": junto a NO ADS/cofre/▲▼ debe verse un 5º ícono (la rueda), con un puntito rojo (giro gratis disponible desde el primer momento).
+2. Tocarlo: popup "Rueda de bonus" con la rueda de 8 franjas (billetes/cristales) y botones "Girar gratis" / "Ver anuncio y girar de nuevo".
+3. Tocar "Girar gratis": la rueda gira ~2 segundos y frena en una franja al azar; aparece "¡Ganaste X!" arriba, con el Dinero (o Cristales) ya sumado.
+4. El botón "Girar gratis" desaparece (reemplazado por "Volvé en 24h por el siguiente"); "Ver anuncio y girar de nuevo" sigue disponible — tocarlo gira de nuevo y entrega otro premio, y ahora SÍ muestra su propio conteo regresivo de 10 minutos.
+5. Verificado en la corrida local (Godot + Xvfb) con datos reales, no solo visual: con `mine_potential_rate()=1.0`, un premio de "1 minuto" entregó exactamente `60.0` y uno de "2 minutos" exactamente `120.0` (coincide con la fórmula). El conteo regresivo del giro por anuncio, leído justo después de sortearlo, dio `597.8s` reales — coincide con los 600s (10 min) de enfriamiento menos el tiempo real transcurrido. (Nota de proceso: en una captura sin scrollear el popup hasta el fondo, ese "9m" se veía recortado por el borde del scroll y a primera vista parecía decir "0m" — confirmado con una segunda captura scrolleada que en realidad decía "9m" bien, no era un bug real, solo una lectura apurada de mi parte sobre una captura cortada.)
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto se completa toda la lista de comparación con Idle Miner Tycoon que quedaba pendiente (navegación rápida — parte 39 — y esta rueda). El popup de la rueda, con el resultado + las 2 opciones de giro + el dibujo de la rueda, es más alto que los 420px fijos del scroll de popups — queda scrolleable (como ya les pasa a otros popups con mucho contenido, ej. Premium), no cortado de forma permanente, pero vale la pena tenerlo en cuenta si se le agrega más contenido después. El dibujo de la rueda (`wheel_dial.svg`) tiene sus 8 franjas fijas en el archivo — si `WHEEL_PRIZES` cambia de cantidad de premios algún día, ese dibujo hay que rehacerlo a mano (está comentado en el propio SVG y en el código).
+
+---
+
 ## [2026-11-27] Fase 6 (parte 39) — Navegación rápida entre pisos (▲ Piso 1 / ▼ piso actual)
 
 **Qué se hizo:**

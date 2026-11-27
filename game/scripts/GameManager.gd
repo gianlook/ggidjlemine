@@ -90,6 +90,35 @@ const DAILY_CHEST_COOLDOWN_SECONDS := 24.0 * 3600.0
 const DAILY_CHEST_MONEY_PCT := 5.0        # % de total_money_earned
 const DAILY_CHEST_MONEY_MIN := 25.0       # piso para que valga la pena incluso recién empezando
 
+# ---------- Rueda de bonus ----------
+# Distinta de la bonificación por anuncio ("¡Veta encontrada!", arriba — esa
+# aparece sola cada 90-120s): esta la pide el jugador cuando quiere, tocando
+# el ícono de la rueda. Un giro gratis por día (mismo criterio que el cofre
+# diario) + giros extra viendo un anuncio (simulado, ver nota junto a
+# ad_boost_active), con SU PROPIO enfriamiento de 10 minutos entre giros por
+# anuncio — para que no termine reemplazando a la bonificación por anuncio
+# como el loop principal de "ver anuncios" del juego.
+const WHEEL_FREE_COOLDOWN_SECONDS := 24.0 * 3600.0
+const WHEEL_AD_COOLDOWN_SECONDS := 10.0 * 60.0
+
+# Cada premio: "money_minutes" (lo que la mina produciría en N minutos —
+# mismo criterio que mine_potential_rate() en la bonificación por anuncio,
+# así el premio vale la pena desde el principio) o "crystals" (Cristales
+# directos, la moneda de Prestigio). "chance" de cada uno suma 100 entre
+# todos. El ORDEN importa: el dibujo de la rueda (wheel_dial.svg, ver
+# _fill_wheel_popup en Main.gd) tiene sus 8 franjas en este mismo orden,
+# empezando arriba y en sentido horario.
+const WHEEL_PRIZES := [
+	{"type": "money_minutes", "value": 1.0, "chance": 28.0},
+	{"type": "money_minutes", "value": 2.0, "chance": 22.0},
+	{"type": "crystals", "value": 1.0, "chance": 18.0},
+	{"type": "money_minutes", "value": 4.0, "chance": 14.0},
+	{"type": "crystals", "value": 2.0, "chance": 8.0},
+	{"type": "money_minutes", "value": 8.0, "chance": 6.0},
+	{"type": "crystals", "value": 5.0, "chance": 2.5},
+	{"type": "money_minutes", "value": 20.0, "chance": 1.5},
+]
+
 const SAVE_PATH := "user://mina_wiki_idle_save.json"
 const AUTOSAVE_INTERVAL := 10.0
 
@@ -218,6 +247,11 @@ var ad_bonus_minutes: float = 0.0
 # nunca se abrió uno, así que el primero está disponible apenas se juega por
 # primera vez, sin tener que esperar 24hs.
 var daily_chest_last_claim: float = 0.0
+
+# Mismo criterio que daily_chest_last_claim (0.0 = nunca girada, así el
+# primer giro gratis está disponible apenas se juega por primera vez).
+var wheel_last_free_spin: float = 0.0
+var wheel_last_ad_spin: float = 0.0
 
 # Compra única real ("quitar anuncios", $20 USD) — el cobro real todavía no
 # se puede procesar (falta el export a Android + la cuenta de Google Play
@@ -812,6 +846,80 @@ func claim_daily_chest() -> float:
 	return reward
 
 
+# ---------- Rueda de bonus ----------
+
+func can_spin_wheel_free() -> bool:
+	return Time.get_unix_time_from_system() - wheel_last_free_spin >= WHEEL_FREE_COOLDOWN_SECONDS
+
+
+func wheel_free_spin_seconds_left() -> float:
+	return max(0.0, WHEEL_FREE_COOLDOWN_SECONDS - (Time.get_unix_time_from_system() - wheel_last_free_spin))
+
+
+func can_spin_wheel_ad() -> bool:
+	return Time.get_unix_time_from_system() - wheel_last_ad_spin >= WHEEL_AD_COOLDOWN_SECONDS
+
+
+func wheel_ad_spin_seconds_left() -> float:
+	return max(0.0, WHEEL_AD_COOLDOWN_SECONDS - (Time.get_unix_time_from_system() - wheel_last_ad_spin))
+
+
+# Sorteo con pesos ("chance") de WHEEL_PRIZES — mismo patrón que
+# _roll_potenciador_level() más abajo.
+func _roll_wheel_prize_index() -> int:
+	var r: float = _rng.randf() * 100.0
+	var acc := 0.0
+	for i in range(WHEEL_PRIZES.size()):
+		acc += WHEEL_PRIZES[i]["chance"]
+		if r < acc:
+			return i
+	return WHEEL_PRIZES.size() - 1
+
+
+# Sortea el premio y marca el enfriamiento YA (para que un segundo toque
+# rápido no vuelva a sortear) — pero todavía NO lo entrega: eso lo hace
+# claim_wheel_prize() después, una vez que termina de girar la animación en
+# Main.gd, para que el Dinero/Cristales no salten antes de que la rueda
+# "muestre" en qué franja cayó. Devuelve el índice en WHEEL_PRIZES, o -1 si
+# el giro gratis todavía no corresponde.
+func spin_wheel_free() -> int:
+	if not can_spin_wheel_free():
+		return -1
+	wheel_last_free_spin = Time.get_unix_time_from_system()
+	var idx := _roll_wheel_prize_index()
+	emit_signal("state_changed")
+	return idx
+
+
+# Mismo patrón que spin_wheel_free() pero para los giros extra viendo un
+# anuncio (simulado, ver nota junto a ad_boost_active) — su propio
+# enfriamiento de 10 minutos, independiente del giro gratis diario.
+func spin_wheel_ad() -> int:
+	if not can_spin_wheel_ad():
+		return -1
+	wheel_last_ad_spin = Time.get_unix_time_from_system()
+	var idx := _roll_wheel_prize_index()
+	emit_signal("state_changed")
+	return idx
+
+
+# Entrega de verdad el premio ya sorteado por spin_wheel_free()/spin_wheel_ad()
+# — devuelve el monto otorgado (Dinero o Cristales, según el tipo) para que
+# Main.gd lo muestre en el resultado ("¡Ganaste X!").
+func claim_wheel_prize(index: int) -> float:
+	if index < 0 or index >= WHEEL_PRIZES.size():
+		return 0.0
+	var prize: Dictionary = WHEEL_PRIZES[index]
+	if prize["type"] == "crystals":
+		grant_crystals(prize["value"])
+		emit_signal("state_changed")
+		return prize["value"]
+	var reward: float = mine_potential_rate() * prize["value"] * 60.0
+	_add_money(reward)
+	emit_signal("state_changed")
+	return reward
+
+
 # Reclama la bonificación por anuncio ("¡Veta encontrada!") — el anuncio real
 # todavía no está conectado (simulado, ver nota junto a ad_boost_active), así
 # que esto se llama directo al tocar "Ver anuncio y reclamar" en el popup.
@@ -1086,6 +1194,8 @@ func save_game() -> void:
 		"ads_removed": ads_removed,
 		"premium_active": premium_active,
 		"daily_chest_last_claim": daily_chest_last_claim,
+		"wheel_last_free_spin": wheel_last_free_spin,
+		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
 		"active_skin": active_skin,
 		"last_save_time": Time.get_unix_time_from_system(),
@@ -1115,6 +1225,8 @@ func load_game() -> void:
 	ads_removed = parsed.get("ads_removed", false)
 	premium_active = parsed.get("premium_active", false)
 	daily_chest_last_claim = parsed.get("daily_chest_last_claim", 0.0)
+	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
+	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])
 	active_skin = parsed.get("active_skin", "")
 
