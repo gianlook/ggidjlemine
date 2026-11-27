@@ -927,8 +927,16 @@ func _build_ui() -> void:
 	)
 	add_child(ad_bonus_btn)
 
-	_build_popup_layer()
+	# fx_layer ANTES que popup_layer (orden importa: el último hijo agregado
+	# queda dibujado encima) — encontrado jugando con pisos automatizados:
+	# los pedacitos de carbón que tira el Minero al picar (_spawn_coal_chips,
+	# disparado todo el tiempo desde _update_miner_bob, no solo al tocar)
+	# seguían apareciendo ENCIMA de cualquier popup abierto, incluso
+	# metiéndose en medio del texto. Con fx_layer primero, popup_layer (el
+	# fondo oscuro + el popup) queda arriba de esos efectos, como corresponde
+	# a un modal.
 	_build_fx_layer()
+	_build_popup_layer()
 
 
 # Capa aparte (no scrollea, no bloquea clics) solo para los "+N" flotantes

@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-27] Fase 6 (parte 41) — Revisión general jugando: corregido un bug real (pedacitos de carbón encima de los popups)
+
+**Qué se hizo:**
+A pedido del usuario ("probá el juego y contame qué más le falta"): probé a fondo la build actual jugando de verdad en la corrida local (Godot + Xvfb) — pantalla principal, los ~20 popups distintos del juego (Minero, Ascensorista, Recolector, Almacén, Prestigio, Elegir mina, Quitar anuncios, PREMIUM, Ajustes, Cofre diario, Rueda de bonus, Veta encontrada, Evento, Continentes, Minijuego), y un estado de partida muy avanzada (pisos a Nivel 250, Dinero en los quintillones) para ver si algún texto se desbordaba.
+
+Encontré y corregí **un bug real**: con pisos automatizados, los pedacitos de carbón que tira el Minero al picar (`_spawn_coal_chips()`, disparados todo el tiempo desde la animación, no solo al tocar) seguían apareciendo **encima de cualquier popup abierto** — a veces justo en medio de una palabra, tapándola. Causa: `_build_fx_layer()` (la capa de esos efectos) se agregaba DESPUÉS de `_build_popup_layer()` en `_build_ui()`, y en Godot el último hijo agregado se dibuja encima — así que los efectos de fondo quedaban por encima del fondo oscuro + el popup, en vez de por debajo. Se invirtió el orden (una sola línea). Confirmado antes/después con capturas: el mismo popup de Ajustes, que antes mostraba "Mina Wik[mancha]Idle" (la mancha tapaba la "i"), ahora se lee perfecto "Mina Wiki Idle".
+
+El resto de lo revisado está bien: todos los popups muestran contenido correcto y consistente con sus datos (cofre diario al 5% de lo ganado, rueda de bonus con premios correctos, prestigio con el cálculo de Cristales/bono bien, etc.), y los números no se desbordan ni en el caso extremo (Nivel 250 en los 30 pisos, Dinero en quintillones, formateado "1.23Qi" sin cortarse).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (orden de `_build_fx_layer()`/`_build_popup_layer()` en `_build_ui()`).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tener al menos 1 piso automatizado, y abrir cualquier popup (ej. Ajustes, Prestigio): ya no deberían aparecer pedacitos de carbón ni ningún efecto encima del texto o los botones del popup.
+2. Verificado en la corrida local con capturas antes/después de la misma escena (mismo estado de partida): antes se veían manchitas naranjas superpuestas al texto en los 15+ popups probados; después, ninguna.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Ver el mensaje de chat de esta misma entrada para la lista completa de "qué le falta" al juego (gaps de producto, no bugs) — se resumió ahí en vez de acá para no duplicar contenido largo. En resumen rápido: 1) **Android sigue bloqueado** (bug de Godot en CI headless, ver Fase 4); 2) **monetización real sin conectar** (AdMob, cobro de Quitar anuncios/PREMIUM); 3) con eso resuelto el juego ya no tiene ningún pendiente de diseño "grande" pendiente de la lista original — lo que queda es pulido/contenido adicional (más minas más allá de Diamante, más eventos de temporada, más minijuegos) que no se pidió todavía.
+
+---
+
 ## [2026-11-27] Fase 6 (parte 40) — Rueda de bonus (giro gratis diario + giro extra viendo un anuncio)
 
 **Qué se hizo:**
