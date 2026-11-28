@@ -33,7 +33,7 @@ Cada nodo muestra: la miniatura de esa mina (atenuada si está bloqueada), su no
 
 **Costo:** $0.
 
-**Pendientes / notas:** Con esto quedan completas las 3 partes del pedido "5 continentes × 5 minas + mapa + ganancia offline por mina". Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien (se hace apenas se suba este commit).
+**Pendientes / notas:** Con esto quedan completas las 3 partes del pedido "5 continentes × 5 minas + mapa + ganancia offline por mina". Verificado en GitHub Actions: build y deploy de este commit (`8e6fbdc`) corrieron limpios, con "Deployed mina-wiki-idle triggers" + "Current Version ID" en el log, sin SCRIPT ERROR.
 
 ---
 
