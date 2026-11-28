@@ -1796,6 +1796,18 @@ func _build_floor_row(i: int) -> Control:
 	if miner_count > 1:
 		var max_span: float = MINER_SLOTS_SAFE_RIGHT_X - miner_base_x - MINER_SPRITE_SIZE.x
 		miner_spacing = min(MINER_SLOT_SPACING, max_span / float(miner_count - 1))
+	# Sprite del Minero de este piso cuando NO está automatizado (siempre 1
+	# solo, ver miner_count más arriba) — se guarda acá para poder disparar
+	# los pedacitos de carbón (_spawn_coal_chips) en SU posición al tocar
+	# "Trabajar" más abajo. Antes, en modo manual, el Minero se quedaba
+	# parado sin ningún gesto al tocar (solo los pisos YA automatizados
+	# entraban en _active_miner_sprites, que es lo único que anima
+	# _update_miner_bob), dando la sensación de que el piso no respondía —
+	# aunque el Dinero sí subiera. La posición se lee ANTES de llamar a
+	# tap_floor() (ver más abajo), no después — tap_floor() reconstruye la
+	# lista de pisos en el mismo cuadro, así que este sprite deja de existir
+	# apenas vuelve.
+	var manual_miner_sprite: TextureRect = null
 	for slot in range(miner_count):
 		var slot_x := miner_base_x + slot * miner_spacing
 		var slot_sprite := TextureRect.new()
@@ -1807,6 +1819,8 @@ func _build_floor_row(i: int) -> Control:
 		row.add_child(slot_sprite)
 		if is_automated:
 			_active_miner_sprites.append({"sprite": slot_sprite, "base_x": slot_x, "base_y": slot_sprite.position.y})
+		else:
+			manual_miner_sprite = slot_sprite
 
 	# El "envase" donde el Minero deja el material al volver de picar, justo
 	# donde pasa el carril del Ascensorista (x=4 a 62) — es la zona de
@@ -1965,11 +1979,26 @@ func _build_floor_row(i: int) -> Control:
 		work_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		work_btn.clip_text = true
 		var idx3 := i
+		var miner_for_tap := manual_miner_sprite
 		work_btn.pressed.connect(func():
 			var spawn_pos: Vector2 = work_btn.global_position + work_btn.size / 2.0
+			# OJO: la posición del Minero se toma ACÁ, ANTES de llamar a
+			# tap_floor() — ese llamado emite "state_changed", que reconstruye
+			# toda la lista de pisos EN EL MISMO cuadro (ver _refresh_ui), así
+			# que el sprite de este piso ya no existe (fue destruido y
+			# reemplazado por uno nuevo) apenas tap_floor() vuelve. Intentar
+			# animar/leer ese sprite DESPUÉS tiraba "Target object freed
+			# before starting" (encontrado probando con clics reales de
+			# verdad, no solo con GameManager en consola).
+			var chip_pos := Vector2.ZERO
+			var has_sprite := is_instance_valid(miner_for_tap)
+			if has_sprite:
+				chip_pos = miner_for_tap.global_position + Vector2(miner_for_tap.size.x * 0.8, miner_for_tap.size.y * 0.4)
 			var produced: float = GameManager.tap_floor(idx3)
 			if produced > 0.0:
 				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+				if has_sprite:
+					_spawn_coal_chips(chip_pos)
 		)
 		btn_row.add_child(work_btn)
 
@@ -2072,8 +2101,52 @@ func _on_role_icon_pressed(role_name: String, visual_node: Control) -> void:
 	var spawn_pos: Vector2 = visual_node.global_position + visual_node.size / 2.0
 	var produced: float = GameManager.tap_role(role_name)
 	_pulse_icon(visual_node)
+	match role_name:
+		"ascensorista":
+			_play_manual_elevator_hop()
+		"recolector":
+			_play_manual_collector_hop()
 	if produced > 0.0:
 		_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+
+
+# "Viaje corto" del Ascensorista (baja un poco y vuelve), disparado por UN
+# toque manual en su ícono — a diferencia del recorrido automático completo
+# (ver _elevator_pass), que solo corre una vez automatizado, y no toca
+# ninguna variable de ese recorrido (_elevator_display_floor, etc.). Es pura
+# confirmación visual de ESTE toque puntual.
+func _play_manual_elevator_hop() -> void:
+	if not is_instance_valid(elevator_sprite):
+		return
+	var base_y: float = elevator_sprite.position.y
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(elevator_sprite, "position:y", base_y + 46.0, 0.16)
+	tw.tween_property(elevator_sprite, "position:y", base_y, 0.22)
+
+
+# Mismo criterio que _play_manual_elevator_hop, para el Recolector: un paso
+# corto hacia el almacén (derecha) y vuelta, distinto del recorrido completo
+# de _collector_pass (que solo corre ya automatizado).
+func _play_manual_collector_hop() -> void:
+	if not is_instance_valid(collector_sprite):
+		return
+	var base_x: float = collector_sprite.position.x
+	var base_y: float = collector_sprite.position.y
+	var hop_x: float = min(60.0, COLLECTOR_TRACK_WIDTH - COLLECTOR_SPRITE_SIZE.x)
+	collector_sprite.flip_h = true
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.set_parallel(true)
+	tw.tween_property(collector_sprite, "position:x", base_x + hop_x, 0.16)
+	tw.tween_property(collector_sprite, "position:y", base_y - COLLECTOR_BOB_AMPLITUDE, 0.16)
+	tw.chain().set_parallel(true)
+	tw.tween_property(collector_sprite, "position:x", base_x, 0.22)
+	tw.tween_property(collector_sprite, "position:y", base_y, 0.22)
+	tw.chain().tween_callback(func():
+		if is_instance_valid(collector_sprite):
+			collector_sprite.flip_h = false
+	)
 
 
 func _pulse_icon(node: Control) -> void:

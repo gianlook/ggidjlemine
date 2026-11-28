@@ -15,6 +15,38 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 44) — Animación real al trabajar a mano (Minero/Ascensorista/Recolector) + verificado con clics simulados de verdad
+
+**Qué se hizo:**
+El usuario volvió a probar desde el celular (ya con la corrección de la parte 43 publicada) y reportó que seguía sintiendo que "no funciona nada": podía subirle el Nivel a un piso pagando, pero tocar "Trabajar" en el Piso 1, o los íconos de Ascensorista/Recolector, no se sentía como que hacían algo — sin ninguna animación visible.
+
+Investigando a fondo encontré la causa real: tocar "Trabajar" en un piso sin automatizar (o el ícono de Ascensorista/Recolector en modo manual) SÍ producía de verdad (el Dinero/buffer subía, con su "+N" flotante, confirmado numéricamente ya en la parte 43) — pero ningún personaje se movía ni mostraba ningún gesto. La animación de picar + los pedacitos de carbón del Minero solo corría para pisos YA automatizados (`_active_miner_sprites`/`_update_miner_bob`); el recorrido animado del Ascensorista y el Recolector también solo corre una vez automatizados (por diseño, de una corrección anterior, para no mostrar "trabajo falso" antes de tiempo). Resultado: para cualquier jugador recién entrando (todo en modo manual), tocar cualquier cosa cambiaba un número en algún lado, pero nada en pantalla se movía — exactamente lo que reportó.
+
+Esta vez, antes de dar por buena la corrección, además de probar con llamadas directas a GameManager (como en la parte 43), armé una prueba con **clics simulados de verdad** (eventos de mouse reales a través del sistema de Input de Godot, no solo invocar la función), tocando "Jugar" de la pantalla de inicio, el ícono del Ascensorista, el Recolector y "Trabajar" del Piso 1 — para descartar de una vez que hubiera algún bloqueo real de toques en el medio. Los tres respondieron bien con clics reales (se descarta un bug de "no registra el toque"); de paso, esa misma prueba encontró y permitió corregir un bug nuevo (ver abajo).
+
+Se agregó:
+1. **Picazo + pedacitos de carbón** del Minero al tocar "Trabajar" en un piso sin automatizar (antes solo pasaba en pisos automatizados).
+2. **Viaje corto del Ascensorista** (baja y vuelve) al tocar su ícono en modo manual.
+3. **Viaje corto del Recolector** (avanza hacia el almacén y vuelve) al tocar su ícono en modo manual.
+
+Al armar la prueba con clics reales apareció un bug nuevo, encontrado y corregido en el camino: tocar "Trabajar" dispara `tap_floor()`, que reconstruye toda la lista de pisos EN EL MISMO cuadro (la señal `state_changed` depara la reconstrucción pesada de inmediato) — así que el sprite del Minero de ese piso ya no existe para cuando se intentaba animar, tirando "Target object freed before starting" (sin romper nada, pero la animación no se veía). Se corrigió leyendo la posición del Minero ANTES de llamar a `tap_floor()`, no después.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (picazo manual en `_build_floor_row`, `_play_manual_elevator_hop()`/`_play_manual_collector_hop()` nuevas, conectadas desde `_on_role_icon_pressed`).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev` con una partida nueva (o antes de automatizar nada): tocar "Trabajar" en el Piso 1 debe mostrar al Minero picando un instante + pedacitos de carbón saltando, además del "+N" de siempre.
+2. Tocar el ícono del Ascensorista: debe verse el ascensor bajando y volviendo a subir un tramo corto.
+3. Tocar al Recolector (su sprite, mitad de abajo del HUD de arriba): debe verse avanzando hacia la derecha y volviendo.
+4. Verificado en la corrida local (Godot + Xvfb) con una partida nueva, simulando clics reales (eventos de mouse de verdad, no solo funciones de GameManager) sobre "Jugar", el ícono del Ascensorista, el Recolector y "Trabajar" del Piso 1 — los tres produjeron el cambio de estado esperado sin ninguna advertencia de motor.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El usuario pidió además un plan de mejoras más amplio (sonidos, música, más profundidad de juego) — se entrega aparte, en el chat, como propuesta a priorizar antes de empezar a construirlo (el proyecto hoy no tiene ningún archivo ni código de audio, así que es 100% a sumar desde cero).
+
+---
+
 ## [2026-11-28] Fase 6 (parte 43) — Corregido bug real: Ascensorista y Recolector parecían no responder al toque
 
 **Qué se hizo:**
