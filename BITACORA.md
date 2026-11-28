@@ -34,7 +34,7 @@ Se armaron funciones nuevas y separadas de las que ya calculaban la ganancia de 
 
 **Costo:** $0.
 
-**Pendientes / notas:** Todavía falta la tercera y última entrega: el mapa visual de Continentes (scroll en los dos ejes, reemplazando la lista de minas actual), que es donde el jugador va a ver y tocar "Recolectar" sobre las minas con ganancia pendiente. Sigue en la próxima entrada. También pendiente (no se tocó en esta parte): verificar en GitHub Actions que el build de la parte 50 (commit `f3f1fec`, 25 minas) desplegó bien.
+**Pendientes / notas:** Todavía falta la tercera y última entrega: el mapa visual de Continentes (scroll en los dos ejes, reemplazando la lista de minas actual), que es donde el jugador va a ver y tocar "Recolectar" sobre las minas con ganancia pendiente. Sigue en la próxima entrada. Verificado en GitHub Actions: tanto el build de la parte 50 (commit `f3f1fec`, 25 minas) como el de esta parte 51 (commit `24e4f9f`) corrieron y publicaron bien (línea "Deployed mina-wiki-idle triggers" + "Current Version ID" en el log, sin SCRIPT ERROR).
 
 ---
 
