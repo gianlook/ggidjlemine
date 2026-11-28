@@ -15,6 +15,34 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 47) — Segundo continente real: Esmeralda/Rubí/Zafiro ya no se desbloquean solas, hay que ganar el minijuego
+
+**Qué se hizo:**
+A pedido del usuario ("verifica todo lo pendiente y ejecútalo"): el pendiente más antiguo de la lista (parte 42/45) era que Esmeralda/Rubí/Zafiro formaran un "Continente 2" de verdad, con el minijuego de memoria como portón — hasta ahora, esas 3 minas se desbloqueaban solas prestigiando en orden, igual que cualquier otra, y el minijuego de memoria solo daba Cristales de premio sin desbloquear nada.
+
+Ahora:
+1. `GameManager.CONTINENTS` tiene un segundo grupo real: "Continente 2" (Esmeralda/Rubí/Zafiro).
+2. Prestigiar la última mina de un continente (Diamante) YA NO desbloquea sola la primera del siguiente (Esmeralda) — se queda bloqueada hasta ganar el minijuego de memoria desde el popup de Continentes. Dentro de un mismo continente, prestigiar sigue desbloqueando la mina siguiente normalmente (nada cambió ahí).
+3. Ganar el minijuego desbloquea el continente correspondiente automáticamente (sin que el popup tenga que decirle a GameManager "cuál" es — lo infiere solo, buscando el primer continente bloqueado cuyo anterior ya esté completo).
+4. El cartel "¡Completaste las N minas! Jugá el minijuego..." ahora deja de aparecer una vez que ese continente ya se desbloqueó (antes se quedaba mostrándose para siempre, aunque ya no hiciera falta).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`CONTINENTS` con el Continente 2, `continents_unlocked` nuevo y persistido, `_is_locked_continent_gate()`, `unlock_next_continent_via_minigame()`, `do_prestige()` respeta el bloqueo).
+- `game/scripts/Main.gd` (`_resolve_memory_flip()` llama a `unlock_next_continent_via_minigame()` al ganar; `_fill_continents_popup()` ya no muestra el cartel/botón del minijuego si el siguiente continente ya está desbloqueado).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, progresar hasta tener las 5 minas del Continente 1 desbloqueadas (Carbón–Diamante) y prestigiar en Diamante: Esmeralda debería seguir bloqueada en el popup "Elegir mina", a diferencia de antes.
+2. Ir al popup de Continentes: debajo de las 5 minas de Carbón–Diamante debería verse "¡Completaste las 5 minas! Jugá el minijuego para desbloquear el siguiente continente" con un botón "Minijuego".
+3. Ganar el minijuego de memoria: Esmeralda pasa a estar desbloqueada (botón "Entrar" en vez de candado), y en el popup de Continentes aparece "Continente 2" con Esmeralda lista para entrar. El cartel del minijuego ya no vuelve a aparecer.
+4. Verificado en la corrida local (Godot + Xvfb): forzando el estado de "Continente 1 recién completado" y llamando a `do_prestige()` de verdad, se confirmó que la mina 5 se queda en `false` tras prestigiar, y pasa a `true` recién al llamar a `unlock_next_continent_via_minigame()` (lo mismo que dispara ganar el minijuego) — con capturas del popup de Continentes antes/después y del popup "Elegir mina" mostrando el cambio.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El Continente 2 tiene 3 minas (no 5 como el primero) — no hay ninguna regla real que exija que todos los continentes tengan el mismo tamaño, así que se dejó así en vez de inventar 2 minas más solo por simetría. Sigue pendiente del plan de mejoras: logros/misiones diarias, más efectos visuales. Android/monetización real siguen bloqueados por lo mismo de siempre (cuenta de Google Play, export a Android).
+
+---
+
 ## [2026-11-28] Fase 6 (parte 46) — Arreglado un falso positivo en el CI al revisar el deploy de la parte 45
 
 **Qué se hizo:**

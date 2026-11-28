@@ -178,17 +178,25 @@ const MINES := [
 ]
 
 # ---------- Continentes (Fase 6) ----------
-# Cada 5 minas completadas forman un continente. Esmeralda/Rubí/Zafiro (las
-# 3 minas nuevas de la parte 42) son apenas el comienzo del Continente 2 —
-# todavía no son 5, así que ese segundo continente (con su propio minijuego
-# de por medio para desbloquearlo) se agrega recién cuando se sumen 2 minas
-# más. Mientras tanto esas 3 minas ya son jugables igual (se desbloquean
-# prestigiando en orden, ver do_prestige()) — el popup de Continentes
-# simplemente todavía no las agrupa en nada, _fill_mine_popup() (el de
-# "Elegir mina") las lista sin depender de esto.
+# Agrupa minas para el popup de Continentes — no hace falta que cada grupo
+# tenga la misma cantidad (el Continente 1 nació con 5 porque esas eran todas
+# las minas que había en ese momento, no porque "5" sea una regla fija).
+# Pasar del último mina de un continente al primero del siguiente YA NO es
+# automático al prestigiar (ver do_prestige()/continents_unlocked más abajo)
+# — recién se desbloquea ganando el minijuego correspondiente (ver
+# unlock_next_continent_via_minigame(), llamado al ganar en Main.gd). El
+# Continente 1 siempre está disponible desde el principio.
 const CONTINENTS := [
 	{"id": "continente_1", "name": "Continente 1", "mine_indices": [0, 1, 2, 3, 4]},
+	{"id": "continente_2", "name": "Continente 2", "mine_indices": [5, 6, 7]},
 ]
+
+# continents_unlocked[0] siempre true (Continente 1, desde el principio).
+# continents_unlocked[c] para c>0 se pone true recién al ganar el minijuego
+# de desbloqueo (ver unlock_next_continent_via_minigame()) — mientras tanto,
+# aunque el jugador ya haya prestigiado toda la mina anterior, la primera
+# mina de ese continente se queda bloqueada en vez de desbloquearse sola.
+var continents_unlocked: Array = [true]
 
 # ---------- Eventos de temporada (Fase 6) ----------
 # Prueba de concepto con Halloween nomás — el resto de las temporadas
@@ -312,6 +320,7 @@ func _ready() -> void:
 	_init_floors()
 	_init_active_buffs()
 	_init_mines_unlocked()
+	_init_continents_unlocked()
 	load_game()
 	ad_bonus_next_in = _rng.randf_range(AD_BONUS_MIN_INTERVAL_SECONDS, AD_BONUS_MAX_INTERVAL_SECONDS)
 
@@ -320,6 +329,12 @@ func _init_mines_unlocked() -> void:
 	mines_unlocked = []
 	for i in range(MINES.size()):
 		mines_unlocked.append(i == 0)
+
+
+func _init_continents_unlocked() -> void:
+	continents_unlocked = []
+	for i in range(CONTINENTS.size()):
+		continents_unlocked.append(i == 0)
 
 
 func _init_floors() -> void:
@@ -1041,6 +1056,7 @@ func reset_progress() -> void:
 	active_skin = ""
 	current_mine = 0
 	_init_mines_unlocked()
+	_init_continents_unlocked()
 	mine_states = []
 	for i in range(MINES.size()):
 		mine_states.append(null)
@@ -1209,11 +1225,53 @@ func do_prestige() -> bool:
 	}
 
 	var next_mine := current_mine + 1
-	if next_mine < MINES.size() and next_mine < mines_unlocked.size():
+	if next_mine < MINES.size() and next_mine < mines_unlocked.size() and not _is_locked_continent_gate(next_mine):
 		mines_unlocked[next_mine] = true
 
 	emit_signal("state_changed")
 	return true
+
+
+# true si "mine_index" es la PRIMERA mina de un continente que todavía no se
+# desbloqueó con su minijuego (ver continents_unlocked/
+# unlock_next_continent_via_minigame()) — en ese caso, prestigiar la mina
+# anterior YA NO la desbloquea sola; el jugador tiene que ir al popup de
+# Continentes y ganar el minijuego primero. El Continente 1 nunca cuenta acá
+# (continents_unlocked[0] siempre es true).
+func _is_locked_continent_gate(mine_index: int) -> bool:
+	for c in range(1, CONTINENTS.size()):
+		var indices: Array = CONTINENTS[c]["mine_indices"]
+		if not indices.is_empty() and indices[0] == mine_index:
+			return c >= continents_unlocked.size() or not continents_unlocked[c]
+	return false
+
+
+# Se llama al ganar el minijuego de desbloqueo (ver Main.gd
+# _resolve_memory_flip()). Busca el primer continente todavía bloqueado cuyo
+# continente anterior ya esté completo (todas sus minas desbloqueadas) y lo
+# desbloquea — así el popup del minijuego no necesita saber de antemano
+# "cuál" continente es, alcanza con que GameManager lo infiera solo.
+func unlock_next_continent_via_minigame() -> bool:
+	for c in range(1, CONTINENTS.size()):
+		if c < continents_unlocked.size() and continents_unlocked[c]:
+			continue
+		var prev_indices: Array = CONTINENTS[c - 1]["mine_indices"]
+		var prev_completed := true
+		for mi in prev_indices:
+			if mi >= mines_unlocked.size() or not mines_unlocked[mi]:
+				prev_completed = false
+				break
+		if not prev_completed:
+			continue
+		while continents_unlocked.size() <= c:
+			continents_unlocked.append(false)
+		continents_unlocked[c] = true
+		var first_mine: int = CONTINENTS[c]["mine_indices"][0]
+		if first_mine < mines_unlocked.size():
+			mines_unlocked[first_mine] = true
+		emit_signal("state_changed")
+		return true
+	return false
 
 
 # ---------- Formato de números grandes (90.4as -> aquí 90.4K, etc.) ----------
@@ -1248,6 +1306,7 @@ func save_game() -> void:
 		"crystals": crystals,
 		"current_mine": current_mine,
 		"mines_unlocked": mines_unlocked,
+		"continents_unlocked": continents_unlocked,
 		"mine_states": mine_states,
 		"inventory": inventory,
 		"active_buffs": active_buffs,
@@ -1300,6 +1359,9 @@ func load_game() -> void:
 		var saved_unlocked: Array = parsed.get("mines_unlocked", [true])
 		for i in range(MINES.size()):
 			mines_unlocked[i] = i == 0 or (i < saved_unlocked.size() and saved_unlocked[i])
+		var saved_continents: Array = parsed.get("continents_unlocked", [true])
+		for c in range(CONTINENTS.size()):
+			continents_unlocked[c] = c == 0 or (c < saved_continents.size() and saved_continents[c])
 		var saved_states: Array = parsed["mine_states"]
 		mine_states = []
 		for i in range(MINES.size()):

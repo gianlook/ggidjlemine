@@ -3066,9 +3066,9 @@ func _open_continents_popup() -> void:
 	)
 
 
-# Cada 5 minas completadas forman un continente (GameManager.CONTINENTS).
-# Por ahora solo existe el primero — cuando se agregue un segundo, acá
-# mismo se va a mostrar bloqueado hasta ganar el minijuego correspondiente.
+# Agrupa minas en continentes (GameManager.CONTINENTS). Un continente > 0
+# se muestra bloqueado hasta ganar el minijuego correspondiente — ver
+# GameManager.unlock_next_continent_via_minigame(), llamado al ganar.
 func _fill_continents_popup(container: VBoxContainer) -> void:
 	for c in range(GameManager.CONTINENTS.size()):
 		var continent: Dictionary = GameManager.CONTINENTS[c]
@@ -3115,19 +3115,27 @@ func _fill_continents_popup(container: VBoxContainer) -> void:
 			row.add_child(btn)
 			container.add_child(row)
 
-		# Una vez desbloqueadas las 5 minas del continente, si hay un
-		# continente siguiente, acá aparece el acceso al minijuego que lo
+		# Una vez desbloqueadas todas las minas del continente, si hay un
+		# continente siguiente Y todavía no se desbloqueó (GameManager.
+		# continents_unlocked), acá aparece el acceso al minijuego que lo
 		# desbloquea — antes "Minijuego" era un botón aparte arriba de todo,
-		# visible siempre aunque no hubiera nada que desbloquear con él.
+		# visible siempre aunque no hubiera nada que desbloquear con él. Si
+		# el siguiente continente YA se desbloqueó (ganando el minijuego
+		# antes), no tiene sentido seguir mostrando este cartel.
 		var continent_completed := true
 		for mine_index in continent["mine_indices"]:
 			if not GameManager.can_switch_to_mine(mine_index):
 				continent_completed = false
 				break
 
-		if continent_completed and c + 1 < GameManager.CONTINENTS.size():
+		var next_continent_locked: bool = (
+			c + 1 < GameManager.CONTINENTS.size()
+			and (c + 1 >= GameManager.continents_unlocked.size() or not GameManager.continents_unlocked[c + 1])
+		)
+
+		if continent_completed and next_continent_locked:
 			var minigame_lbl := Label.new()
-			minigame_lbl.text = "¡Completaste las 5 minas! Jugá el minijuego para desbloquear el siguiente continente."
+			minigame_lbl.text = "¡Completaste las %d minas! Jugá el minijuego para desbloquear el siguiente continente." % continent["mine_indices"].size()
 			minigame_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 			container.add_child(minigame_lbl)
 
@@ -3144,10 +3152,9 @@ func _open_minigame_popup() -> void:
 	)
 
 
-# Prueba de concepto del "portón" de minijuego para desbloquear continentes
-# (todavía no hay un segundo continente al que aplicarle esto — por ahora
-# ganar da un premio chico de Cristales, y sirve para probar que el
-# mecanismo del minijuego en sí funciona bien).
+# El "portón" de minijuego para desbloquear continentes — ganar da un premio
+# chico de Cristales Y desbloquea el siguiente continente si corresponde
+# (ver _resolve_memory_flip()/GameManager.unlock_next_continent_via_minigame()).
 func _fill_minigame_popup(container: VBoxContainer) -> void:
 	if not _memory_game_active:
 		var intro := Label.new()
@@ -3285,6 +3292,7 @@ func _resolve_memory_flip() -> void:
 	if not _memory_game_revealed.has(false):
 		_memory_game_won = true
 		GameManager.grant_crystals(MEMORY_GAME_REWARD_CRYSTALS)
+		GameManager.unlock_next_continent_via_minigame()
 	elif _memory_game_mistakes >= MEMORY_GAME_MAX_MISTAKES:
 		_memory_game_lost = true
 
