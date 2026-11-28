@@ -39,7 +39,19 @@ jobs:
           godot --version
 
       - name: Importar proyecto
-        run: godot --headless --path game --import
+        # Se corre dos veces a propósito: cuando se agrega un tipo de asset
+        # que el proyecto nunca había usado (ej. el primer .wav, en la parte
+        # 45), la primera pasada todavía no lo tiene registrado y cualquier
+        # preload() de ese archivo en un script falla con "SCRIPT ERROR:
+        # Parse Error... no resource loaders" — un falso positivo que no
+        # bloquea el build real (la export de abajo sí sale bien, porque para
+        # ESA corrida el asset ya está registrado), pero ensucia el log de
+        # este paso, que existe justamente para pescar errores de verdad
+        # antes de exportar. La segunda pasada ya ve todo registrado y valida
+        # de verdad.
+        run: |
+          godot --headless --path game --import
+          godot --headless --path game --import
 
       - name: Exportar build Web
         run: |

@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 46) — Arreglado un falso positivo en el CI al revisar el deploy de la parte 45
+
+**Qué se hizo:**
+Revisando el log completo del build de la parte 45 (sonido/música), el paso "Importar proyecto" mostraba 9 líneas de `SCRIPT ERROR: Parse Error... no resource loaders` sobre los `.wav` nuevos, y "Failed to load script SoundManager.gd" — a primera vista parecía justo lo que las instrucciones de este proyecto piden frenar antes de avisar que algo quedó bien. Investigando a fondo: es la MISMA situación que ya me había pasado probando en la corrida local (ver parte 45) — la primera vez que Godot ve un tipo de archivo que el proyecto nunca usó antes (acá, el primer `.wav`), esa primera pasada de `--import` todavía no lo tiene registrado, así que cualquier `preload()` de ese archivo en un script falla. El paso siguiente del mismo job ("Exportar build Web") vuelve a correr Godot desde cero y ESA vez sí sale limpio — confirmado leyendo el log completo: no hay ningún `SCRIPT ERROR` ahí, y el `.pck` final sí incluye `SoundManager.gd` y los 9 archivos de audio. O sea, el deploy de la parte 45 nunca estuvo roto — pero el paso de "Importar proyecto" (que existe justamente para pescar errores de verdad ANTES de exportar) quedaba con ruido que podría tapar un error real el día de mañana.
+
+Se corrigió haciendo que ese paso corra `godot --import` dos veces seguidas — confirmado localmente (borrando la caché `.godot` para simular un checkout nuevo de GitHub Actions) que la primera pasada muestra los mismos errores y la segunda sale 100% limpia.
+
+**Archivos afectados:**
+- `.github/workflows/build-web.yml` (paso "Importar proyecto" corre dos veces).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. En el próximo build de GitHub Actions, el paso "Importar proyecto" no debería mostrar ningún `SCRIPT ERROR` (antes sí aparecían, de forma inofensiva, cada vez que se agrega un tipo de archivo nuevo al proyecto).
+2. Verificado localmente: borrando `game/.godot` (simula un checkout limpio) y corriendo `godot --headless --path game --import` dos veces seguidas, la primera pasada muestra los 9 errores esperados y la segunda no muestra ninguno.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Ninguna — es un ajuste de robustez del pipeline de CI, no cambia nada del juego en sí.
+
+---
+
 ## [2026-11-28] Fase 6 (parte 45) — Primer sonido/música del juego + combo de toques manuales
 
 **Qué se hizo:**
