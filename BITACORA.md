@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 52) — Mapa de Continentes (pantalla con scroll en los dos ejes), reemplaza la lista
+
+**Qué se hizo:**
+Tercera y última parte del pedido "Avanza con todo" ("un botón de continentes y que al presionarlo se vea un continente y se pueda hacer scroll de arriba-abajo, izquierda a derecha"). El botón del globo terráqueo ya no abre el popup-lista de texto: ahora abre una pantalla completa nueva con las 5 minas de un continente dibujadas como nodos (miniatura + nombre + estado) conectados por un camino en zigzag, dentro de un `ScrollContainer` con scroll horizontal Y vertical habilitados — hay que mover el dedo en los dos sentidos para recorrerlo, como se pidió. Dos flechas arriba cambian de continente sin cerrar la pantalla. Al abrirla, el scroll arranca centrado en la mina que se está jugando (o en la primera, si el continente que se ve no es el de la mina activa).
+
+Cada nodo muestra: la miniatura de esa mina (atenuada si está bloqueada), su nombre, y un botón de acción — "Jugando" (activa), "Entrar" (desbloqueada, para cambiarse) o "Bloqueada" (con candado). Si una mina desbloqueada tiene ganancia offline pendiente (ver parte 51), aparece además un botón verde "Recolectar +monto" — al tocarlo, se acredita el dinero, se ve el "+monto" flotante subir (encima de todo, igual que el resto de los números flotantes del juego) y el botón desaparece. El acceso al minijuego para desbloquear el siguiente continente (que antes vivía al pie de la lista) ahora aparece arriba del último nodo del camino, cuando corresponde.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (nueva capa `continent_map_layer` — se agrega por encima de todo, incluso de los popups —, `_open_continent_map()`/`_refresh_continent_map()`/`_build_mine_map_node()`; se eliminaron `_open_continents_popup()`/`_fill_continents_popup()`, ya no se usan; `_spawn_floating_text()` ahora acepta una capa de destino opcional, para que el "+monto" de Recolectar se vea por encima del mapa).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Corrida local (Godot + Xvfb), con la pantalla de inicio cerrada a mano y un estado forzado (una mina desbloqueada con ganancia pendiente simulada): capturas de pantalla confirman el camino en zigzag con las miniaturas correctas, el nodo activo con borde dorado y "Jugando", los bloqueados atenuados con candado, y el botón "Recolectar +1.23K" visible en la mina con ganancia pendiente.
+2. Se tocó ese botón (de verdad, no solo la función): el dinero se acreditó, el botón desapareció y se vio el número flotante. Se tocó la flecha "▶": cambió al Continente 2 sin cerrar la pantalla, mostrando sus 5 minas bloqueadas correctamente.
+3. En el juego real: tocar el ícono del globo abre esta pantalla nueva en vez de la lista; debería poder scrollearse con el dedo en diagonal/arriba-abajo/izquierda-derecha para ver las 5 minas del continente.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto quedan completas las 3 partes del pedido "5 continentes × 5 minas + mapa + ganancia offline por mina". Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien (se hace apenas se suba este commit).
+
+---
+
 ## [2026-11-28] Fase 6 (parte 51) — Ganancia offline reclamable por mina (no solo la mina activa)
 
 **Qué se hizo:**
