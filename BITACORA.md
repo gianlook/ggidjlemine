@@ -38,7 +38,7 @@ El usuario probó la parte 52 y avisó que no era lo que pedía: esa versión mo
 
 **Costo:** $0.
 
-**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+**Pendientes / notas:** Verificado en GitHub Actions: build y deploy de este commit (`fd00ce1`) corrieron limpios ("Deployed mina-wiki-idle triggers" + "Current Version ID" en el log, sin SCRIPT ERROR).
 
 ---
 
