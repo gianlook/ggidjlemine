@@ -21,6 +21,19 @@ const ELEVATOR_BASE_CAPACITY := 5.0       # placeholder, unidades/seg
 const COLLECTOR_BASE_CAPACITY := 5.0      # placeholder, unidades/seg
 const MANUAL_TAP_SECONDS := 1.0           # cada toque manual equivale a "1 seg" de trabajo
 
+# ---------- Combo de toques manuales ----------
+# Premia tocar seguido (Minero/Ascensorista/Recolector, siempre que estén en
+# modo manual) con un multiplicador temporal — sin esto, una vez que un rol
+# tiene todo automatizado no hay ninguna razón para seguir tocando a mano, y
+# antes de eso tocar rápido o lento daba exactamente lo mismo. Se resetea
+# solo si el jugador deja pasar más de MANUAL_COMBO_WINDOW_SECONDS sin tocar.
+const MANUAL_COMBO_WINDOW_SECONDS := 2.0
+const MANUAL_COMBO_MAX_STEPS := 20
+const MANUAL_COMBO_BONUS_PER_STEP := 0.02  # +2% por escalón, hasta +40% al tope
+
+var manual_combo_steps: int = 0
+var _manual_combo_last_tap_unix: float = 0.0
+
 # ---------- Nivel de piso (infinito, sube gastando Dinero) ----------
 # A pedido del usuario: antes lo único que "subía" por piso era tap_level, un
 # contador de 0 a 5 que solo servía para habilitar UN potenciador y ahí se
@@ -273,6 +286,12 @@ var ads_removed: bool = false
 # activa, y activate_premium_simulated()/debug_reset_premium().
 var premium_active: bool = false
 
+# Preferencias de sonido/música (ver SoundManager.gd) — guardadas acá, junto
+# con el resto del progreso, para no tener que armar un segundo archivo de
+# guardado solo para esto.
+var sfx_muted: bool = false
+var music_muted: bool = false
+
 # Skins de temporada ganadas (quedan para siempre, aunque termine el
 # evento) y cuál está puesta ahora mismo ("" = ninguna, aspecto normal).
 var unlocked_skins: Array = []
@@ -331,6 +350,7 @@ func _process(delta: float) -> void:
 	_tick_ad_boost(delta)
 	_tick_ad_bonus(delta)
 	_tick_active_buffs(delta)
+	_decay_manual_combo_if_expired()
 
 	# ---- Minero: cada piso automatizado produce solo; los demás necesitan toque manual ----
 	# NOTA: esta producción pasiva NO emite "state_changed" a propósito — pasa hasta
@@ -555,6 +575,36 @@ func is_fully_automatic() -> bool:
 
 # ---------- Acciones del jugador: trabajo manual ----------
 
+func manual_combo_multiplier() -> float:
+	return 1.0 + float(manual_combo_steps) * MANUAL_COMBO_BONUS_PER_STEP
+
+
+# Se llama desde CUALQUIER toque manual real (tap_floor/tap_role), antes de
+# calcular lo que produce ESE mismo toque — así el toque que sube el combo ya
+# se beneficia del nuevo escalón, en vez de recién notarse en el siguiente.
+func _register_manual_tap() -> void:
+	var now := Time.get_unix_time_from_system()
+	if _manual_combo_last_tap_unix > 0.0 and (now - _manual_combo_last_tap_unix) > MANUAL_COMBO_WINDOW_SECONDS:
+		manual_combo_steps = 0
+	manual_combo_steps = mini(manual_combo_steps + 1, MANUAL_COMBO_MAX_STEPS)
+	_manual_combo_last_tap_unix = now
+
+
+# Cuánto falta para que el combo actual se venza por inactividad — lo usa
+# _decay_manual_combo_if_expired() más abajo (llamado cada cuadro desde
+# _process()) para apagarlo solo, sin esperar al próximo toque.
+func manual_combo_seconds_left() -> float:
+	if manual_combo_steps <= 0:
+		return 0.0
+	var elapsed: float = Time.get_unix_time_from_system() - _manual_combo_last_tap_unix
+	return max(0.0, MANUAL_COMBO_WINDOW_SECONDS - elapsed)
+
+
+func _decay_manual_combo_if_expired() -> void:
+	if manual_combo_steps > 0 and manual_combo_seconds_left() <= 0.0:
+		manual_combo_steps = 0
+
+
 # Minero: cada piso se toca individualmente. El toque produce material Y suma
 # un "clic" al contador de ese piso (hasta que se habilite su casilla de potenciador).
 # Devuelve cuánto material se produjo con este toque — lo usa Main.gd para
@@ -566,7 +616,8 @@ func tap_floor(index: int) -> float:
 	if not f["unlocked"] or f.get("automated", false):
 		return 0.0
 	f["tap_level"] = int(f.get("tap_level", 0)) + 1
-	var produced: float = floor_effective_production(f) * _speed_and_effect_multiplier("minero") * MANUAL_TAP_SECONDS
+	_register_manual_tap()
+	var produced: float = floor_effective_production(f) * _speed_and_effect_multiplier("minero") * MANUAL_TAP_SECONDS * manual_combo_multiplier()
 	buffer_minero += produced
 	emit_signal("state_changed")
 	return produced
@@ -637,15 +688,17 @@ func tap_role(role_name: String) -> float:
 	if role.get("automated", false):
 		return 0.0
 	role["tap_level"] = int(role.get("tap_level", 0)) + 1
+	_register_manual_tap()
+	var combo_mult := manual_combo_multiplier()
 	var result := 0.0
 	match role_name:
 		"ascensorista":
-			var move: float = min(buffer_minero, elevator_capacity_per_second() * MANUAL_TAP_SECONDS)
+			var move: float = min(buffer_minero, elevator_capacity_per_second() * MANUAL_TAP_SECONDS * combo_mult)
 			buffer_minero -= move
 			buffer_ascensorista += move
 			result = move
 		"recolector":
-			var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * MANUAL_TAP_SECONDS)
+			var convert: float = min(buffer_ascensorista, collector_capacity_per_second() * MANUAL_TAP_SECONDS * combo_mult)
 			buffer_ascensorista -= convert
 			var gained := convert * current_multiplier()
 			_add_money(gained)
@@ -1200,6 +1253,8 @@ func save_game() -> void:
 		"active_buffs": active_buffs,
 		"ads_removed": ads_removed,
 		"premium_active": premium_active,
+		"sfx_muted": sfx_muted,
+		"music_muted": music_muted,
 		"daily_chest_last_claim": daily_chest_last_claim,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
@@ -1231,6 +1286,8 @@ func load_game() -> void:
 	inventory = parsed.get("inventory", [])
 	ads_removed = parsed.get("ads_removed", false)
 	premium_active = parsed.get("premium_active", false)
+	sfx_muted = parsed.get("sfx_muted", false)
+	music_muted = parsed.get("music_muted", false)
 	daily_chest_last_claim = parsed.get("daily_chest_last_claim", 0.0)
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)

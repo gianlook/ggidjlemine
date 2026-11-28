@@ -209,6 +209,7 @@ const MINER_IDLE_BOB_AMPLITUDE := 1.5      # rebote chico mientras pica o deposi
 
 var money_label: Label
 var rate_label: Label
+var combo_label: Label
 var prestige_btn: Button
 var mine_btn: Button
 var ascensorista_btn: Button
@@ -366,6 +367,11 @@ func _show_splash_screen() -> void:
 
 	play_btn.pressed.connect(func():
 		play_btn.disabled = true
+		# Este toque es el primer gesto real del jugador — además de sacar la
+		# pantalla de inicio, es el momento correcto para arrancar la música
+		# (varios navegadores no dejan sonar nada hasta el primer clic/toque
+		# real del usuario).
+		SoundManager.start_music()
 		var tween := create_tween()
 		tween.tween_property(splash, "modulate:a", 0.0, 0.35)
 		await tween.finished
@@ -1178,6 +1184,18 @@ func _build_top_bar() -> Control:
 	rate_label.clip_text = true
 	hud.add_child(rate_label)
 
+	# Combo de toques manuales (ver GameManager.manual_combo_steps/
+	# manual_combo_multiplier()) — solo visible mientras hay un combo activo,
+	# se actualiza cada cuadro en _refresh_labels() igual que rate_label/
+	# money_label (sin reconstruir nada, por eso puede vivir ahí).
+	combo_label = Label.new()
+	combo_label.add_theme_font_size_override("font_size", 13)
+	combo_label.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	combo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combo_label.clip_text = true
+	combo_label.visible = false
+	hud.add_child(combo_label)
+
 	top_bar.add_child(hud)
 
 	# ---- El Recolector, en la mitad de abajo de esta misma franja ----
@@ -1315,6 +1333,20 @@ func _refresh_labels() -> void:
 	# "Mina" también pasó a ser solo ícono — el nombre de la mina activa
 	# queda en el tooltip (antes decía "Mina: Carbón" en el propio botón).
 	mine_btn.tooltip_text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
+
+	# Combo de toques manuales: solo se muestra mientras está activo (pasos >
+	# 0) — se apaga solo cuando GameManager lo vence por inactividad (ver
+	# GameManager._decay_manual_combo_if_expired(), llamado en su propio
+	# _process()), sin que Main.gd tenga que manejar ningún timer propio acá.
+	if GameManager.manual_combo_steps > 0:
+		combo_label.visible = true
+		combo_label.text = "🔥 Combo x%d — producción +%d%%" % [
+			GameManager.manual_combo_steps,
+			int(round((GameManager.manual_combo_multiplier() - 1.0) * 100.0)),
+		]
+	else:
+		combo_label.visible = false
+
 	if GameManager.roles["ascensorista"].get("automated", false):
 		elevator_status_label.text = "Piso %d/%d %s" % [
 			_elevator_display_floor,
@@ -1530,7 +1562,10 @@ func _refresh_single_role_panel(role_name: String) -> void:
 		status.text = "Nivel %d — ¡listo para obtener potenciador!" % tap_level
 		action_btn.text = "Obtener potenciador"
 		action_btn.icon = ICON_GIFT
-		_reconnect_button(action_btn, func(): GameManager.claim_role_potenciador(role_name))
+		_reconnect_button(action_btn, func():
+			if GameManager.claim_role_potenciador(role_name):
+				SoundManager.play_sfx("potenciador")
+		)
 	else:
 		status.text = "Nivel %d/%d — modo manual (toca 'Trabajar')" % [tap_level, threshold]
 		action_btn.text = "Trabajar"
@@ -1538,6 +1573,7 @@ func _refresh_single_role_panel(role_name: String) -> void:
 		_reconnect_button(action_btn, func():
 			var spawn_pos: Vector2 = action_btn.global_position + action_btn.size / 2.0
 			var produced: float = GameManager.tap_role(role_name)
+			SoundManager.play_sfx("tap")
 			if produced > 0.0:
 				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
 		)
@@ -1739,7 +1775,10 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 	unlock_btn.clip_text = true
 	unlock_btn.disabled = GameManager.money < f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
 	var idx := i
-	unlock_btn.pressed.connect(func(): GameManager.unlock_floor(idx))
+	unlock_btn.pressed.connect(func():
+		if GameManager.unlock_floor(idx):
+			SoundManager.play_sfx("unlock")
+	)
 	inner.add_child(unlock_btn)
 
 	return row
@@ -1968,7 +2007,10 @@ func _build_floor_row(i: int) -> Control:
 		claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		claim_btn.clip_text = true
 		var idx2 := i
-		claim_btn.pressed.connect(func(): GameManager.claim_floor_potenciador(idx2))
+		claim_btn.pressed.connect(func():
+			if GameManager.claim_floor_potenciador(idx2):
+				SoundManager.play_sfx("potenciador")
+		)
 		btn_row.add_child(claim_btn)
 	else:
 		var work_btn := Button.new()
@@ -1995,6 +2037,7 @@ func _build_floor_row(i: int) -> Control:
 			if has_sprite:
 				chip_pos = miner_for_tap.global_position + Vector2(miner_for_tap.size.x * 0.8, miner_for_tap.size.y * 0.4)
 			var produced: float = GameManager.tap_floor(idx3)
+			SoundManager.play_sfx("tap")
 			if produced > 0.0:
 				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
 				if has_sprite:
@@ -2100,6 +2143,7 @@ func _on_role_icon_pressed(role_name: String, visual_node: Control) -> void:
 		return
 	var spawn_pos: Vector2 = visual_node.global_position + visual_node.size / 2.0
 	var produced: float = GameManager.tap_role(role_name)
+	SoundManager.play_sfx("tap")
 	_pulse_icon(visual_node)
 	match role_name:
 		"ascensorista":
@@ -2383,7 +2427,8 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 		up_btn.text = "Subir a nivel %d (%s)" % [level + 1, GameManager.format_number(cost)]
 		var idx := floor_index
 		up_btn.pressed.connect(func():
-			GameManager.level_up_floor(idx)
+			if GameManager.level_up_floor(idx):
+				SoundManager.play_sfx("level_up")
 			_refresh_open_popup()
 		)
 	container.add_child(up_btn)
@@ -2654,9 +2699,28 @@ func _fill_settings_popup(container: VBoxContainer) -> void:
 
 	container.add_child(HSeparator.new())
 
-	# Único ajuste real por ahora — no hay sonido/música ni idiomas
-	# alternativos todavía, así que no tendría sentido poner ahí togles que
-	# no hacen nada.
+	var sfx_btn := Button.new()
+	sfx_btn.text = "Sonido: %s" % ("Activado" if not GameManager.sfx_muted else "Desactivado")
+	sfx_btn.icon = ICON_SPARKLE
+	sfx_btn.pressed.connect(func():
+		SoundManager.set_sfx_muted(not GameManager.sfx_muted)
+		if not GameManager.sfx_muted:
+			SoundManager.play_sfx("tap")
+		_refresh_open_popup()
+	)
+	container.add_child(sfx_btn)
+
+	var music_btn := Button.new()
+	music_btn.text = "Música: %s" % ("Activada" if not GameManager.music_muted else "Desactivada")
+	music_btn.icon = ICON_SPARKLE
+	music_btn.pressed.connect(func():
+		SoundManager.set_music_muted(not GameManager.music_muted)
+		_refresh_open_popup()
+	)
+	container.add_child(music_btn)
+
+	container.add_child(HSeparator.new())
+
 	var reset_lbl := Label.new()
 	reset_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	reset_lbl.text = "Restablecer partida: borra todo el progreso (dinero, minas, pisos, potenciadores) y arranca de cero. Las compras (Quitar anuncios / PREMIUM) no se pierden."
@@ -2724,6 +2788,7 @@ func _fill_daily_chest_popup(container: VBoxContainer) -> void:
 		open_btn.icon = ICON_CHEST
 		open_btn.pressed.connect(func():
 			GameManager.claim_daily_chest()
+			SoundManager.play_sfx("chest")
 			_refresh_open_popup()
 		)
 		container.add_child(open_btn)
@@ -2866,6 +2931,7 @@ func _fill_wheel_popup(container: VBoxContainer) -> void:
 # _elevator_pass()/_collector_pass(), se llama sin esperarla (fire-and-forget:
 # el popup se actualiza solo una vez que termina de girar).
 func _wheel_spin_and_claim(wheel_spin: Control, slice_deg: float, index: int) -> void:
+	SoundManager.play_sfx("wheel")
 	var target: float = 360.0 * 5.0 + (360.0 - (index * slice_deg + slice_deg / 2.0))
 	var tw := create_tween()
 	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -3315,6 +3381,7 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 	container.add_child(status_lbl)
 	confirm_btn.pressed.connect(func():
 		if GameManager.do_prestige():
+			SoundManager.play_sfx("prestige")
 			_close_popup()
 	)
 	container.add_child(confirm_btn)

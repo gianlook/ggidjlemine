@@ -15,6 +15,34 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 45) — Primer sonido/música del juego + combo de toques manuales
+
+**Qué se hizo:**
+A pedido del usuario ("Aprobado" al plan de mejoras propuesto — sonido primero + combo de toques manuales):
+
+1. **Sonido y música, desde cero.** El proyecto no tenía ni un solo archivo de audio. Como el entorno donde se programa este juego no tiene acceso a internet para descargar bancos de sonido gratuitos, los 8 efectos (toque/picazo, moneda, nivel subido, piso desbloqueado, potenciador obtenido, prestigio, rueda de bonus, cofre) y la música de fondo (un loop ambiente de 24 segundos, con colchón suave + una campanita pentatónica ocasional) se generaron **por síntesis** (tonos simples, sin samples de nadie) con un script de Python aparte, y se guardaron como `.wav` en el proyecto. Nuevo `SoundManager.gd` (autoload) con un pool de reproductores para que dos sonidos casi simultáneos no se corten entre sí, más Sonido/Música con su propio toggle en Ajustes (se guardan junto con el resto de la partida). La música arranca recién al tocar "Jugar" (primer gesto real del jugador — varios navegadores no dejan sonar nada antes de esa interacción).
+2. **Combo de toques manuales.** Tocar seguido (Minero, Ascensorista o Recolector, mientras sigan en modo manual) ahora sube un combo visible ("🔥 Combo x5 — producción +10%") que da hasta +40% de producción en esos toques — se resetea solo si se dejan pasar más de 2 segundos sin tocar. Le da sentido a jugar activamente en vez de solo esperar a que la producción automática suba sola.
+
+**Archivos afectados:**
+- `game/scripts/SoundManager.gd` (nuevo, autoload).
+- `game/project.godot` (autoload `SoundManager`).
+- `game/assets/sfx/*.wav` (8 efectos nuevos), `game/assets/music/ambient_loop.wav` (nuevo).
+- `game/scripts/GameManager.gd` (`sfx_muted`/`music_muted` persistidos, combo manual: `manual_combo_steps`, `manual_combo_multiplier()`, `_register_manual_tap()`, `_decay_manual_combo_if_expired()`, aplicado en `tap_floor()`/`tap_role()`).
+- `game/scripts/Main.gd` (`SoundManager.play_sfx(...)` en cada acción relevante, toggles de Sonido/Música en Ajustes, `combo_label` nuevo en el HUD).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar "Jugar": debería empezar a sonar la música de fondo (si el navegador no la silenció). Tocar "Trabajar" en un piso, desbloquear un piso, subir de nivel, prestigiar, girar la rueda o abrir el cofre diario: cada uno con su propio sonido corto.
+2. Ir a Ajustes: deben verse "Sonido: Activado" y "Música: Activada", y cada uno cambia de texto (y corta/reanuda) al tocarlo.
+3. Tocar "Trabajar" varias veces seguidas rápido (sin dejar pasar 2 segundos entre toques): debe aparecer "🔥 Combo xN — producción +N%" arriba, subiendo con cada toque hasta x20 (+40%), y desaparecer solo si se deja de tocar un rato.
+4. Verificado en la corrida local (Godot + Xvfb): los 8 efectos + la música reproducen sin errores (incluso con el driver de audio "dummy" del entorno de pruebas, que no tiene tarjeta de sonido real), el combo sube con toques reales de `tap_floor()` y decae solo tras la ventana de 2 segundos, y los botones de Ajustes cambian de texto correctamente al tocarlos.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Al ser sonido 100% sintetizado (no hay forma de "escucharlo" de antemano en este entorno de desarrollo, solo verificar que reproduce sin errores y medir sus niveles), puede sonar más simple/"chiptune" que un banco de sonido profesional — si el usuario lo prueba y no le convence el estilo o algún sonido en particular, se puede ajustar o reemplazar. El resto del plan de mejoras (logros, misiones diarias, segundo continente real, más efectos visuales) sigue pendiente de elegir.
+
+---
+
 ## [2026-11-28] Fase 6 (parte 44) — Animación real al trabajar a mano (Minero/Ascensorista/Recolector) + verificado con clics simulados de verdad
 
 **Qué se hizo:**
