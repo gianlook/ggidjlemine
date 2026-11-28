@@ -9,6 +9,11 @@ extends Node
 
 signal state_changed
 
+# Se emite al desbloquear un logro nuevo (ver _check_achievements()) — Main.gd
+# la usa para mostrar un aviso flotante en el momento, además de la lista
+# completa en el popup de Logros.
+signal achievement_unlocked(achievement_id)
+
 # ---------- Configuración de los pisos de la mina (Minero) ----------
 const NUM_FLOORS := 30
 const FLOOR_PRODUCTION_GROWTH := 4.5      # cada piso produce ~4.5x el anterior
@@ -102,6 +107,60 @@ const AD_BONUS_MAX_MINUTES := 10.0
 const DAILY_CHEST_COOLDOWN_SECONDS := 24.0 * 3600.0
 const DAILY_CHEST_MONEY_PCT := 5.0        # % de total_money_earned
 const DAILY_CHEST_MONEY_MIN := 25.0       # piso para que valga la pena incluso recién empezando
+
+# ---------- Misiones diarias ----------
+# 3 misiones fijas (no sorteadas) que se reinician cada 24hs, mismo criterio
+# de "ventana móvil" que el cofre diario — pero acá hace falta reiniciar
+# también el PROGRESO acumulado, no solo el "ya lo reclamé" (ver
+# _check_daily_missions_reset(), llamada antes de leer o tocar cualquier
+# cosa relacionada). Los 3 premian acciones manuales/activas (no esperar a
+# que la producción automática suba sola), para darle más sentido a entrar
+# a jugar seguido.
+const DAILY_MISSION_COOLDOWN_SECONDS := 24.0 * 3600.0
+const DAILY_MISSIONS := [
+	{"id": "manual_taps", "name": "Manos a la obra", "desc": "Trabajá a mano (Minero/Ascensorista/Recolector) 15 veces", "target": 15, "reward": 5.0},
+	{"id": "potenciadores", "name": "Buscador de potenciadores", "desc": "Conseguí 1 potenciador (piso, rol, o comprado)", "target": 1, "reward": 10.0},
+	{"id": "level_ups", "name": "Mejorando todo", "desc": "Subí de Nivel un piso 3 veces", "target": 3, "reward": 10.0},
+]
+
+var daily_missions_cycle_start: float = 0.0
+var daily_mission_progress: Dictionary = {"manual_taps": 0, "potenciadores": 0, "level_ups": 0}
+var daily_mission_claimed: Dictionary = {"manual_taps": false, "potenciadores": false, "level_ups": false}
+
+# ---------- Logros ----------
+# A diferencia del progreso de partida (Dinero, pisos, minas — todo eso se
+# puede perder prestigiando o restableciendo la partida), los logros son
+# permanentes: una vez conseguidos, quedan — ni un prestigio ni "Restablecer
+# partida" los saca (por eso varios de sus contadores son contadores de vida
+# entera aparte, que nunca bajan: ver lifetime_money_earned/
+# total_floors_unlocked_count/max_floor_level_ever/prestige_count/
+# total_potenciadores_collected más abajo, todos distintos de sus
+# equivalentes "de la partida actual" que sí se resetean).
+const ACHIEVEMENTS := [
+	{"id": "floors_5", "name": "Picapiedra", "desc": "Desbloqueá 5 pisos en total (sumando todas las minas y prestigios)", "type": "floors_unlocked_total", "value": 5, "reward": 5.0},
+	{"id": "floors_25", "name": "Excavador", "desc": "Desbloqueá 25 pisos en total", "type": "floors_unlocked_total", "value": 25, "reward": 15.0},
+	{"id": "floors_100", "name": "Topo incansable", "desc": "Desbloqueá 100 pisos en total", "type": "floors_unlocked_total", "value": 100, "reward": 40.0},
+	{"id": "level_50", "name": "Especialista", "desc": "Subí un piso a Nivel 50", "type": "max_floor_level", "value": 50, "reward": 10.0},
+	{"id": "level_100", "name": "Maestro minero", "desc": "Subí un piso a Nivel 100", "type": "max_floor_level", "value": 100, "reward": 25.0},
+	{"id": "prestige_1", "name": "Primer renacer", "desc": "Prestigiá por primera vez", "type": "prestige_count", "value": 1, "reward": 10.0},
+	{"id": "prestige_5", "name": "Veterano", "desc": "Prestigiá 5 veces", "type": "prestige_count", "value": 5, "reward": 25.0},
+	{"id": "prestige_20", "name": "Leyenda de la mina", "desc": "Prestigiá 20 veces", "type": "prestige_count", "value": 20, "reward": 60.0},
+	{"id": "pot_1", "name": "Primer potenciador", "desc": "Conseguí tu primer potenciador", "type": "potenciadores_collected", "value": 1, "reward": 5.0},
+	{"id": "pot_10", "name": "Coleccionista", "desc": "Conseguí 10 potenciadores en total", "type": "potenciadores_collected", "value": 10, "reward": 20.0},
+	{"id": "mines_3", "name": "Explorador", "desc": "Desbloqueá 3 minas distintas", "type": "mines_unlocked_count", "value": 3, "reward": 15.0},
+	{"id": "mines_all_c1", "name": "Dueño del Continente 1", "desc": "Desbloqueá las 5 minas del Continente 1", "type": "mines_unlocked_count", "value": 5, "reward": 30.0},
+	{"id": "continent_2", "name": "Nuevo continente", "desc": "Desbloqueá el Continente 2", "type": "continents_unlocked_count", "value": 2, "reward": 40.0},
+	{"id": "money_1m", "name": "Primer millón", "desc": "Ganá 1.000.000 de Dinero en total (de toda la partida)", "type": "lifetime_money_earned", "value": 1000000.0, "reward": 10.0},
+	{"id": "money_1b", "name": "Magnate", "desc": "Ganá 1.000.000.000 de Dinero en total", "type": "lifetime_money_earned", "value": 1000000000.0, "reward": 35.0},
+]
+
+var unlocked_achievements: Array = []
+var lifetime_money_earned: float = 0.0
+var total_floors_unlocked_count: int = 0
+var max_floor_level_ever: int = 1
+var prestige_count: int = 0
+var total_potenciadores_collected: int = 0
+var _achievement_check_accum: float = 0.0
 
 # ---------- Rueda de bonus ----------
 # Distinta de la bonificación por anuncio ("¡Veta encontrada!", arriba — esa
@@ -399,6 +458,15 @@ func _process(delta: float) -> void:
 		_autosave_accum = 0.0
 		save_game()
 
+	# Una vez por segundo alcanza — son logros que dependen de contadores que
+	# crecen poco a poco (ej. lifetime_money_earned, que sube cada frame con
+	# la producción automática), no hace falta revisarlos en cada uno de los
+	# hasta 60 cuadros por segundo.
+	_achievement_check_accum += delta
+	if _achievement_check_accum >= 1.0:
+		_achievement_check_accum = 0.0
+		_check_achievements()
+
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -559,6 +627,7 @@ func current_multiplier() -> float:
 func _add_money(amount: float) -> void:
 	money += amount
 	total_money_earned += amount
+	lifetime_money_earned += amount
 
 
 func estimated_rate_per_second() -> float:
@@ -632,6 +701,7 @@ func tap_floor(index: int) -> float:
 		return 0.0
 	f["tap_level"] = int(f.get("tap_level", 0)) + 1
 	_register_manual_tap()
+	_register_daily_mission_progress("manual_taps")
 	var produced: float = floor_effective_production(f) * _speed_and_effect_multiplier("minero") * MANUAL_TAP_SECONDS * manual_combo_multiplier()
 	buffer_minero += produced
 	emit_signal("state_changed")
@@ -668,6 +738,9 @@ func level_up_floor(index: int) -> bool:
 		return false
 	money -= cost
 	f["level"] = int(f.get("level", 1)) + 1
+	max_floor_level_ever = max(max_floor_level_ever, int(f["level"]))
+	_register_daily_mission_progress("level_ups")
+	_check_achievements()
 	emit_signal("state_changed")
 	return true
 
@@ -704,6 +777,7 @@ func tap_role(role_name: String) -> float:
 		return 0.0
 	role["tap_level"] = int(role.get("tap_level", 0)) + 1
 	_register_manual_tap()
+	_register_daily_mission_progress("manual_taps")
 	var combo_mult := manual_combo_multiplier()
 	var result := 0.0
 	match role_name:
@@ -740,6 +814,9 @@ func _roll_potenciador(source_role: String) -> Dictionary:
 	var role_for_effect := ""
 	if type == "efecto":
 		role_for_effect = source_role if source_role != "" else ROLE_ORDER[_rng.randi() % ROLE_ORDER.size()]
+	total_potenciadores_collected += 1
+	_register_daily_mission_progress("potenciadores")
+	_check_achievements()
 	return {"type": type, "level": level, "role": role_for_effect}
 
 
@@ -887,6 +964,8 @@ func unlock_floor(index: int) -> bool:
 		return false
 	money -= cost
 	floors[index]["unlocked"] = true
+	total_floors_unlocked_count += 1
+	_check_achievements()
 	emit_signal("state_changed")
 	return true
 
@@ -919,6 +998,118 @@ func claim_daily_chest() -> float:
 	daily_chest_last_claim = Time.get_unix_time_from_system()
 	emit_signal("state_changed")
 	return reward
+
+
+# ---------- Misiones diarias ----------
+
+# Si ya pasaron 24hs desde que arrancó el ciclo actual, lo reinicia (progreso
+# Y reclamos en cero) — a diferencia del cofre diario, acá hace falta volver
+# el PROGRESO a cero también, no solo permitir reclamar de nuevo. Se llama
+# antes de leer o modificar cualquier cosa relacionada (progreso, reclamo,
+# segundos restantes), así nunca hace falta un timer aparte para detectarlo.
+func _check_daily_missions_reset() -> void:
+	var now := Time.get_unix_time_from_system()
+	if daily_missions_cycle_start <= 0.0:
+		daily_missions_cycle_start = now
+		return
+	if now - daily_missions_cycle_start >= DAILY_MISSION_COOLDOWN_SECONDS:
+		daily_missions_cycle_start = now
+		for key in daily_mission_progress.keys():
+			daily_mission_progress[key] = 0
+		for key in daily_mission_claimed.keys():
+			daily_mission_claimed[key] = false
+
+
+func daily_missions_seconds_left() -> float:
+	_check_daily_missions_reset()
+	return max(0.0, DAILY_MISSION_COOLDOWN_SECONDS - (Time.get_unix_time_from_system() - daily_missions_cycle_start))
+
+
+func _register_daily_mission_progress(key: String, amount: int = 1) -> void:
+	_check_daily_missions_reset()
+	if not daily_mission_progress.has(key):
+		return
+	daily_mission_progress[key] += amount
+
+
+func daily_mission_by_id(id: String) -> Dictionary:
+	for m in DAILY_MISSIONS:
+		if m["id"] == id:
+			return m
+	return {}
+
+
+func can_claim_daily_mission(id: String) -> bool:
+	_check_daily_missions_reset()
+	if daily_mission_claimed.get(id, true):
+		return false
+	var m := daily_mission_by_id(id)
+	if m.is_empty():
+		return false
+	return int(daily_mission_progress.get(id, 0)) >= int(m["target"])
+
+
+func claim_daily_mission(id: String) -> float:
+	if not can_claim_daily_mission(id):
+		return 0.0
+	var m := daily_mission_by_id(id)
+	daily_mission_claimed[id] = true
+	var reward: float = m["reward"]
+	grant_crystals(reward)
+	return reward
+
+
+# ---------- Logros ----------
+
+func achievement_by_id(id: String) -> Dictionary:
+	for a in ACHIEVEMENTS:
+		if a["id"] == id:
+			return a
+	return {}
+
+
+func achievement_metric(type: String) -> float:
+	match type:
+		"floors_unlocked_total":
+			return float(total_floors_unlocked_count)
+		"max_floor_level":
+			return float(max_floor_level_ever)
+		"prestige_count":
+			return float(prestige_count)
+		"potenciadores_collected":
+			return float(total_potenciadores_collected)
+		"mines_unlocked_count":
+			var n := 0
+			for b in mines_unlocked:
+				if b:
+					n += 1
+			return float(n)
+		"continents_unlocked_count":
+			var n := 0
+			for b in continents_unlocked:
+				if b:
+					n += 1
+			return float(n)
+		"lifetime_money_earned":
+			return lifetime_money_earned
+	return 0.0
+
+
+# Revisa todos los logros y desbloquea (con su premio de Cristales) los que
+# recién ahora se cumplen — barato de llamar seguido (son puras comparaciones
+# numéricas), así que se llama una vez por segundo desde _process() en vez de
+# tener que acordarse de llamarla a mano desde cada acción que podría cumplir
+# uno (prestigiar, desbloquear un piso, conseguir un potenciador, etc.).
+func _check_achievements() -> void:
+	for a in ACHIEVEMENTS:
+		var id: String = a["id"]
+		if unlocked_achievements.has(id):
+			continue
+		if achievement_metric(a["type"]) >= float(a["value"]):
+			unlocked_achievements.append(id)
+			crystals += float(a["reward"])
+			emit_signal("achievement_unlocked", id)
+			emit_signal("state_changed")
 
 
 # ---------- Rueda de bonus ----------
@@ -1209,6 +1400,7 @@ func do_prestige() -> bool:
 	if not can_prestige():
 		return false
 	crystals += prestige_potential_crystals()
+	prestige_count += 1
 
 	money = 0.0
 	total_money_earned = 0.0
@@ -1228,6 +1420,7 @@ func do_prestige() -> bool:
 	if next_mine < MINES.size() and next_mine < mines_unlocked.size() and not _is_locked_continent_gate(next_mine):
 		mines_unlocked[next_mine] = true
 
+	_check_achievements()
 	emit_signal("state_changed")
 	return true
 
@@ -1269,6 +1462,7 @@ func unlock_next_continent_via_minigame() -> bool:
 		var first_mine: int = CONTINENTS[c]["mine_indices"][0]
 		if first_mine < mines_unlocked.size():
 			mines_unlocked[first_mine] = true
+		_check_achievements()
 		emit_signal("state_changed")
 		return true
 	return false
@@ -1319,6 +1513,15 @@ func save_game() -> void:
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
 		"active_skin": active_skin,
+		"unlocked_achievements": unlocked_achievements,
+		"lifetime_money_earned": lifetime_money_earned,
+		"total_floors_unlocked_count": total_floors_unlocked_count,
+		"max_floor_level_ever": max_floor_level_ever,
+		"prestige_count": prestige_count,
+		"total_potenciadores_collected": total_potenciadores_collected,
+		"daily_missions_cycle_start": daily_missions_cycle_start,
+		"daily_mission_progress": daily_mission_progress,
+		"daily_mission_claimed": daily_mission_claimed,
 		"last_save_time": Time.get_unix_time_from_system(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -1352,6 +1555,21 @@ func load_game() -> void:
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])
 	active_skin = parsed.get("active_skin", "")
+	unlocked_achievements = parsed.get("unlocked_achievements", [])
+	lifetime_money_earned = parsed.get("lifetime_money_earned", total_money_earned)
+	total_floors_unlocked_count = int(parsed.get("total_floors_unlocked_count", 0))
+	max_floor_level_ever = int(parsed.get("max_floor_level_ever", 1))
+	prestige_count = int(parsed.get("prestige_count", 0))
+	total_potenciadores_collected = int(parsed.get("total_potenciadores_collected", 0))
+	daily_missions_cycle_start = parsed.get("daily_missions_cycle_start", 0.0)
+	var saved_mission_progress = parsed.get("daily_mission_progress", {})
+	if typeof(saved_mission_progress) == TYPE_DICTIONARY:
+		for key in daily_mission_progress.keys():
+			daily_mission_progress[key] = int(saved_mission_progress.get(key, 0))
+	var saved_mission_claimed = parsed.get("daily_mission_claimed", {})
+	if typeof(saved_mission_claimed) == TYPE_DICTIONARY:
+		for key in daily_mission_claimed.keys():
+			daily_mission_claimed[key] = bool(saved_mission_claimed.get(key, false))
 
 	if parsed.has("mine_states"):
 		# Guardado nuevo (multi-mina).

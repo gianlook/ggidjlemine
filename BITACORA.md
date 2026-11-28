@@ -15,6 +15,34 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 48) — Logros permanentes + misiones diarias
+
+**Qué se hizo:**
+Siguiendo con "verifica todo lo pendiente y ejecútalo": el resto del plan de mejoras que quedó sin elegir (parte 45) eran logros, misiones diarias y más efectos visuales. Se sumaron los primeros dos (nuevo ícono de trofeo 🏆 en la fila flotante de arriba-izquierda, junto a NO ADS/cofre/▲▼/rueda):
+
+1. **Logros (15 de arranque)**: permanentes — ni prestigiar ni "Restablecer partida" los saca, a diferencia del resto del progreso. Cubren desbloquear pisos (5/25/100 en total, sumando todas las minas/prestigios), subir un piso a Nivel 50/100, prestigiar 1/5/20 veces, conseguir 1/10 potenciadores, desbloquear 3 minas o las 5 del Continente 1, desbloquear el Continente 2, y ganar 1M/1000M de Dinero en total. Cada uno da Cristales al desbloquearse, con un aviso flotante al toque (🏆) además de quedar listado en el popup.
+2. **Misiones diarias (3 fijas, se reinician cada 24hs)**: trabajar a mano 15 veces, conseguir 1 potenciador, subir de Nivel un piso 3 veces — cada una con su propio premio de Cristales a reclamar. Un puntito rojo en el ícono avisa cuando hay alguna lista.
+
+Al armar la verificación con llamadas reales (no solo revisar el código) encontré y corregí un problema de sensación de respuesta: los logros solo se revisaban una vez por segundo (pensado para los que dependen de un contador que sube solo, como el Dinero ganado en total) — para los logros que se cumplen con una acción puntual (desbloquear un piso, prestigiar, etc.), eso significaba hasta 1 segundo de demora rara entre la acción y el aviso. Se agregó una revisión inmediata justo después de esas acciones puntuales, dejando la revisión por segundo solo para los que de verdad la necesitan.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`ACHIEVEMENTS`/`DAILY_MISSIONS`, contadores de toda la vida nuevos — `lifetime_money_earned`/`total_floors_unlocked_count`/`max_floor_level_ever`/`prestige_count`/`total_potenciadores_collected` —, `_check_achievements()`, `_register_daily_mission_progress()`, todo persistido).
+- `game/scripts/Main.gd` (ícono + popup "Logros y misiones diarias", aviso flotante al desbloquear un logro).
+- `game/assets/icons/trophy.svg` (nuevo).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, tocar el ícono del trofeo (fila de arriba-izquierda): popup con "Misiones diarias" (progreso X/N de cada una) arriba y "Logros" (bloqueados/conseguidos, con su progreso) abajo.
+2. Trabajar a mano 15 veces: la misión "Manos a la obra" debería quedar reclamable.
+3. Desbloquear el 5º piso (pagando) de cualquier mina: debería aparecer de inmediato (sin demora notable) el aviso "🏆 Logro: Picapiedra (+5.0)".
+4. Verificado en la corrida local (Godot + Xvfb): con llamadas reales a `tap_floor()`/`unlock_floor()`, la misión diaria y el logro se completan con los valores numéricos correctos, la señal `achievement_unlocked` se dispara de inmediato (no recién al segundo siguiente), y guardar+cargar de nuevo preserva todo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Sigue pendiente del plan de mejoras: más efectos visuales (confetti en hitos de Nivel, números con color según magnitud). Android/monetización real siguen bloqueados por lo de siempre.
+
+---
+
 ## [2026-11-28] Fase 6 (parte 47) — Segundo continente real: Esmeralda/Rubí/Zafiro ya no se desbloquean solas, hay que ganar el minijuego
 
 **Qué se hizo:**

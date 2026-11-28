@@ -105,6 +105,7 @@ const ICON_MONEY := preload("res://assets/icons/money.svg")
 const ICON_GLOBE := preload("res://assets/icons/globe.svg")
 const ICON_PLAY := preload("res://assets/icons/play.svg")
 const ICON_GEAR := preload("res://assets/icons/gear.svg")
+const ICON_TROPHY := preload("res://assets/icons/trophy.svg")
 const ICON_CROWN := preload("res://assets/icons/crown.svg")
 const ICON_CHEST := preload("res://assets/icons/chest.svg")
 const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
@@ -223,6 +224,8 @@ var daily_chest_btn: Button
 var daily_chest_badge_dot: Panel
 var wheel_btn: Button
 var wheel_badge_dot: Panel
+var achievements_btn: Button
+var achievements_badge_dot: Panel
 # Último premio ganado en la Rueda de bonus, para mostrarlo en el popup justo
 # después de girar (ver _fill_wheel_popup) — se limpia cada vez que el popup
 # se abre de nuevo "en limpio" (ver _open_wheel_popup), para no mostrar un
@@ -306,10 +309,23 @@ var _structure_refresh_accum: float = 0.0
 func _ready() -> void:
 	_build_ui()
 	GameManager.state_changed.connect(_refresh_ui)
+	GameManager.achievement_unlocked.connect(_on_achievement_unlocked)
 	_refresh_ui()
 	_run_elevator_loop()
 	_run_collector_loop()
 	_show_splash_screen()
+
+
+# Aviso flotante en el momento en que se desbloquea un logro — la lista
+# completa (con los todavía bloqueados) vive en el popup de Logros
+# (_fill_achievements_popup), este es solo el "¡ahora mismo pasó!".
+func _on_achievement_unlocked(achievement_id: String) -> void:
+	var ach := GameManager.achievement_by_id(achievement_id)
+	if ach.is_empty() or not is_instance_valid(money_label):
+		return
+	SoundManager.play_sfx("potenciador")
+	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
+	_spawn_floating_text(spawn_pos, "🏆 Logro: %s (+%s)" % [String(ach["name"]), GameManager.format_number(float(ach["reward"]))])
 
 
 # Pantalla de inicio con el nombre del juego, mostrada encima de todo lo
@@ -911,6 +927,46 @@ func _build_ui() -> void:
 	wheel_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wheel_btn.add_child(wheel_badge_dot)
 
+	# Logros + misiones diarias: último ícono de esta fila flotante (mismo
+	# rincón vacío de arriba-izquierda). El puntito rojo avisa cuando hay
+	# alguna misión diaria lista para reclamar (mismo criterio que el cofre
+	# diario/la rueda) — los logros se avisan con su propio aviso flotante
+	# al desbloquearse (ver _on_achievement_unlocked), no hace falta además
+	# un puntito permanente para ellos.
+	achievements_btn = Button.new()
+	achievements_btn.icon = ICON_TROPHY
+	achievements_btn.expand_icon = true
+	achievements_btn.tooltip_text = "Logros y misiones diarias"
+	achievements_btn.anchor_left = 0.0
+	achievements_btn.anchor_right = 0.0
+	achievements_btn.anchor_top = 0.0
+	achievements_btn.anchor_bottom = 0.0
+	achievements_btn.offset_left = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10
+	achievements_btn.offset_top = TOP_BAR_HEIGHT + 8
+	achievements_btn.offset_right = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46
+	achievements_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
+	achievements_btn.pressed.connect(func(): _open_achievements_popup())
+	add_child(achievements_btn)
+
+	achievements_badge_dot = Panel.new()
+	var ach_dot_sb := StyleBoxFlat.new()
+	ach_dot_sb.bg_color = Color(0.867, 0.204, 0.204)
+	ach_dot_sb.corner_radius_top_left = 8
+	ach_dot_sb.corner_radius_top_right = 8
+	ach_dot_sb.corner_radius_bottom_left = 8
+	ach_dot_sb.corner_radius_bottom_right = 8
+	achievements_badge_dot.add_theme_stylebox_override("panel", ach_dot_sb)
+	achievements_badge_dot.anchor_left = 1.0
+	achievements_badge_dot.anchor_right = 1.0
+	achievements_badge_dot.anchor_top = 0.0
+	achievements_badge_dot.anchor_bottom = 0.0
+	achievements_badge_dot.offset_left = -6
+	achievements_badge_dot.offset_right = 10
+	achievements_badge_dot.offset_top = -6
+	achievements_badge_dot.offset_bottom = 10
+	achievements_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	achievements_btn.add_child(achievements_badge_dot)
+
 	# Bonificación por anuncio ("¡Veta encontrada!") — ícono del Minero que
 	# aparece solo, en el medio-derecha de la pantalla (encima de la mina,
 	# no adentro de la lista scrolleable, para que no se pierda de vista si
@@ -1394,6 +1450,13 @@ func _refresh_labels() -> void:
 	else:
 		wheel_badge_dot.visible = false
 		wheel_btn.tooltip_text = "Rueda de bonus — volvé en %s" % _format_offline_duration(GameManager.wheel_free_spin_seconds_left())
+
+	var any_mission_claimable := false
+	for m in GameManager.DAILY_MISSIONS:
+		if GameManager.can_claim_daily_mission(m["id"]):
+			any_mission_claimable = true
+			break
+	achievements_badge_dot.visible = any_mission_claimable
 
 	# Bonificación por anuncio — chequeado acá (cada frame, como el resto de
 	# _refresh_labels) porque GameManager NO emite state_changed en su tick
@@ -3058,6 +3121,104 @@ func _fill_event_popup(container: VBoxContainer) -> void:
 			_refresh_open_popup()
 		)
 	container.add_child(toggle_btn)
+
+
+func _open_achievements_popup() -> void:
+	_open_popup("Logros y misiones diarias", func(container):
+		_fill_achievements_popup(container)
+	)
+
+
+# Misiones diarias arriba (se reinician cada 24hs, premian jugar activamente
+# hoy) y Logros abajo (permanentes, de toda la partida) — mismo popup para no
+# sumar un segundo ícono más a una barra ya bastante llena.
+func _fill_achievements_popup(container: VBoxContainer) -> void:
+	var missions_title := Label.new()
+	missions_title.text = "Misiones diarias"
+	missions_title.add_theme_font_size_override("font_size", 16)
+	container.add_child(missions_title)
+
+	var missions_sub := Label.new()
+	missions_sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+	missions_sub.modulate = Color(1, 1, 1, 0.65)
+	missions_sub.text = "Se reinician en %s." % _format_offline_duration(GameManager.daily_missions_seconds_left())
+	container.add_child(missions_sub)
+
+	for m in GameManager.DAILY_MISSIONS:
+		var id: String = m["id"]
+		var progress: int = int(GameManager.daily_mission_progress.get(id, 0))
+		var target: int = int(m["target"])
+		var claimed: bool = bool(GameManager.daily_mission_claimed.get(id, false))
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "%s\n%s (%d/%d) — %s Cristales" % [
+			String(m["name"]), String(m["desc"]), min(progress, target), target, GameManager.format_number(float(m["reward"])),
+		]
+		row.add_child(lbl)
+
+		var btn := Button.new()
+		if claimed:
+			btn.text = "Reclamado"
+			btn.disabled = true
+		elif progress >= target:
+			btn.text = "Reclamar"
+			btn.icon = ICON_GIFT
+			btn.pressed.connect(func():
+				if GameManager.claim_daily_mission(id) > 0.0:
+					SoundManager.play_sfx("chest")
+					_refresh_open_popup()
+			)
+		else:
+			btn.text = "Falta"
+			btn.disabled = true
+		row.add_child(btn)
+		container.add_child(row)
+
+	container.add_child(HSeparator.new())
+
+	var ach_title := Label.new()
+	ach_title.text = "Logros (%d/%d)" % [GameManager.unlocked_achievements.size(), GameManager.ACHIEVEMENTS.size()]
+	ach_title.add_theme_font_size_override("font_size", 16)
+	container.add_child(ach_title)
+
+	var ach_sub := Label.new()
+	ach_sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+	ach_sub.modulate = Color(1, 1, 1, 0.65)
+	ach_sub.text = "Permanentes — ni prestigiar ni restablecer la partida los saca."
+	container.add_child(ach_sub)
+
+	for a in GameManager.ACHIEVEMENTS:
+		var id: String = a["id"]
+		var unlocked: bool = GameManager.unlocked_achievements.has(id)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var icon := TextureRect.new()
+		icon.texture = ICON_TROPHY if unlocked else ICON_LOCK
+		icon.custom_minimum_size = Vector2(26, 26)
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		icon.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.4)
+		row.add_child(icon)
+
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.55)
+		var progress_text: String
+		if unlocked:
+			progress_text = "¡Conseguido!"
+		else:
+			var current: float = GameManager.achievement_metric(a["type"])
+			progress_text = "%s/%s" % [GameManager.format_number(current), GameManager.format_number(float(a["value"]))]
+		lbl.text = "%s\n%s — %s Cristales (%s)" % [String(a["name"]), String(a["desc"]), GameManager.format_number(float(a["reward"])), progress_text]
+		row.add_child(lbl)
+		container.add_child(row)
 
 
 func _open_continents_popup() -> void:
