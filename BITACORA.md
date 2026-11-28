@@ -15,6 +15,34 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 43) — Corregido bug real: Ascensorista y Recolector parecían no responder al toque
+
+**Qué se hizo:**
+El usuario reportó (con captura) que no podía hacer nada con el Ascensorista ni el "almacenero" (Recolector): tocar sus íconos en la barra de arriba no hacía nada, y no lograba "subirles el nivel" — para un jugador recién entrando, no se entendía cómo avanzar.
+
+Investigando en la corrida local encontré la causa real: tocar el ícono del Ascensorista (o al Recolector, en su sprite de la barra de arriba) abría siempre el popup de "Cambiar potenciador" — un popup pensado solo para cuando ese rol YA está automatizado. El texto de ese popup (`_fill_install_popup`) daba por sentado que siempre estaba automatizado, así que mostraba "Automático — sin potenciador instalado" para un rol que en realidad seguía 100% en modo manual y no automatizó nada todavía — un popup que no explicaba nada ni ofrecía ningún botón para trabajar, dando la sensación de que el juego estaba roto. El control real para trabajarlos manualmente (botón "Trabajar", igual que el Minero) sí existía, pero vivía más abajo en la pantalla, en dos paneles sin ningún título que dijera cuál era cuál (los dos decían exactamente "Nivel 0/5 — modo manual (toca 'Trabajar')"), fáciles de pasar por alto o confundir entre sí.
+
+Se corrigió en tres partes:
+1. **El texto del popup** ahora muestra el estado real (manual o automático) en vez de asumir que siempre está automatizado.
+2. **Tocar el ícono del Ascensorista o del Recolector ahora los hace trabajar directamente** mientras sigan en modo manual (mismo efecto que el botón "Trabajar": mueve material/genera Dinero, sube el Nivel) y se ve un número "+N" flotante además de un pulso en el propio ícono — igual que ya pasaba con el Minero al picar. Recién una vez automatizado el toque vuelve a abrir el popup de "Cambiar potenciador" (ahora con el texto correcto).
+3. **Los dos paneles de abajo ahora dicen "Ascensorista" / "Recolector"** arriba de cada uno, para que no se confundan entre sí aunque el jugador no use los íconos de arriba.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_role_status_text()` nueva función, `_fill_install_popup()`, `_on_role_icon_pressed()` + `_pulse_icon()` nuevas, conexión de `ascensorista_btn`/recolector al toque, título nuevo en `_build_role_panel()`).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev` con una partida nueva (o antes de automatizar Ascensorista/Recolector): los dos paneles de abajo ahora dicen "Ascensorista" y "Recolector" arriba de cada uno.
+2. Tocar el ícono del Ascensorista (barra de arriba) o al Recolector (su sprite, mitad de abajo de esa misma barra): debe aparecer un "+N" flotante y el Nivel del panel correspondiente debe subir — sin necesidad de bajar a buscar el botón "Trabajar".
+3. Repetir hasta Nivel 5/5 y tocar "Obtener potenciador" en el panel de abajo (como antes): una vez automatizado, volver a tocar el ícono de arriba ahora sí abre el popup de "Cambiar potenciador", mostrando correctamente "Automático — ...".
+4. Verificado en la corrida local (Godot + Xvfb) con una partida nueva: capturas antes/después del toque muestran el "+N" flotante y el Nivel subiendo; confirmado también con los valores reales impresos en consola (tap_level, buffer_ascensorista, Dinero) en cada paso, y que automated=true recién aparece después de "Obtener potenciador".
+
+**Costo:** $0.
+
+**Pendientes / notas:** El Minero no se tocó — su forma de trabajar manualmente (tocar cada piso directamente en la mina) ya mostraba animación y feedback correctos, y fue justamente la referencia usada para corregir a los otros dos roles.
+
+---
+
 ## [2026-11-27] Fase 6 (parte 42) — Más contenido para las minas: 3 minas nuevas (Esmeralda/Rubí/Zafiro) + parejo el arte de las 4 minas intermedias
 
 **Qué se hizo:**

@@ -211,6 +211,7 @@ var money_label: Label
 var rate_label: Label
 var prestige_btn: Button
 var mine_btn: Button
+var ascensorista_btn: Button
 var ad_boost_button: Button
 var no_ads_badge: Button
 var event_button: Button
@@ -1045,6 +1046,16 @@ func _build_role_panel(role_name: String) -> PanelContainer:
 	# de cada piso (ver _fill_install_popup).
 	role_panels[role_name] = wrap
 
+	# Título del rol — antes este panel no decía de quién era (Ascensorista y
+	# Recolector mostraban el mismo texto genérico "Nivel X/Y — modo manual",
+	# sin forma de distinguirlos a simple vista). A pedido del usuario: se
+	# confundía y no sabía qué estaba tocando.
+	var title := Label.new()
+	title.text = ROLE_NAMES[role_name]
+	title.add_theme_font_size_override("font_size", 15)
+	title.modulate = Color(1, 1, 1, 0.85)
+	panel.add_child(title)
+
 	var status := Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	role_status_labels[role_name] = status
@@ -1147,10 +1158,10 @@ func _build_top_bar() -> Control:
 	minero_btn.pressed.connect(func(): _open_minero_overview_popup())
 	hud_top_row.add_child(minero_btn)
 
-	var ascensorista_btn := Button.new()
+	ascensorista_btn = Button.new()
 	ascensorista_btn.icon = TEX_ASCENSORISTA
-	ascensorista_btn.tooltip_text = "Ascensorista — cambiar potenciador"
-	ascensorista_btn.pressed.connect(func(): _open_role_popup("ascensorista"))
+	ascensorista_btn.tooltip_text = "Ascensorista — tocar para trabajar (o cambiar potenciador, ya automatizado)"
+	ascensorista_btn.pressed.connect(func(): _on_role_icon_pressed("ascensorista", ascensorista_btn))
 	hud_top_row.add_child(ascensorista_btn)
 
 	var almacen_btn := Button.new()
@@ -1226,7 +1237,7 @@ func _build_top_bar() -> Control:
 	# "Cambiar potenciador" (con la opción de comprar más ahí mismo). No
 	# incluye la franja del HUD de arriba, para no robarle el toque al botón
 	# del almacén (🎒).
-	var recolector_tap := _make_tap_zone(func(): _open_role_popup("recolector"))
+	var recolector_tap := _make_tap_zone(func(): _on_role_icon_pressed("recolector", collector_sprite))
 	recolector_tap.anchor_left = 0.0
 	recolector_tap.anchor_right = 1.0
 	recolector_tap.anchor_top = 0.0
@@ -1462,6 +1473,25 @@ func _role_automated_status_text(role_name: String) -> String:
 	if pot == null:
 		return "Automático — sin potenciador instalado"
 	return "Automático — %s" % GameManager.potenciador_label(pot)
+
+
+# Texto de estado de Ascensorista/Recolector que sirve para los dos casos
+# (automático o todavía manual) — a diferencia de _role_automated_status_text,
+# que asumía que siempre ya estaba automatizado. Ese supuesto era falso: el
+# popup de "Cambiar potenciador" (_fill_install_popup) se abre también
+# tocando el ícono del Ascensorista en el HUD, o el Recolector, ANTES de
+# automatizarlos — y ahí terminaba mostrando "Automático — sin potenciador
+# instalado" para un rol que en realidad seguía en modo manual, lo cual hacía
+# parecer que el juego estaba roto (bug real reportado por el usuario).
+func _role_status_text(role_name: String) -> String:
+	var role: Dictionary = GameManager.roles[role_name]
+	if role.get("automated", false):
+		return _role_automated_status_text(role_name)
+	var tap_level: int = int(role.get("tap_level", 0))
+	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
+	if tap_level >= threshold:
+		return "Nivel %d — ¡listo para obtener potenciador! (tocá \"Trabajar\" más abajo, en la pantalla principal)" % tap_level
+	return "Nivel %d/%d — todavía en modo manual (tocá \"Trabajar\" más abajo, en la pantalla principal, o tocá este ícono de nuevo)" % [tap_level, threshold]
 
 
 func _refresh_single_role_panel(role_name: String) -> void:
@@ -2021,6 +2051,42 @@ func _elevator_pass(going_down: bool) -> void:
 
 # Ver comentario en _elevator_pass — pulso visual (no lógico) del envase del
 # HUD para marcar el momento en que el Ascensorista "entrega" arriba de todo.
+# Antes, tocar el ícono del Ascensorista (HUD de arriba) o al Recolector (su
+# sprite, en la mitad de abajo de esa misma franja) abría directo el popup de
+# "Cambiar potenciador" — pensado para cuando YA estaban automatizados. Pero
+# ese mismo ícono es el único acceso visible a esos roles ANTES de
+# automatizarlos para un jugador recién entrando (el otro, el panel "Nivel
+# X/Y — modo manual" más abajo en la pantalla, es fácil de no notar) — y
+# mientras tanto el popup igual se abría, mostrando "Automático — sin
+# potenciador instalado" para un rol que en realidad no hacía nada todavía
+# (bug real reportado por el usuario: "no se puede dar clic... no funciona").
+# Ahora, mientras el rol siga en modo manual, tocar su ícono LO HACE
+# TRABAJAR directamente (mismo efecto que tocar "Trabajar" en el panel de
+# abajo) con el mismo número "+N" flotante que ya usa el Minero, más un
+# pulso visual en el propio ícono — recién al automatizarse pasa a abrir el
+# popup de potenciadores, que ahí sí tiene sentido.
+func _on_role_icon_pressed(role_name: String, visual_node: Control) -> void:
+	if GameManager.roles[role_name].get("automated", false):
+		_open_role_popup(role_name)
+		return
+	var spawn_pos: Vector2 = visual_node.global_position + visual_node.size / 2.0
+	var produced: float = GameManager.tap_role(role_name)
+	_pulse_icon(visual_node)
+	if produced > 0.0:
+		_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+
+
+func _pulse_icon(node: Control) -> void:
+	if not is_instance_valid(node):
+		return
+	node.pivot_offset = node.size / 2.0
+	node.scale = Vector2(1.0, 1.0)
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(node, "scale", Vector2(1.22, 1.22), 0.12)
+	tw.chain().tween_property(node, "scale", Vector2(1.0, 1.0), 0.22)
+
+
 func _pulse_elevator_handoff() -> void:
 	if not is_instance_valid(top_bar_crate_icon):
 		return
@@ -3212,7 +3278,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	# mostrar el texto de "Automático") es ahora el único lugar donde aparece.
 	var status_lbl := Label.new()
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	status_lbl.text = _minero_status_text() if role_name == "minero" else _role_automated_status_text(role_name)
+	status_lbl.text = _minero_status_text() if role_name == "minero" else _role_status_text(role_name)
 	container.add_child(status_lbl)
 
 	container.add_child(HSeparator.new())
