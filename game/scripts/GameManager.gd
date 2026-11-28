@@ -84,6 +84,17 @@ const POTENCIADOR_BUY_COST := 200.0       # placeholder
 const AD_BOOST_MULTIPLIER := 2.0
 const AD_BOOST_DURATION := 30.0 * 60.0    # 30 minutos
 
+# ---------- "Fueguito": mega-boost de fin de juego (todos los Continentes) ----------
+# A pedido del usuario: un segundo boost x2, independiente de "Potenciar"
+# (así que se pueden tener los dos activos a la vez, dando x4), reservado
+# para cuando ya se desbloquearon los 5 Continentes — ver all_continents_
+# unlocked()/activate_mega_boost(). Como current_multiplier() ya se usa en
+# TODA la producción (la mina activa Y el cálculo de ganancia offline
+# pendiente de las demás, ver _offline_rate_per_second_for_mine), este boost
+# termina afectando "todos los continentes" de verdad, sin tocar nada más.
+const MEGA_BOOST_MULTIPLIER := 2.0
+const MEGA_BOOST_DURATION := 30.0 * 60.0  # 30 minutos
+
 # ---------- Bonificación por anuncio ("¡Veta encontrada!") ----------
 # Cada 90 a 120 segundos (al azar, para que no se sienta mecánico) aparece un
 # ícono del Minero tocable en la escena por 7 segundos — si lo tocás a tiempo,
@@ -343,6 +354,9 @@ var buffer_ascensorista: float = 0.0  # material arriba esperando al recolector
 var ad_boost_active: bool = false
 var ad_boost_seconds_left: float = 0.0
 
+var mega_boost_active: bool = false
+var mega_boost_seconds_left: float = 0.0
+
 # Ver "---------- Bonificación por anuncio ----------" más arriba.
 # `ad_bonus_available` = true mientras el ícono está tocable en pantalla ahora
 # mismo; `ad_bonus_minutes` es cuántos minutos de producción vale ESTA
@@ -450,6 +464,7 @@ func _init_active_buffs() -> void:
 
 func _process(delta: float) -> void:
 	_tick_ad_boost(delta)
+	_tick_mega_boost(delta)
 	_tick_ad_bonus(delta)
 	_tick_active_buffs(delta)
 	_decay_manual_combo_if_expired()
@@ -506,6 +521,14 @@ func _tick_ad_boost(delta: float) -> void:
 		ad_boost_seconds_left -= delta
 		if ad_boost_seconds_left <= 0.0:
 			ad_boost_active = false
+			emit_signal("state_changed")
+
+
+func _tick_mega_boost(delta: float) -> void:
+	if mega_boost_active:
+		mega_boost_seconds_left -= delta
+		if mega_boost_seconds_left <= 0.0:
+			mega_boost_active = false
 			emit_signal("state_changed")
 
 
@@ -646,7 +669,10 @@ func collector_capacity_per_second() -> float:
 
 
 func current_multiplier() -> float:
-	return AD_BOOST_MULTIPLIER if ad_boost_active else 1.0
+	var mult: float = AD_BOOST_MULTIPLIER if ad_boost_active else 1.0
+	if mega_boost_active:
+		mult *= MEGA_BOOST_MULTIPLIER
+	return mult
 
 
 # Único punto por donde entra dinero — así `total_money_earned` (base del
@@ -1001,6 +1027,24 @@ func unlock_floor(index: int) -> bool:
 func activate_ad_boost() -> void:
 	ad_boost_active = true
 	ad_boost_seconds_left = AD_BOOST_DURATION
+	emit_signal("state_changed")
+
+
+func all_continents_unlocked() -> bool:
+	for c in range(CONTINENTS.size()):
+		if c >= continents_unlocked.size() or not continents_unlocked[c]:
+			return false
+	return true
+
+
+# El "fueguito" — ver nota junto a MEGA_BOOST_MULTIPLIER más arriba. Es
+# independiente de activate_ad_boost(): si ya estaba "Potenciar" activo,
+# esto SUMA otro x2 encima (current_multiplier() multiplica los dos).
+func activate_mega_boost() -> void:
+	if not all_continents_unlocked():
+		return
+	mega_boost_active = true
+	mega_boost_seconds_left = MEGA_BOOST_DURATION
 	emit_signal("state_changed")
 
 

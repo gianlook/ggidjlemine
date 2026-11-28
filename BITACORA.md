@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 53) — Mapa de Continentes como un mar con islas (scroll libre + zoom) + "Fueguito" (mega-boost de todos los continentes)
+
+**Qué se hizo:**
+El usuario probó la parte 52 y avisó que no era lo que pedía: esa versión mostraba un continente a la vez (con flechas para cambiar), no un mapa scrolleable de verdad. Pedido correcto: "un mapa de fondo que se pueda ver como si fuera el mar, y en el mar se están dividiendo los demás continentes... de tal manera que se ve cómo se dividen los continentes y puedes avanzar hacia ellos, acercarte, alejarte". Se rehizo la pantalla completa:
+
+- Ahora es UN SOLO mapa con los 5 Continentes JUNTOS, dibujados como islas (verdes si ya se descubrió el continente, grises/"en la niebla" si todavía no) separadas por mar — un fondo con degradé azul + "olas" decorativas, generado todo por código. Las islas están conectadas por una ruta punteada que marca el orden de desbloqueo, en zigzag para que haga falta scrollear en los dos ejes (como se pidió) para verlas todas.
+- Dos botones (－ / ＋) acercan y alejan el mapa en 3 niveles de zoom, reescalando todo (islas, minas, mar) en vivo, conservando el punto del mapa que se estaba mirando (no "teletransporta" la vista). *Aclaración honesta: esto es acercar/alejar con botones, no con los dedos (pinch-to-zoom) — este entorno de pruebas no tiene pantalla táctil para probar un gesto así de forma confiable, así que se optó por la versión que se puede verificar de verdad.*
+- Cada isla tiene sus 5 minas en un racimo (igual que antes: miniatura, nombre, "Entrar"/"Bloqueada"/"Jugando", y "Recolectar" si tiene ganancia offline pendiente).
+- Nuevo botón "Fueguito" (ícono de llama nuevo, `fire.svg`) en la barra principal, al lado de "Potenciar": hace lo mismo (ver un anuncio simulado, x2 a la producción, 30 min) pero es un boost SEPARADO que se puede tener activo *a la vez* que "Potenciar" (dando x4 entre los dos), y solo aparece una vez desbloqueados los 5 Continentes — a pedido del usuario ("se puede hacer en todos los continentes, siempre y cuando tengas desbloqueado todos los continentes"). Como el x2 ya se aplica en TODA la producción (la mina activa y el cálculo de ganancia offline pendiente de las demás, desde la parte 51), este botón termina duplicando de verdad la ganancia de todos los continentes a la vez, sin tocar nada más.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (mapa de Continentes reescrito: islas + mar + zoom en vez de la vista de a un continente; nuevo botón `mega_boost_button`/"Fueguito" en la barra principal).
+- `game/scripts/GameManager.gd` (`mega_boost_active`/`mega_boost_seconds_left`, `MEGA_BOOST_MULTIPLIER`/`MEGA_BOOST_DURATION`, `all_continents_unlocked()`, `activate_mega_boost()`, `current_multiplier()` ahora combina Potenciar y Fueguito).
+- `game/assets/icons/fire.svg` (nuevo, ícono del Fueguito).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Corrida local (Godot + Xvfb): capturas confirman las 5 minas de un continente ya NO se superponen (se corrigió el espaciado del racimo: 130px entre filas, más que el alto de un nodo), las islas se ven claramente separadas por mar, y alejar el zoom muestra 2-3 continentes a la vez en pantalla (exactamente el efecto pedido). Acercar/alejar y reclamar ganancia pendiente probados con toques reales (no solo llamando a la función): todo funcionó.
+2. Se verificó también el Fueguito con un cambio de estado real: con los continentes bloqueados, `activate_mega_boost()` no hace nada (`mega_boost_active` se queda en `false`); con los 5 desbloqueados, sí se activa, y junto con Potenciar el multiplicador combinado da x4 (`current_multiplier() == 4`), y el botón se muestra en la barra con el ícono de la llama.
+3. En el juego real: tocar el ícono del globo abre el mapa nuevo — debería poder arrastrarse/scrollearse en cualquier dirección y alejarse con "－" para ver varios continentes a la vez.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+
+---
+
 ## [2026-11-28] Fase 6 (parte 52) — Mapa de Continentes (pantalla con scroll en los dos ejes), reemplaza la lista
 
 **Qué se hizo:**

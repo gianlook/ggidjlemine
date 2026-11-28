@@ -191,6 +191,7 @@ const ICON_GLOBE := preload("res://assets/icons/globe.svg")
 const ICON_PLAY := preload("res://assets/icons/play.svg")
 const ICON_GEAR := preload("res://assets/icons/gear.svg")
 const ICON_TROPHY := preload("res://assets/icons/trophy.svg")
+const ICON_FIRE := preload("res://assets/icons/fire.svg")
 const ICON_CROWN := preload("res://assets/icons/crown.svg")
 const ICON_CHEST := preload("res://assets/icons/chest.svg")
 const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
@@ -314,6 +315,7 @@ var prestige_btn: Button
 var mine_btn: Button
 var ascensorista_btn: Button
 var ad_boost_button: Button
+var mega_boost_button: Button
 var no_ads_badge: Button
 var event_button: Button
 var continents_button: Button
@@ -390,16 +392,17 @@ var fx_layer: Control
 # Capa para el confetti de hitos de Nivel (ver _build_popup_layer()).
 var confetti_layer: Control
 
-# Mapa de Continentes (pantalla completa, reemplaza al viejo popup-lista de
-# "Continentes") — ver _build_continent_map_layer()/_open_continent_map().
-# Va DESPUÉS de popup_layer (se agrega al final en _ready) para quedar por
-# encima de todo, igual que confetti_layer queda por encima de los popups.
+# Mapa de Continentes: "mar" con los 5 Continentes como islas, uno solo
+# ScrollContainer con scroll libre en los dos ejes para todo el mapa (no hay
+# "continente actual" — se ven y se scrollean los 5 juntos) — ver
+# _build_continent_map_layer()/_open_continent_map(). Va DESPUÉS de
+# popup_layer (se agrega al final en _ready) para quedar por encima de todo,
+# igual que confetti_layer queda por encima de los popups.
 var continent_map_layer: Control
 var continent_map_canvas: Control
-var continent_map_title_lbl: Label
-var continent_map_left_btn: Button
-var continent_map_right_btn: Button
-var _continent_map_view_index: int = 0
+var continent_map_zoom_in_btn: Button
+var continent_map_zoom_out_btn: Button
+var _continent_map_zoom_index: int = 1
 
 # Estado del minijuego de memoria (ver MEMORY_GAME_* más arriba). Vive acá,
 # no en GameManager — es una partida de una sesión, no progreso del juego.
@@ -865,6 +868,51 @@ func _build_ui() -> void:
 	ad_boost_button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
 	utility_row.add_child(ad_boost_button)
+
+	# "Fueguito" — mega-boost de fin de juego, igual de destacado que
+	# "Potenciar" pero en tonos fuego (naranja/rojo) para distinguirlo de un
+	# vistazo. Solo aparece una vez desbloqueados los 5 Continentes (ver
+	# GameManager.all_continents_unlocked()) — _refresh_ui()/_refresh_labels()
+	# lo esconde/muestra y actualiza su texto, igual que con ad_boost_button.
+	mega_boost_button = Button.new()
+	mega_boost_button.icon = ICON_FIRE
+	mega_boost_button.text = "Fueguito"
+	mega_boost_button.clip_text = true
+	mega_boost_button.custom_minimum_size = Vector2(126, 50)
+	mega_boost_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mega_boost_button.size_flags_stretch_ratio = 1.5
+	var mega_normal := StyleBoxFlat.new()
+	mega_normal.bg_color = Color(0.886, 0.325, 0.102)
+	mega_normal.corner_radius_top_left = 12
+	mega_normal.corner_radius_top_right = 12
+	mega_normal.corner_radius_bottom_left = 12
+	mega_normal.corner_radius_bottom_right = 12
+	mega_normal.content_margin_left = 8
+	mega_normal.content_margin_right = 8
+	mega_normal.content_margin_top = 10
+	mega_normal.content_margin_bottom = 10
+	mega_normal.border_width_bottom = 3
+	mega_normal.border_color = Color(0.498, 0.165, 0.055)
+	var mega_hover := mega_normal.duplicate()
+	mega_hover.bg_color = Color(0.976, 0.427, 0.157)
+	var mega_pressed := mega_normal.duplicate()
+	mega_pressed.bg_color = Color(0.706, 0.235, 0.067)
+	mega_pressed.border_width_bottom = 0
+	mega_pressed.content_margin_top = 12
+	var mega_disabled := mega_normal.duplicate()
+	mega_disabled.bg_color = Color(0.4, 0.4, 0.4)
+	mega_disabled.border_color = Color(0.498, 0.165, 0.055, 0.4)
+	mega_boost_button.add_theme_stylebox_override("normal", mega_normal)
+	mega_boost_button.add_theme_stylebox_override("hover", mega_hover)
+	mega_boost_button.add_theme_stylebox_override("pressed", mega_pressed)
+	mega_boost_button.add_theme_stylebox_override("focus", mega_normal)
+	mega_boost_button.add_theme_stylebox_override("disabled", mega_disabled)
+	mega_boost_button.add_theme_color_override("font_color", Color(1, 1, 1))
+	mega_boost_button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	mega_boost_button.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	mega_boost_button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
+	mega_boost_button.pressed.connect(func(): GameManager.activate_mega_boost())
+	utility_row.add_child(mega_boost_button)
 
 	# Antes "Evento" era un botón de texto que solo aparecía en la pantalla
 	# principal mientras había un evento corriendo (y no ocupaba lugar el
@@ -1596,6 +1644,19 @@ func _refresh_labels() -> void:
 		ad_boost_button.text = "Potenciar"
 		ad_boost_button.tooltip_text = "Ver anuncio (simulado): x2 ganancia 30 min"
 		ad_boost_button.disabled = false
+
+	# El "fueguito" recién aparece con los 5 Continentes desbloqueados — hasta
+	# entonces ni se muestra (no tiene sentido mostrar un botón que todavía no
+	# se puede usar, y menos explicar por qué en este punto del juego).
+	mega_boost_button.visible = not GameManager.ads_are_removed() and GameManager.all_continents_unlocked()
+	if GameManager.mega_boost_active:
+		mega_boost_button.text = "¡Activo!"
+		mega_boost_button.tooltip_text = "x2 activo (%s restantes) — se suma al de Potenciar" % GameManager.format_seconds(GameManager.mega_boost_seconds_left)
+		mega_boost_button.disabled = true
+	else:
+		mega_boost_button.text = "Fueguito"
+		mega_boost_button.tooltip_text = "Ver anuncio (simulado): x2 ganancia en TODOS los continentes, 30 min"
+		mega_boost_button.disabled = false
 
 	# Con la compra ya hecha no queda nada que ofrecer — se esconde la
 	# insignia en vez de dejarla ahí sin sentido (antes el botón de texto
@@ -3402,39 +3463,55 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		container.add_child(row)
 
 
-# ---------- Mapa de Continentes (pantalla completa, con scroll 2D) ----------
-# Reemplaza al viejo popup-lista de "Continentes": un continente a la vez,
-# con sus 5 minas dibujadas como nodos en un camino en zigzag (como un mapa
-# de niveles) dentro de un ScrollContainer con scroll horizontal Y vertical
-# habilitados — a pedido del usuario ("que al presionarlo se vea un
-# continente y se pueda hacer scroll de arriba-abajo, izquierda a derecha").
-# Flechas arriba cambian de continente sin cerrar la pantalla.
+# ---------- Mapa de Continentes: "mar" con los 5 Continentes como islas ----------
+# A pedido del usuario, reemplaza la primera versión (un continente a la vez
+# con flechas): ahora es UN SOLO mapa con los 5 Continentes juntos, como islas
+# separadas por mar, dentro de un ScrollContainer con scroll libre en los dos
+# ejes — se scrollea arriba/abajo e izquierda/derecha por todo el mapa, no
+# por "ventanas" de a un continente. Dos botones (lupa +/-) acercan o alejan
+# (3 niveles de zoom), reescalando todo el layout — no hay forma confiable de
+# hacer pinch-to-zoom táctil real en este entorno de pruebas (sin pantalla
+# táctil para simularlo), así que el acercar/alejar es con botones.
 
-const CONTINENT_MAP_CANVAS_W := 480.0
-const CONTINENT_MAP_CANVAS_H := 1180.0
-const CONTINENT_MAP_NODE_SIZE := Vector2(150, 170)
-# Posiciones (esquina superior izquierda de cada nodo) para las 5 minas de
-# un continente, de la primera (abajo) a la última (arriba) — en zigzag
-# izquierda/derecha a propósito, así hace falta scrollear en los dos ejes.
-const CONTINENT_MAP_NODE_POS := [
-	Vector2(65, 995),
-	Vector2(265, 785),
-	Vector2(65, 575),
-	Vector2(265, 365),
-	Vector2(165, 135),
+const CONTINENT_MAP_ZOOM_LEVELS := [0.6, 0.8, 1.0]
+const CONTINENT_MAP_BASE_CANVAS_SIZE := Vector2(900, 2400)
+const CONTINENT_MAP_BASE_ISLAND_SIZE := Vector2(280, 410)
+const CONTINENT_MAP_BASE_NODE_SIZE := Vector2(108, 122)
+# Centro de cada isla/continente (de la primera, abajo, a la última, arriba)
+# en zigzag — a propósito, así hace falta scrollear en los dos ejes para ver
+# las 5. Espaciadas 450px (> que el alto de una isla) para que no se toquen
+# entre sí.
+const CONTINENT_MAP_BASE_CONTINENT_POS := [
+	Vector2(250, 2050),
+	Vector2(650, 1600),
+	Vector2(250, 1150),
+	Vector2(650, 700),
+	Vector2(250, 250),
+]
+# Posiciones (relativas al centro de la isla) de las 5 minas de un
+# continente, en 3 filas (2+2+1) espaciadas 130px (> que el alto de un nodo,
+# 122px) para que no se superpongan entre sí.
+const CONTINENT_MAP_BASE_NODE_OFFSETS := [
+	Vector2(-70, 130),
+	Vector2(70, 130),
+	Vector2(-70, 0),
+	Vector2(70, 0),
+	Vector2(0, -130),
+]
+# Posiciones fijas (fracción 0..1 del canvas) de las "olas" decorativas del
+# mar de fondo — fijas (no al azar) para que no salten de lugar cada vez que
+# se reconstruye el mapa (zoom, reclamar, etc.).
+const CONTINENT_MAP_WAVE_FRACTIONS := [
+	Vector2(0.15, 0.08), Vector2(0.55, 0.05), Vector2(0.85, 0.14),
+	Vector2(0.25, 0.28), Vector2(0.75, 0.32), Vector2(0.10, 0.42),
+	Vector2(0.60, 0.46), Vector2(0.90, 0.52), Vector2(0.30, 0.60),
+	Vector2(0.70, 0.66), Vector2(0.15, 0.78), Vector2(0.55, 0.82),
+	Vector2(0.85, 0.88), Vector2(0.35, 0.94),
 ]
 
 
-func _continent_index_for_mine(mine_index: int) -> int:
-	for c in range(GameManager.CONTINENTS.size()):
-		if GameManager.CONTINENTS[c]["mine_indices"].has(mine_index):
-			return c
-	return 0
-
-
 func _open_continent_map() -> void:
-	_continent_map_view_index = _continent_index_for_mine(GameManager.current_mine)
-	_refresh_continent_map()
+	_refresh_continent_map(true)
 	continent_map_layer.visible = true
 
 
@@ -3451,7 +3528,7 @@ func _build_continent_map_layer() -> void:
 
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.067, 0.055, 0.047, 0.985)
+	bg.color = Color(0.043, 0.067, 0.09, 0.99)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	continent_map_layer.add_child(bg)
 
@@ -3470,27 +3547,29 @@ func _build_continent_map_layer() -> void:
 	header_margin.add_child(header)
 	root_vbox.add_child(header_margin)
 
-	continent_map_left_btn = Button.new()
-	continent_map_left_btn.text = "◀"
-	continent_map_left_btn.pressed.connect(func():
-		_continent_map_view_index = max(0, _continent_map_view_index - 1)
+	var title_lbl := Label.new()
+	title_lbl.text = "Mapa de Continentes"
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.add_theme_font_size_override("font_size", 18)
+	header.add_child(title_lbl)
+
+	continent_map_zoom_out_btn = Button.new()
+	continent_map_zoom_out_btn.text = "－"
+	continent_map_zoom_out_btn.tooltip_text = "Alejar"
+	continent_map_zoom_out_btn.pressed.connect(func():
+		_continent_map_zoom_index = max(0, _continent_map_zoom_index - 1)
 		_refresh_continent_map()
 	)
-	header.add_child(continent_map_left_btn)
+	header.add_child(continent_map_zoom_out_btn)
 
-	continent_map_title_lbl = Label.new()
-	continent_map_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	continent_map_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	continent_map_title_lbl.add_theme_font_size_override("font_size", 18)
-	header.add_child(continent_map_title_lbl)
-
-	continent_map_right_btn = Button.new()
-	continent_map_right_btn.text = "▶"
-	continent_map_right_btn.pressed.connect(func():
-		_continent_map_view_index = min(GameManager.CONTINENTS.size() - 1, _continent_map_view_index + 1)
+	continent_map_zoom_in_btn = Button.new()
+	continent_map_zoom_in_btn.text = "＋"
+	continent_map_zoom_in_btn.tooltip_text = "Acercar"
+	continent_map_zoom_in_btn.pressed.connect(func():
+		_continent_map_zoom_index = min(CONTINENT_MAP_ZOOM_LEVELS.size() - 1, _continent_map_zoom_index + 1)
 		_refresh_continent_map()
 	)
-	header.add_child(continent_map_right_btn)
+	header.add_child(continent_map_zoom_in_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "Cerrar"
@@ -3502,52 +3581,154 @@ func _build_continent_map_layer() -> void:
 	map_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	map_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	# Arranca centrado horizontalmente y mirando la parte de ABAJO del
-	# camino (donde está la primera mina) — se ajusta la cámara de scroll
-	# después de construir el canvas, ver _refresh_continent_map().
 	root_vbox.add_child(map_scroll)
 
 	continent_map_canvas = Control.new()
 	continent_map_canvas.name = "ContinentMapCanvas"
-	continent_map_canvas.custom_minimum_size = Vector2(CONTINENT_MAP_CANVAS_W, CONTINENT_MAP_CANVAS_H)
 	map_scroll.add_child(continent_map_canvas)
 
 
-func _refresh_continent_map() -> void:
+# focus_active_mine = true la primera vez que se abre el mapa (centra en la
+# mina que se está jugando); false en cualquier otro refresco (cambiar de
+# zoom, reclamar una ganancia pendiente) — ahí se mantiene el mismo punto
+# del mar que el jugador ya estaba mirando, para no "teletransportarlo".
+func _refresh_continent_map(focus_active_mine: bool = false) -> void:
+	var scroll: ScrollContainer = continent_map_canvas.get_parent()
+	var old_canvas_size: Vector2 = continent_map_canvas.size
+	var old_center_frac := Vector2(0.5, 0.5)
+	if not focus_active_mine and old_canvas_size.x > 0.0 and old_canvas_size.y > 0.0:
+		old_center_frac = (Vector2(scroll.scroll_horizontal, scroll.scroll_vertical) + scroll.size / 2.0) / old_canvas_size
+
 	for child in continent_map_canvas.get_children():
 		child.queue_free()
 
-	var c := _continent_map_view_index
+	var zoom: float = CONTINENT_MAP_ZOOM_LEVELS[_continent_map_zoom_index]
+	continent_map_zoom_out_btn.disabled = _continent_map_zoom_index <= 0
+	continent_map_zoom_in_btn.disabled = _continent_map_zoom_index >= CONTINENT_MAP_ZOOM_LEVELS.size() - 1
+
+	var canvas_size: Vector2 = CONTINENT_MAP_BASE_CANVAS_SIZE * zoom
+	continent_map_canvas.custom_minimum_size = canvas_size
+
+	# El mar de fondo: un degradé azul + unas "olas" circulares translúcidas,
+	# todo generado por código (sin archivos nuevos) — se agrega primero para
+	# quedar dibujado detrás de todo lo demás.
+	var sea := TextureRect.new()
+	var sea_gradient := Gradient.new()
+	sea_gradient.colors = PackedColorArray([
+		Color(0.055, 0.149, 0.235),
+		Color(0.090, 0.247, 0.361),
+		Color(0.055, 0.149, 0.235),
+	])
+	var sea_tex := GradientTexture2D.new()
+	sea_tex.gradient = sea_gradient
+	sea_tex.fill = GradientTexture2D.FILL_LINEAR
+	sea_tex.fill_from = Vector2(0.5, 0.0)
+	sea_tex.fill_to = Vector2(0.5, 1.0)
+	sea_tex.width = max(1, int(canvas_size.x))
+	sea_tex.height = max(1, int(canvas_size.y))
+	sea.texture = sea_tex
+	sea.custom_minimum_size = canvas_size
+	sea.size = canvas_size
+	continent_map_canvas.add_child(sea)
+
+	for frac in CONTINENT_MAP_WAVE_FRACTIONS:
+		var wave := Panel.new()
+		var wave_size: float = randf_range(34.0, 60.0) * zoom
+		var wave_sb := StyleBoxFlat.new()
+		wave_sb.bg_color = Color(0.6, 0.78, 0.85, 0.10)
+		wave_sb.corner_radius_top_left = int(wave_size / 2.0)
+		wave_sb.corner_radius_top_right = int(wave_size / 2.0)
+		wave_sb.corner_radius_bottom_left = int(wave_size / 2.0)
+		wave_sb.corner_radius_bottom_right = int(wave_size / 2.0)
+		wave.add_theme_stylebox_override("panel", wave_sb)
+		wave.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wave.size = Vector2(wave_size, wave_size)
+		wave.position = (frac as Vector2) * canvas_size - wave.size / 2.0
+		continent_map_canvas.add_child(wave)
+
+	# Ruta marítima punteada entre continentes consecutivos — decorativa,
+	# para que se note el orden en que se van desbloqueando.
+	for c in range(GameManager.CONTINENTS.size() - 1):
+		var pa: Vector2 = CONTINENT_MAP_BASE_CONTINENT_POS[c] * zoom
+		var pb: Vector2 = CONTINENT_MAP_BASE_CONTINENT_POS[c + 1] * zoom
+		var route := Line2D.new()
+		route.add_point(pa)
+		route.add_point(pb)
+		route.width = 5.0 * zoom
+		route.default_color = Color(0.85, 0.82, 0.6, 0.35)
+		continent_map_canvas.add_child(route)
+
+	for c in range(GameManager.CONTINENTS.size()):
+		_build_continent_island(c, zoom)
+
+	await get_tree().process_frame
+	if focus_active_mine:
+		var c: int = _continent_index_for_mine(GameManager.current_mine)
+		var i: int = GameManager.CONTINENTS[c]["mine_indices"].find(GameManager.current_mine)
+		if i < 0:
+			i = 0
+		var focus_pos: Vector2 = (CONTINENT_MAP_BASE_CONTINENT_POS[c] + CONTINENT_MAP_BASE_NODE_OFFSETS[i]) * zoom
+		scroll.scroll_horizontal = int(max(0.0, focus_pos.x - scroll.size.x / 2.0))
+		scroll.scroll_vertical = int(max(0.0, focus_pos.y - scroll.size.y / 2.0))
+	else:
+		var target: Vector2 = old_center_frac * canvas_size - scroll.size / 2.0
+		scroll.scroll_horizontal = int(clamp(target.x, 0.0, max(0.0, canvas_size.x - scroll.size.x)))
+		scroll.scroll_vertical = int(clamp(target.y, 0.0, max(0.0, canvas_size.y - scroll.size.y)))
+
+
+func _continent_index_for_mine(mine_index: int) -> int:
+	for c in range(GameManager.CONTINENTS.size()):
+		if GameManager.CONTINENTS[c]["mine_indices"].has(mine_index):
+			return c
+	return 0
+
+
+# Dibuja una isla completa: el "bulto" de tierra, el nombre del continente,
+# sus 5 minas en racimo, y — si corresponde — el acceso al minijuego que
+# desbloquea el continente siguiente.
+func _build_continent_island(c: int, zoom: float) -> void:
 	var continent: Dictionary = GameManager.CONTINENTS[c]
-	continent_map_title_lbl.text = String(continent["name"])
-	continent_map_left_btn.disabled = c <= 0
-	continent_map_right_btn.disabled = c >= GameManager.CONTINENTS.size() - 1
-
 	var mine_indices: Array = continent["mine_indices"]
+	var center: Vector2 = CONTINENT_MAP_BASE_CONTINENT_POS[c] * zoom
+	var is_unlocked: bool = c < GameManager.continents_unlocked.size() and GameManager.continents_unlocked[c]
 
-	# Línea punteada (varios segmentos cortos) conectando los centros de los
-	# nodos consecutivos — puramente decorativo, para que se note que es un
-	# "camino", no solo íconos sueltos. Se agrega ANTES de los nodos para
-	# quedar dibujada por detrás.
-	for i in range(mine_indices.size() - 1):
-		var center_a: Vector2 = CONTINENT_MAP_NODE_POS[i] + CONTINENT_MAP_NODE_SIZE / 2.0
-		var center_b: Vector2 = CONTINENT_MAP_NODE_POS[i + 1] + CONTINENT_MAP_NODE_SIZE / 2.0
-		var line := Line2D.new()
-		line.add_point(center_a)
-		line.add_point(center_b)
-		line.width = 4.0
-		line.default_color = Color(0.45, 0.38, 0.30, 0.55)
-		continent_map_canvas.add_child(line)
+	var island_size: Vector2 = CONTINENT_MAP_BASE_ISLAND_SIZE * zoom
+	var island := Panel.new()
+	var island_sb := StyleBoxFlat.new()
+	# Continentes todavía no alcanzados: una isla "en la niebla", apenas
+	# visible — se nota que está ahí (y en qué orden viene) sin spoilear sus
+	# colores reales hasta desbloquearla.
+	island_sb.bg_color = Color(0.49, 0.42, 0.29, 0.85) if is_unlocked else Color(0.3, 0.31, 0.33, 0.5)
+	island_sb.corner_radius_top_left = int(island_size.x * 0.4)
+	island_sb.corner_radius_top_right = int(island_size.x * 0.4)
+	island_sb.corner_radius_bottom_left = int(island_size.x * 0.4)
+	island_sb.corner_radius_bottom_right = int(island_size.x * 0.4)
+	island_sb.border_width_left = 3
+	island_sb.border_width_right = 3
+	island_sb.border_width_top = 3
+	island_sb.border_width_bottom = 3
+	island_sb.border_color = Color(0.3, 0.6, 0.35, 0.8) if is_unlocked else Color(0.2, 0.2, 0.22, 0.6)
+	island.add_theme_stylebox_override("panel", island_sb)
+	island.size = island_size
+	island.position = center - island_size / 2.0
+	continent_map_canvas.add_child(island)
+
+	var name_lbl := Label.new()
+	name_lbl.text = String(continent["name"])
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.add_theme_font_size_override("font_size", int(16 * zoom))
+	if not is_unlocked:
+		name_lbl.modulate = Color(1, 1, 1, 0.55)
+	var name_w: float = island_size.x
+	name_lbl.custom_minimum_size = Vector2(name_w, 0)
+	name_lbl.position = center + Vector2(-name_w / 2.0, -island_size.y / 2.0 - 26.0 * zoom)
+	continent_map_canvas.add_child(name_lbl)
 
 	for i in range(mine_indices.size()):
 		var mine_index: int = mine_indices[i]
-		var pos: Vector2 = CONTINENT_MAP_NODE_POS[i] if i < CONTINENT_MAP_NODE_POS.size() else CONTINENT_MAP_NODE_POS[CONTINENT_MAP_NODE_POS.size() - 1]
-		continent_map_canvas.add_child(_build_mine_map_node(mine_index, pos))
+		var offset: Vector2 = CONTINENT_MAP_BASE_NODE_OFFSETS[i] * zoom
+		continent_map_canvas.add_child(_build_mine_map_node(mine_index, center + offset, zoom))
 
-	# Una vez desbloqueadas todas las minas del continente, si hay un
-	# continente siguiente Y todavía no se desbloqueó (GameManager.
-	# continents_unlocked), se muestra el acceso al minijuego que lo
-	# desbloquea, justo arriba del último nodo del camino.
 	var continent_completed := true
 	for mine_index in mine_indices:
 		if not GameManager.can_switch_to_mine(mine_index):
@@ -3560,13 +3741,15 @@ func _refresh_continent_map() -> void:
 	if continent_completed and next_continent_locked:
 		var minigame_box := VBoxContainer.new()
 		minigame_box.add_theme_constant_override("separation", 6)
-		minigame_box.position = Vector2(55, 20)
-		minigame_box.custom_minimum_size = Vector2(CONTINENT_MAP_CANVAS_W - 110, 0)
+		var box_w: float = island_size.x * 0.9
+		minigame_box.custom_minimum_size = Vector2(box_w, 0)
+		minigame_box.position = center + Vector2(-box_w / 2.0, island_size.y / 2.0 + 14.0 * zoom)
 
 		var minigame_lbl := Label.new()
 		minigame_lbl.text = "¡Completaste las %d minas! Jugá el minijuego para desbloquear el siguiente continente." % mine_indices.size()
 		minigame_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		minigame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		minigame_lbl.add_theme_font_size_override("font_size", max(10, int(13 * zoom)))
 		minigame_box.add_child(minigame_lbl)
 
 		var minigame_btn := Button.new()
@@ -3580,42 +3763,31 @@ func _refresh_continent_map() -> void:
 
 		continent_map_canvas.add_child(minigame_box)
 
-	# Centra la vista de scroll en el nodo de la mina activa si pertenece a
-	# este continente, o en la primera mina en caso contrario — así el
-	# jugador no tiene que buscarla a tientas la primera vez que abre el mapa.
-	await get_tree().process_frame
-	var focus_i: int = mine_indices.find(GameManager.current_mine)
-	if focus_i < 0:
-		focus_i = 0
-	var focus_pos: Vector2 = CONTINENT_MAP_NODE_POS[focus_i] if focus_i < CONTINENT_MAP_NODE_POS.size() else CONTINENT_MAP_NODE_POS[0]
-	var scroll: ScrollContainer = continent_map_canvas.get_parent()
-	scroll.scroll_horizontal = int(max(0.0, focus_pos.x + CONTINENT_MAP_NODE_SIZE.x / 2.0 - scroll.size.x / 2.0))
-	scroll.scroll_vertical = int(max(0.0, focus_pos.y + CONTINENT_MAP_NODE_SIZE.y / 2.0 - scroll.size.y / 2.0))
-
 
 # Un nodo del mapa: miniatura de la mina + nombre + estado (activa/entrar/
 # bloqueada) + si tiene ganancia offline pendiente (GameManager.
 # pending_mine_offline_earnings), un botón aparte para reclamarla.
-func _build_mine_map_node(mine_index: int, pos: Vector2) -> Control:
+func _build_mine_map_node(mine_index: int, center: Vector2, zoom: float) -> Control:
 	var mine: Dictionary = GameManager.MINES[mine_index]
 	var is_active: bool = mine_index == GameManager.current_mine
 	var is_unlocked: bool = GameManager.can_switch_to_mine(mine_index)
+	var node_size: Vector2 = CONTINENT_MAP_BASE_NODE_SIZE * zoom
 
 	var node := PanelContainer.new()
-	node.position = pos
-	node.custom_minimum_size = CONTINENT_MAP_NODE_SIZE
-	node.size = CONTINENT_MAP_NODE_SIZE
+	node.position = center - node_size / 2.0
+	node.custom_minimum_size = node_size
+	node.size = node_size
 
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.106, 0.09, 0.075, 0.98) if is_unlocked else Color(0.08, 0.07, 0.06, 0.9)
-	sb.corner_radius_top_left = 14
-	sb.corner_radius_top_right = 14
-	sb.corner_radius_bottom_left = 14
-	sb.corner_radius_bottom_right = 14
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
+	sb.corner_radius_top_left = 12
+	sb.corner_radius_top_right = 12
+	sb.corner_radius_bottom_left = 12
+	sb.corner_radius_bottom_right = 12
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
 	sb.border_width_left = 3
 	sb.border_width_right = 3
 	sb.border_width_top = 3
@@ -3624,7 +3796,7 @@ func _build_mine_map_node(mine_index: int, pos: Vector2) -> Control:
 	node.add_theme_stylebox_override("panel", sb)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.add_theme_constant_override("separation", 2)
 	node.add_child(vbox)
 
 	var palette: Dictionary = MINE_PALETTES.get(mine["id"], {})
@@ -3632,7 +3804,7 @@ func _build_mine_map_node(mine_index: int, pos: Vector2) -> Control:
 		var tex := TextureRect.new()
 		tex.texture = palette["floor_empty"]
 		tex.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-		tex.custom_minimum_size = Vector2(0, 54)
+		tex.custom_minimum_size = Vector2(0, 32 * zoom)
 		tex.modulate = Color(1, 1, 1, 1) if is_unlocked else Color(1, 1, 1, 0.35)
 		vbox.add_child(tex)
 
@@ -3640,13 +3812,14 @@ func _build_mine_map_node(mine_index: int, pos: Vector2) -> Control:
 	name_lbl.text = String(mine["name"])
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 13)
+	name_lbl.add_theme_font_size_override("font_size", max(9, int(11 * zoom)))
 	if not is_unlocked:
 		name_lbl.modulate = Color(1, 1, 1, 0.5)
 	vbox.add_child(name_lbl)
 
 	var idx: int = mine_index
 	var action_btn := Button.new()
+	action_btn.add_theme_font_size_override("font_size", max(9, int(12 * zoom)))
 	if is_active:
 		action_btn.text = "Jugando"
 		action_btn.disabled = true
@@ -3668,8 +3841,9 @@ func _build_mine_map_node(mine_index: int, pos: Vector2) -> Control:
 	var pending: float = GameManager.mine_offline_earnings_pending(mine_index)
 	if pending > 0.0:
 		var claim_btn := Button.new()
-		claim_btn.text = "Recolectar\n+%s" % GameManager.format_number(pending)
+		claim_btn.text = "+%s" % GameManager.format_number(pending)
 		claim_btn.icon = ICON_MONEY
+		claim_btn.add_theme_font_size_override("font_size", max(9, int(12 * zoom)))
 		var claim_sb := StyleBoxFlat.new()
 		claim_sb.bg_color = Color(0.2, 0.55, 0.26)
 		claim_sb.corner_radius_top_left = 8
