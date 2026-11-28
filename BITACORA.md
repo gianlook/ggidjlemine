@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 51) — Ganancia offline reclamable por mina (no solo la mina activa)
+
+**Qué se hizo:**
+Segunda parte del pedido "Avanza con todo": hasta ahora, cuando el jugador volvía después de estar desconectado, solo se le acreditaba (sola, sin hacer nada) la ganancia de la mina ACTIVA — si estaba 100% automatizada. Las otras minas ya desbloqueadas, aunque también estuvieran 100% automatizadas, no producían nada mientras no fueran la mina activa.
+
+Ahora, al volver a abrir el juego, además de acreditar la mina activa (igual que antes), se calcula cuánto habría producido cada UNA de las OTRAS minas desbloqueadas que esté 100% automatizada (según el estado que tenía guardado la última vez que se jugó en ella), respetando el mismo "cuello de botella" Minero→Ascensorista→Recolector que ya se usa para la mina activa. Ese monto queda "pendiente" por mina (no se acredita solo) — el jugador lo reclama a mano con un toque. Por ahora ese toque ya funciona a nivel de datos (`GameManager.claim_mine_offline_earnings(mine_index)`); falta la parte visual para que el jugador lo vea y lo toque, que es la tercera entrega pendiente (mapa de Continentes).
+
+Se armaron funciones nuevas y separadas de las que ya calculaban la ganancia de la mina activa (en vez de agregarles parámetros) para no arriesgar ningún cambio en algo ya probado: `_offline_rate_per_second_for_mine()`, `_potenciador_installed_mult()`, `_speed_and_effect_multiplier_for_mine()`, `_compute_pending_mine_offline_earnings()`, `mine_offline_earnings_pending()`, `claim_mine_offline_earnings()`. Lo pendiente se guarda en `pending_mine_offline_earnings` (por mina, se persiste en el archivo de guardado) y sobrevive aunque el jugador no lo reclame enseguida — se sigue sumando cada vez que vuelve a abrir el juego, hasta que lo reclama.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`pending_mine_offline_earnings`, las 6 funciones nuevas, `_apply_offline_earnings()` ahora también llama a `_compute_pending_mine_offline_earnings()`, persistencia en `save_game()`/`load_game()`, limpieza en `reset_progress()`).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Corrida local (Godot + Xvfb) con un test numérico directo: se simuló la mina 1 (Cobre) desbloqueada y 100% automatizada, con un piso de producción 2.0 → tasa calculada `2.3`/seg (coincide con la cuenta a mano: producción × velocidad de esa mina ×1.15, por debajo del cuello de botella de Ascensorista/Recolector). Con 3600s "offline" simulados: pendiente = `8280` (2.3 × 3600, exacto). Al reclamar: se acredita el dinero y el pendiente de esa mina queda en `0`; reclamar una segunda vez sin nueva ganancia devuelve `0` (no duplica). La mina activa (sin automatizar en el test) no se vio afectada por este cálculo, como corresponde.
+2. En el juego real: dejar una mina secundaria 100% automatizada, cambiar a otra mina y cerrar el juego un rato; al volver, esa mina secundaria debería tener ganancia pendiente (se podrá ver/reclamar una vez lista la pantalla de Continentes).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Todavía falta la tercera y última entrega: el mapa visual de Continentes (scroll en los dos ejes, reemplazando la lista de minas actual), que es donde el jugador va a ver y tocar "Recolectar" sobre las minas con ganancia pendiente. Sigue en la próxima entrada. También pendiente (no se tocó en esta parte): verificar en GitHub Actions que el build de la parte 50 (commit `f3f1fec`, 25 minas) desplegó bien.
+
+---
+
 ## [2026-11-28] Fase 6 (parte 50) — 25 minas (5 continentes × 5): completado el Continente 2 y sumados los Continentes 3, 4 y 5
 
 **Qué se hizo:**

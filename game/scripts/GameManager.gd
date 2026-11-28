@@ -393,6 +393,11 @@ var active_skin: String = ""
 var last_offline_earnings: float = 0.0
 var last_offline_seconds: float = 0.0
 
+# Ganancia offline pendiente de reclamar, por mina (clave = str(mine_index),
+# nunca incluye la mina activa) — se reclama a mano desde el mapa de
+# Continentes, por eso SÍ se guarda en el archivo (ver save_game()/load_game()).
+var pending_mine_offline_earnings: Dictionary = {}
+
 var _autosave_accum: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -1275,6 +1280,7 @@ func reset_progress() -> void:
 	for i in range(MINES.size()):
 		mine_states.append(null)
 	_load_mine_state(current_mine)
+	pending_mine_offline_earnings = {}
 	_init_active_buffs()
 	emit_signal("state_changed")
 
@@ -1561,6 +1567,7 @@ func save_game() -> void:
 		"daily_missions_cycle_start": daily_missions_cycle_start,
 		"daily_mission_progress": daily_mission_progress,
 		"daily_mission_claimed": daily_mission_claimed,
+		"pending_mine_offline_earnings": pending_mine_offline_earnings,
 		"last_save_time": Time.get_unix_time_from_system(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -1609,6 +1616,9 @@ func load_game() -> void:
 	if typeof(saved_mission_claimed) == TYPE_DICTIONARY:
 		for key in daily_mission_claimed.keys():
 			daily_mission_claimed[key] = bool(saved_mission_claimed.get(key, false))
+	var saved_pending_offline = parsed.get("pending_mine_offline_earnings", {})
+	if typeof(saved_pending_offline) == TYPE_DICTIONARY:
+		pending_mine_offline_earnings = saved_pending_offline.duplicate(true)
 
 	if parsed.has("mine_states"):
 		# Guardado nuevo (multi-mina).
@@ -1639,6 +1649,96 @@ func load_game() -> void:
 	_apply_offline_earnings(parsed.get("last_save_time", 0.0))
 
 
+# ---------- Ganancia offline de las minas NO activas ----------
+# Todo lo de abajo es una versión "parametrizada" (recibe mine_index/floors/
+# roles en vez de leer las variables en vivo current_mine/floors/roles) de
+# _speed_and_effect_multiplier()/floor_installed_multiplier()/
+# role_installed_multiplier()/is_fully_automatic()/estimated_rate_per_second()
+# de más arriba — se duplica la lógica a propósito en vez de agregarle
+# parámetros a esas funciones, para no arriesgar ningún cambio en el cálculo
+# ya probado de la mina activa.
+
+func _speed_and_effect_multiplier_for_mine(role_name: String, mine_index: int) -> float:
+	var mine_speed: float = 1.0
+	if mine_index >= 0 and mine_index < MINES.size():
+		mine_speed = MINES[mine_index].get("speed", 1.0)
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * mine_speed * premium_production_multiplier()
+
+
+# Mismo cálculo que floor_installed_multiplier()/role_installed_multiplier(),
+# pero recibe el Dictionary (piso o rol) directo — sirve para los dos casos.
+func _potenciador_installed_mult(d: Dictionary) -> float:
+	var pot = d.get("potenciador")
+	if pot == null or typeof(pot) != TYPE_DICTIONARY or pot.get("type") != "efecto":
+		return 1.0
+	var table: Dictionary = POTENCIADOR_LEVELS[int(pot["level"])]
+	return 1.0 + table["pct"] / 100.0
+
+
+# Igual que estimated_rate_per_second(), pero para una mina guardada (no la
+# activa): recibe su array de pisos y su Dictionary de roles tal como quedó
+# en mine_states[mine_index].
+func _offline_rate_per_second_for_mine(floors_arr: Array, roles_dict: Dictionary, mine_index: int) -> float:
+	for f in floors_arr:
+		if f["unlocked"] and not f.get("automated", false):
+			return 0.0
+	if not (roles_dict.has("ascensorista") and roles_dict["ascensorista"].get("automated", false)):
+		return 0.0
+	if not (roles_dict.has("recolector") and roles_dict["recolector"].get("automated", false)):
+		return 0.0
+
+	var miner_total := 0.0
+	for f in floors_arr:
+		if f["unlocked"] and f.get("automated", false):
+			miner_total += floor_effective_production(f) * _potenciador_installed_mult(f)
+	miner_total *= _speed_and_effect_multiplier_for_mine("minero", mine_index)
+
+	var elevator_rate: float = ELEVATOR_BASE_CAPACITY * _potenciador_installed_mult(roles_dict["ascensorista"]) * _speed_and_effect_multiplier_for_mine("ascensorista", mine_index)
+	var collector_rate: float = COLLECTOR_BASE_CAPACITY * _potenciador_installed_mult(roles_dict["recolector"]) * _speed_and_effect_multiplier_for_mine("recolector", mine_index)
+
+	return min(miner_total, min(elevator_rate, collector_rate)) * current_multiplier()
+
+
+# Suma, a pending_mine_offline_earnings, lo que cada mina desbloqueada (que
+# no sea la activa) produjo durante `elapsed` segundos offline — queda ahí
+# hasta que el jugador la reclame a mano (ver claim_mine_offline_earnings()).
+func _compute_pending_mine_offline_earnings(elapsed: float) -> void:
+	for i in range(MINES.size()):
+		if i == current_mine:
+			continue
+		if i >= mine_states.size() or i >= mines_unlocked.size() or not mines_unlocked[i]:
+			continue
+		var st = mine_states[i]
+		if typeof(st) != TYPE_DICTIONARY:
+			continue
+		var floors_arr: Array = st.get("floors", [])
+		var roles_dict: Dictionary = st.get("roles", {})
+		var rate := _offline_rate_per_second_for_mine(floors_arr, roles_dict, i)
+		if rate <= 0.0:
+			continue
+		var key := str(i)
+		var prev: float = pending_mine_offline_earnings.get(key, 0.0)
+		pending_mine_offline_earnings[key] = prev + rate * elapsed
+
+
+# Cuánto tiene pendiente de reclamar una mina (0.0 si no hay nada).
+func mine_offline_earnings_pending(mine_index: int) -> float:
+	return pending_mine_offline_earnings.get(str(mine_index), 0.0)
+
+
+# El jugador reclama, a mano, la ganancia offline pendiente de una mina
+# desbloqueada que no es la activa — usado desde el mapa de Continentes.
+# Devuelve cuánto se acreditó (0.0 si no había nada pendiente).
+func claim_mine_offline_earnings(mine_index: int) -> float:
+	var key := str(mine_index)
+	var amount: float = pending_mine_offline_earnings.get(key, 0.0)
+	pending_mine_offline_earnings.erase(key)
+	if amount > 0.0:
+		_add_money(amount)
+		emit_signal("state_changed")
+	return amount
+
+
 # Calcula cuánto tiempo pasó desde el último guardado y lo cobra de una sola
 # vez, como si el juego hubiera estado corriendo solo (respeta el mismo
 # "cuello de botella" que ya limita la producción en vivo). Primero descuenta
@@ -1662,6 +1762,13 @@ func _apply_offline_earnings(last_save_time: float) -> void:
 			if buff["seconds_left"] <= 0.0:
 				buff["active"] = false
 				buff["seconds_left"] = 0.0
+
+	# Las DEMÁS minas desbloqueadas (no la activa) no se acreditan solas —
+	# quedan pendientes de reclamar a mano (ver claim_mine_offline_earnings(),
+	# el mapa de Continentes en Main.gd). Se calcula ANTES del "return"
+	# siguiente a propósito: que la mina activa no esté 100% automatizada no
+	# tiene nada que ver con el estado de las demás.
+	_compute_pending_mine_offline_earnings(elapsed)
 
 	if not is_fully_automatic():
 		return
