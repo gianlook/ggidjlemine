@@ -188,6 +188,20 @@ const COAL_CHIP_COLORS := [
 	Color(0.95, 0.65, 0.25),
 ]
 
+# Confetti al llegar a un hito de Nivel de piso (ver FLOOR_LEVEL_MILESTONES/
+# _spawn_confetti(), llamado desde el botón "Subir nivel" del popup de Nivel).
+const CONFETTI_COLORS := [
+	Color(1.0, 0.84, 0.2),
+	Color(0.3, 0.76, 1.0),
+	Color(1.0, 0.42, 0.42),
+	Color(0.56, 0.93, 0.56),
+	Color(0.78, 0.56, 1.0),
+]
+# Mismos umbrales que GameManager.floor_miner_count() — ya eran "el momento
+# en que se nota que este piso subió de verdad" (aparece un Minero más), así
+# que el confetti refuerza esa misma sensación en vez de inventar otra escala.
+const FLOOR_LEVEL_MILESTONES := [10, 25, 50, 100, 200]
+
 # Antes 74x81 (fijo) — con ROW_HEIGHT reducido de 210 a 160 (ver más arriba)
 # ese tamaño ya no era proporcional a la fila. Achicado a la misma escala
 # (160/210 ≈ 0.76). También se usa como tamaño para cada Minero adicional
@@ -287,6 +301,9 @@ var _current_popup_open: Callable = Callable()
 
 # Capa para los números "+N" flotantes al tocar (ver _build_fx_layer()).
 var fx_layer: Control
+
+# Capa para el confetti de hitos de Nivel (ver _build_popup_layer()).
+var confetti_layer: Control
 
 # Estado del minijuego de memoria (ver MEMORY_GAME_* más arriba). Vive acá,
 # no en GameManager — es una partida de una sesión, no progreso del juego.
@@ -1033,11 +1050,30 @@ func _build_fx_layer() -> void:
 
 
 # pos: posición GLOBAL (no relativa a ningún contenedor) donde se tocó.
-func _spawn_floating_text(pos: Vector2, text: String) -> void:
+# value: monto producido, SOLO cuando "text" es un número de producción real
+# (no para "vendido", logros, etc.) — con eso, un toque que produce un monto
+# grande (varios escalones de mil) se ve más grande y de otro color que uno
+# chico, en vez de que todos los "+N" se vean exactamente igual sin importar
+# cuánto produjeron. -1.0 (el valor por defecto) deja el estilo de siempre.
+func _spawn_floating_text(pos: Vector2, text: String, value: float = -1.0) -> void:
 	var lbl := Label.new()
 	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 16)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	var font_size := 16
+	var color := Color(1.0, 0.812, 0.510)
+	if value >= 0.0:
+		match GameManager.number_magnitude(value):
+			2, 3:
+				color = Color(0.56, 0.93, 0.56)
+				font_size = 18
+			4, 5, 6, 7:
+				color = Color(0.46, 0.78, 1.0)
+				font_size = 20
+			_:
+				if GameManager.number_magnitude(value) >= 8:
+					color = Color(0.85, 0.56, 1.0)
+					font_size = 22
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", color)
 	fx_layer.add_child(lbl)
 	lbl.global_position = pos + Vector2(-14, -10)
 
@@ -1070,6 +1106,36 @@ func _spawn_coal_chips(pos: Vector2) -> void:
 		tween.tween_property(chip, "position", target, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_property(chip, "modulate:a", 0.0, 0.35).set_delay(0.08)
 		tween.chain().tween_callback(chip.queue_free)
+
+
+# center: posición GLOBAL (normalmente el centro del popup de Nivel) donde
+# explota el confetti — ver FLOOR_LEVEL_MILESTONES, llamado desde el botón
+# "Subir nivel" cuando el Nivel nuevo cae justo en uno de esos hitos. Va en
+# confetti_layer (por ENCIMA del popup, no en fx_layer) para que se vea
+# mientras el popup sigue abierto, que es cuando pasa esta acción.
+func _spawn_confetti(center: Vector2) -> void:
+	if not is_instance_valid(confetti_layer):
+		return
+	for i in range(18):
+		var piece := ColorRect.new()
+		var piece_size := Vector2(randf_range(4.0, 7.0), randf_range(6.0, 10.0))
+		piece.size = piece_size
+		piece.pivot_offset = piece_size / 2.0
+		piece.color = CONFETTI_COLORS[randi() % CONFETTI_COLORS.size()]
+		piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		confetti_layer.add_child(piece)
+		piece.global_position = center + Vector2(randf_range(-12.0, 12.0), randf_range(-12.0, 12.0))
+		var dir := Vector2(randf_range(-1.0, 1.0), randf_range(-1.6, -0.3)).normalized()
+		var dist: float = randf_range(70.0, 150.0)
+		var target: Vector2 = piece.global_position + dir * dist + Vector2(0.0, 70.0)
+		var dur: float = randf_range(0.6, 1.0)
+
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(piece, "global_position", target, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(piece, "rotation_degrees", randf_range(180.0, 720.0), dur)
+		tween.tween_property(piece, "modulate:a", 0.0, dur * 0.6).set_delay(dur * 0.4)
+		tween.chain().tween_callback(piece.queue_free)
 
 
 func _build_role_panel(role_name: String) -> PanelContainer:
@@ -1638,7 +1704,7 @@ func _refresh_single_role_panel(role_name: String) -> void:
 			var produced: float = GameManager.tap_role(role_name)
 			SoundManager.play_sfx("tap")
 			if produced > 0.0:
-				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
 		)
 
 
@@ -2102,7 +2168,7 @@ func _build_floor_row(i: int) -> Control:
 			var produced: float = GameManager.tap_floor(idx3)
 			SoundManager.play_sfx("tap")
 			if produced > 0.0:
-				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
 				if has_sprite:
 					_spawn_coal_chips(chip_pos)
 		)
@@ -2214,7 +2280,7 @@ func _on_role_icon_pressed(role_name: String, visual_node: Control) -> void:
 		"recolector":
 			_play_manual_collector_hop()
 	if produced > 0.0:
-		_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced))
+		_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
 
 
 # "Viaje corto" del Ascensorista (baja un poco y vuelve), disparado por UN
@@ -2404,6 +2470,18 @@ func _build_popup_layer() -> void:
 	popup_content.custom_minimum_size = Vector2(POPUP_WIDTH - POPUP_CONTENT_MARGIN * 2.0, 0)
 	popup_scroll.add_child(popup_content)
 
+	# Capa para el confetti de hitos de Nivel (ver _spawn_confetti) — último
+	# hijo de popup_layer a propósito, para que se vea POR ENCIMA del propio
+	# popup (a diferencia de fx_layer, que va deliberadamente por DEBAJO de
+	# los popups desde la parte 41, para que los pedacitos de carbón no
+	# taparan texto). El confetti solo se dispara desde una acción que pasa
+	# con un popup abierto (subir de Nivel un piso), así que alcanza con que
+	# viva adentro de popup_layer en vez de en la raíz.
+	confetti_layer = Control.new()
+	confetti_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	confetti_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_layer.add_child(confetti_layer)
+
 
 func _open_popup(title: String, builder: Callable) -> void:
 	_current_popup_open = func(): _render_popup(title, builder)
@@ -2492,6 +2570,9 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 		up_btn.pressed.connect(func():
 			if GameManager.level_up_floor(idx):
 				SoundManager.play_sfx("level_up")
+				var new_level: int = int(GameManager.floors[idx].get("level", 1))
+				if FLOOR_LEVEL_MILESTONES.has(new_level) and is_instance_valid(popup_panel):
+					_spawn_confetti(popup_panel.global_position + popup_panel.size / 2.0)
 			_refresh_open_popup()
 		)
 	container.add_child(up_btn)

@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 49) — Más "jugo" visual: confetti en hitos de Nivel + números flotantes de color según el monto
+
+**Qué se hizo:**
+Cierre del plan de mejoras pendiente (parte 45): el último ítem era "más efectos visuales".
+
+1. **Confetti** al subir un piso a Nivel 10/25/50/100/200 (los mismos umbrales en los que ya aparece un Minero más, ver `floor_miner_count()`) — 18 pedacitos de colores que explotan desde el popup de Nivel y caen rotando. Se dibuja por ENCIMA del propio popup (una capa nueva, `confetti_layer`), a diferencia de los pedacitos de carbón del picazo (que van deliberadamente por DEBAJO de los popups desde la parte 41) — acá el festejo pasa justo cuando el popup de Nivel está abierto, así que tiene que verse ahí mismo.
+2. **Números "+N" de color según el monto**: antes todos los números flotantes de producción se veían exactamente igual sin importar si eran 5 de Dinero o 5 millones. Ahora un monto de 4-7 dígitos de más (escalones de mil) se ve celeste y más grande, y uno de 8+ se ve violeta — un monto chico sigue viéndose como siempre (el naranja de toda la vida). Nuevo `GameManager.number_magnitude()` para no duplicar esa cuenta en los dos lados.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`number_magnitude()` nueva).
+- `game/scripts/Main.gd` (`_spawn_confetti()`, `confetti_layer` nuevo en `_build_popup_layer()`, `_spawn_floating_text()` acepta un `value` opcional para colorear, conectado en los 3 lugares donde se muestra producción real).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev`, subir un piso hasta Nivel 10 (pagando "Subir a nivel" varias veces): al cruzar el Nivel 10 debería explotar confetti encima del popup.
+2. Tocar "Trabajar" con montos chicos vs. hacerlo en un piso con producción muy alta (varios millones): el número debería verse de un color distinto (celeste/violeta) cuando el monto es grande.
+3. Verificado en la corrida local (Godot + Xvfb): forzando un piso a Nivel 9 y subiéndolo de verdad (pasa a Nivel 10, el hito), el confetti aparece correctamente por encima del popup abierto; `number_magnitude()` da 0 para 5.0 y 2 para 2.500.000, como corresponde.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto queda completo el plan de mejoras que se armó en la parte 45 (sonido/música, combo de toques, segundo continente real, logros/misiones, efectos visuales). Quedan solo los dos gaps de siempre, ninguno ejecutable sin intervención del usuario: Android (bloqueado por un bug de Godot en CI headless) y monetización real (necesita cuenta de Google Play con Billing).
+
+---
+
 ## [2026-11-28] Fase 6 (parte 48) — Logros permanentes + misiones diarias
 
 **Qué se hizo:**

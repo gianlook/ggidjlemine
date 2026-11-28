@@ -1483,6 +1483,22 @@ func format_number(n: float) -> String:
 	return "%.2f%s" % [value, SUFFIXES[magnitude]]
 
 
+# Cuántos "escalones" de 1000 tiene un número (0 para menos de mil, 1 para
+# K, 2 para M, etc.) — mismo cálculo que format_number pero exponiendo solo
+# el escalón, no el texto. Lo usa Main.gd para colorear los números "+N"
+# flotantes según qué tan grandes son (ver _spawn_floating_text), sin
+# duplicar la cuenta de magnitud en los dos lados.
+func number_magnitude(n: float) -> int:
+	if n < 1000.0:
+		return 0
+	var magnitude := 0
+	var value := n
+	while value >= 1000.0 and magnitude < SUFFIXES.size() - 1:
+		value /= 1000.0
+		magnitude += 1
+	return magnitude
+
+
 func format_seconds(total_seconds: float) -> String:
 	var s: int = max(0, int(ceil(total_seconds)))
 	var m: int = s / 60
