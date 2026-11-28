@@ -1,0 +1,70 @@
+<svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg">
+  <rect width="800" height="220" fill="#524d32"/>
+  <rect width="800" height="220" fill="#433f28" opacity="0.4"/>
+  <path d="M60 90 L75 110 L65 135" stroke="#433f28" stroke-width="2" fill="none" opacity="0.6"/>
+  <path d="M380 60 L395 85 L385 105" stroke="#433f28" stroke-width="2" fill="none" opacity="0.6"/>
+  <path d="M560 100 L575 122 L568 145" stroke="#433f28" stroke-width="2" fill="none" opacity="0.6"/>
+  <path d="M720 70 L735 92 L726 112" stroke="#433f28" stroke-width="2" fill="none" opacity="0.6"/>
+  <path d="M52 182 Q60 145 95 128 Q120 108 165 100 Q205 94 232 118 Q258 138 260 160 Q262 175 258 182 Z" fill="#706942" stroke="#120c07" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M52 182 Q60 148 95 132 Q118 114 160 105 L162 182 Z" fill="#433f28" opacity="0.55"/>
+  <polygon points="90,150 118,132 140,158 108,168" fill="#6e6640"/>
+  <polygon points="150,130 182,112 205,140 168,152" fill="#6e6640"/>
+  <polygon points="205,150 232,138 250,162 220,172" fill="#6e6640"/>
+  <ellipse cx="118" cy="128" rx="15" ry="7" fill="#989067" opacity="0.55"/>
+  <ellipse cx="172" cy="110" rx="16" ry="7" fill="#989067" opacity="0.55"/>
+  <ellipse cx="222" cy="130" rx="13" ry="6" fill="#989067" opacity="0.45"/>
+  <circle cx="105" cy="145" r="3.5" fill="#ecdd93" opacity="0.8"/>
+  <circle cx="162" cy="112" r="4" fill="#ecdd93" opacity="0.85"/>
+  <circle cx="200" cy="138" r="3" fill="#ecdd93" opacity="0.7"/>
+  <circle cx="238" cy="152" r="3.5" fill="#ecdd93" opacity="0.75"/>
+  <polygon points="90,20 150,10 170,55 120,70 80,50" fill="#6e6640"/>
+  <ellipse cx="110" cy="28" rx="14" ry="8" fill="#989067" opacity="0.45"/>
+  <polygon points="420,15 480,25 470,60 410,55" fill="#6e6640"/>
+  <ellipse cx="435" cy="25" rx="13" ry="7" fill="#989067" opacity="0.45"/>
+  <polygon points="600,20 660,12 680,50 630,62 590,48" fill="#6e6640"/>
+  <ellipse cx="625" cy="24" rx="13" ry="7" fill="#989067" opacity="0.45"/>
+  <polygon points="260,140 320,130 330,168 270,176" fill="#6e6640"/>
+  <ellipse cx="285" cy="140" rx="12" ry="6" fill="#989067" opacity="0.45"/>
+  <polygon points="500,140 560,132 575,172 515,178" fill="#6e6640"/>
+  <ellipse cx="527" cy="142" rx="12" ry="6" fill="#989067" opacity="0.45"/>
+  <polygon points="680,140 740,130 750,172 690,178" fill="#6e6640"/>
+  <ellipse cx="705" cy="141" rx="12" ry="6" fill="#989067" opacity="0.45"/>
+  <circle cx="130" cy="38" r="4" fill="#ecdd93" opacity="0.7"/>
+  <circle cx="450" cy="35" r="3.5" fill="#ecdd93" opacity="0.6"/>
+  <circle cx="645" cy="34" r="4" fill="#ecdd93" opacity="0.7"/>
+  <circle cx="295" cy="154" r="3.5" fill="#ecdd93" opacity="0.6"/>
+  <circle cx="535" cy="156" r="4" fill="#ecdd93" opacity="0.7"/>
+  <circle cx="715" cy="155" r="3.5" fill="#ecdd93" opacity="0.6"/>
+  <circle cx="240" cy="90" r="3" fill="#ecdd93" opacity="0.5"/>
+  <circle cx="560" cy="80" r="3" fill="#ecdd93" opacity="0.5"/>
+  <g>
+    <rect x="150" y="24" width="10" height="158" fill="#6e6a54"/>
+    <rect x="150" y="24" width="4" height="158" fill="#a19c82" opacity="0.6"/>
+    <rect x="140" y="24" width="30" height="10" fill="#6e6a54"/>
+  </g>
+  <g>
+    <rect x="390" y="24" width="10" height="158" fill="#6e6a54"/>
+    <rect x="390" y="24" width="4" height="158" fill="#a19c82" opacity="0.6"/>
+    <rect x="380" y="24" width="30" height="10" fill="#6e6a54"/>
+  </g>
+  <g>
+    <rect x="630" y="24" width="10" height="158" fill="#6e6a54"/>
+    <rect x="630" y="24" width="4" height="158" fill="#a19c82" opacity="0.6"/>
+    <rect x="620" y="24" width="30" height="10" fill="#6e6a54"/>
+  </g>
+  <rect x="0" y="0" width="800" height="24" fill="#6e6a54"/>
+  <rect x="0" y="0" width="800" height="8" fill="#a19c82"/>
+  <rect x="20" y="0" width="30" height="220" fill="#6e6a54"/>
+  <rect x="20" y="0" width="10" height="220" fill="#a19c82"/>
+  <rect x="0" y="182" width="800" height="38" fill="#7c775a"/>
+  <rect x="0" y="182" width="800" height="8" fill="#a19c82"/>
+  <line x1="90" y1="182" x2="90" y2="220" stroke="#6e6640" stroke-width="3"/>
+  <line x1="200" y1="182" x2="200" y2="220" stroke="#6e6640" stroke-width="3"/>
+  <line x1="310" y1="182" x2="310" y2="220" stroke="#6e6640" stroke-width="3"/>
+  <line x1="420" y1="182" x2="420" y2="220" stroke="#6e6640" stroke-width="3"/>
+  <line x1="530" y1="182" x2="530" y2="220" stroke="#6e6640" stroke-width="3"/>
+  <line x1="640" y1="182" x2="640" y2="220" stroke="#6e6640" stroke-width="3"/>
+  <line x1="750" y1="182" x2="750" y2="220" stroke="#6e6640" stroke-width="3"/>
+  <line x1="0" y1="196" x2="800" y2="196" stroke="#a19c82" stroke-width="3" opacity="0.8"/>
+  <line x1="0" y1="208" x2="800" y2="208" stroke="#a19c82" stroke-width="3" opacity="0.8"/>
+</svg>

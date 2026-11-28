@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-28] Fase 6 (parte 50) — 25 minas (5 continentes × 5): completado el Continente 2 y sumados los Continentes 3, 4 y 5
+
+**Qué se hizo:**
+A pedido del usuario ("quiero 5 continentes y en cada continente tiene que haber 5 minas"), primera parte del plan: el contenido en sí. `GameManager.MINES` pasó de 8 a 25 minas, y `CONTINENTS` ahora tiene 5 grupos de 5:
+
+- **Continente 2** (antes solo 3: Esmeralda/Rubí/Zafiro) — se completó con **Amatista** y **Topacio**.
+- **Continente 3** — metales raros: **Platino, Titanio, Mercurio, Uranio, Paladio**.
+- **Continente 4** — cristales: **Cuarzo, Ópalo, Jade, Turquesa, Obsidiana**.
+- **Continente 5** — cósmico/legendario (el tramo final): **Meteorito, Estrella, Nebulosa, Cometa, Supernova**.
+
+Cada mina nueva tiene su propio arte de piso (igual que las de la parte 42: color propio, montaña de mineral con relieve, brillo correcto). Para no tener que pintar 17 paletas a mano una por una, se armó un generador que parte de la plantilla de Esmeralda (ya con montaña/relieve/brillo reducido) y calcula los 10 colores que varían por mina (fondo, montaña, vetas, brillos, vigas, resplandor) en HSL a partir de un tono base — minerales "gema" con saturación alta, metales con saturación baja/más gris, y las 5 cósmicas con más brillo/luminosidad para que se sientan como el tramo final. La velocidad de producción sigue escalando de forma creciente en toda la lista, terminando en Supernova (x11.75).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`MINES` con las 25 entradas, `CONTINENTS` con los 5 grupos).
+- `game/scripts/Main.gd` (`MINE_PALETTES` con las 17 minas nuevas).
+- `game/assets/mine/{amatista,topacio,platino,titanio,mercurio,uranio,paladio,cuarzo,opalo,jade,turquesa,obsidiana,meteorito,estrella,nebulosa,cometa,supernova}/` (nuevas, `floor_empty.svg` + `floor_auto_fx.svg` cada una).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir `https://mina-wiki-idle.gmdmerinot.workers.dev` y progresar (o ganar los minijuegos de desbloqueo correspondientes) hasta tener acceso a minas de los Continentes 3/4/5: cada una debería tener su propio color y ambiente distinto, con la montaña de mineral y el brillo correctos.
+2. En el popup "Elegir mina" y en "Continentes" deberían listarse las 25, agrupadas de a 5.
+3. Verificado en la corrida local (Godot + Xvfb): las 25 minas cargan sin errores y se ven todas distintas entre sí (capturas de cada una, agrupadas por continente).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Esto es solo el contenido — todavía faltan las otras 2 partes del pedido del usuario: el mapa visual de Continentes (con scroll en los dos ejes, reemplazando la lista actual) y el cobro de ganancia offline por mina individual. Van en las próximas entradas.
+
+---
+
 ## [2026-11-28] Fase 6 (parte 49) — Más "jugo" visual: confetti en hitos de Nivel + números flotantes de color según el monto
 
 **Qué se hizo:**

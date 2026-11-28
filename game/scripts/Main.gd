@@ -68,6 +68,91 @@ const MINE_PALETTES := {
 		"floor_empty": preload("res://assets/mine/zafiro/floor_empty.svg"),
 		"floor_auto_fx": preload("res://assets/mine/zafiro/floor_auto_fx.svg"),
 	},
+	"amatista": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/amatista/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/amatista/floor_auto_fx.svg"),
+	},
+	"topacio": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/topacio/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/topacio/floor_auto_fx.svg"),
+	},
+	"platino": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/platino/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/platino/floor_auto_fx.svg"),
+	},
+	"titanio": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/titanio/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/titanio/floor_auto_fx.svg"),
+	},
+	"mercurio": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/mercurio/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/mercurio/floor_auto_fx.svg"),
+	},
+	"uranio": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/uranio/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/uranio/floor_auto_fx.svg"),
+	},
+	"paladio": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/paladio/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/paladio/floor_auto_fx.svg"),
+	},
+	"cuarzo": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/cuarzo/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/cuarzo/floor_auto_fx.svg"),
+	},
+	"opalo": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/opalo/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/opalo/floor_auto_fx.svg"),
+	},
+	"jade": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/jade/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/jade/floor_auto_fx.svg"),
+	},
+	"turquesa": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/turquesa/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/turquesa/floor_auto_fx.svg"),
+	},
+	"obsidiana": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/obsidiana/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/obsidiana/floor_auto_fx.svg"),
+	},
+	"meteorito": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/meteorito/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/meteorito/floor_auto_fx.svg"),
+	},
+	"estrella": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/estrella/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/estrella/floor_auto_fx.svg"),
+	},
+	"nebulosa": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/nebulosa/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/nebulosa/floor_auto_fx.svg"),
+	},
+	"cometa": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/cometa/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/cometa/floor_auto_fx.svg"),
+	},
+	"supernova": {
+		"banner": preload("res://assets/mine/entrance_banner.svg"),
+		"floor_empty": preload("res://assets/mine/supernova/floor_empty.svg"),
+		"floor_auto_fx": preload("res://assets/mine/supernova/floor_auto_fx.svg"),
+	},
 }
 const ROLE_TEXTURES := {
 	"minero": TEX_MINERO,

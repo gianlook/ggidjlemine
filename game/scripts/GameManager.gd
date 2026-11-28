@@ -226,28 +226,51 @@ const ROLE_ORDER := ["minero", "ascensorista", "recolector"]
 # Cristales e inventario — lo que NO comparten es el progreso de pisos/roles
 # de cada una (eso se guarda por separado, ver mine_states).
 const MINES := [
+	# Continente 1
 	{"id": "carbon", "name": "Mina de Carbón", "speed": 1.0},
 	{"id": "cobre", "name": "Mina de Cobre", "speed": 1.15},
 	{"id": "plata", "name": "Mina de Plata", "speed": 1.3},
 	{"id": "oro", "name": "Mina de Oro", "speed": 1.5},
 	{"id": "diamante", "name": "Mina de Diamante", "speed": 1.7},
+	# Continente 2
 	{"id": "esmeralda", "name": "Mina de Esmeralda", "speed": 1.9},
 	{"id": "rubi", "name": "Mina de Rubí", "speed": 2.15},
 	{"id": "zafiro", "name": "Mina de Zafiro", "speed": 2.45},
+	{"id": "amatista", "name": "Mina de Amatista", "speed": 2.75},
+	{"id": "topacio", "name": "Mina de Topacio", "speed": 3.10},
+	# Continente 3 — metales raros
+	{"id": "platino", "name": "Mina de Platino", "speed": 3.45},
+	{"id": "titanio", "name": "Mina de Titanio", "speed": 3.85},
+	{"id": "mercurio", "name": "Mina de Mercurio", "speed": 4.25},
+	{"id": "uranio", "name": "Mina de Uranio", "speed": 4.70},
+	{"id": "paladio", "name": "Mina de Paladio", "speed": 5.15},
+	# Continente 4 — cristales
+	{"id": "cuarzo", "name": "Mina de Cuarzo", "speed": 5.65},
+	{"id": "opalo", "name": "Mina de Ópalo", "speed": 6.15},
+	{"id": "jade", "name": "Mina de Jade", "speed": 6.70},
+	{"id": "turquesa", "name": "Mina de Turquesa", "speed": 7.25},
+	{"id": "obsidiana", "name": "Mina de Obsidiana", "speed": 7.85},
+	# Continente 5 — cósmico/legendario
+	{"id": "meteorito", "name": "Mina del Meteorito", "speed": 8.50},
+	{"id": "estrella", "name": "Mina de la Estrella", "speed": 9.20},
+	{"id": "nebulosa", "name": "Mina de la Nebulosa", "speed": 9.95},
+	{"id": "cometa", "name": "Mina del Cometa", "speed": 10.75},
+	{"id": "supernova", "name": "Mina de la Supernova", "speed": 11.75},
 ]
 
 # ---------- Continentes (Fase 6) ----------
-# Agrupa minas para el popup de Continentes — no hace falta que cada grupo
-# tenga la misma cantidad (el Continente 1 nació con 5 porque esas eran todas
-# las minas que había en ese momento, no porque "5" sea una regla fija).
-# Pasar del último mina de un continente al primero del siguiente YA NO es
-# automático al prestigiar (ver do_prestige()/continents_unlocked más abajo)
-# — recién se desbloquea ganando el minijuego correspondiente (ver
+# 5 continentes de 5 minas cada uno, a pedido del usuario. Pasar del última
+# mina de un continente al primero del siguiente YA NO es automático al
+# prestigiar (ver do_prestige()/continents_unlocked más abajo) — recién se
+# desbloquea ganando el minijuego correspondiente (ver
 # unlock_next_continent_via_minigame(), llamado al ganar en Main.gd). El
 # Continente 1 siempre está disponible desde el principio.
 const CONTINENTS := [
 	{"id": "continente_1", "name": "Continente 1", "mine_indices": [0, 1, 2, 3, 4]},
-	{"id": "continente_2", "name": "Continente 2", "mine_indices": [5, 6, 7]},
+	{"id": "continente_2", "name": "Continente 2", "mine_indices": [5, 6, 7, 8, 9]},
+	{"id": "continente_3", "name": "Continente 3", "mine_indices": [10, 11, 12, 13, 14]},
+	{"id": "continente_4", "name": "Continente 4", "mine_indices": [15, 16, 17, 18, 19]},
+	{"id": "continente_5", "name": "Continente 5", "mine_indices": [20, 21, 22, 23, 24]},
 ]
 
 # continents_unlocked[0] siempre true (Continente 1, desde el principio).
