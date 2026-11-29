@@ -1770,6 +1770,22 @@ func mine_offline_earnings_pending(mine_index: int) -> float:
 	return pending_mine_offline_earnings.get(str(mine_index), 0.0)
 
 
+# Para la insignia del botón de Continentes (ver Main.gd) — avisa que hay
+# algo para reclamar sin tener que abrir el mapa a mirar mina por mina.
+func has_any_pending_mine_offline_earnings() -> bool:
+	for key in pending_mine_offline_earnings.keys():
+		if float(pending_mine_offline_earnings[key]) > 0.0:
+			return true
+	return false
+
+
+func total_pending_mine_offline_earnings() -> float:
+	var total := 0.0
+	for key in pending_mine_offline_earnings.keys():
+		total += float(pending_mine_offline_earnings[key])
+	return total
+
+
 # El jugador reclama, a mano, la ganancia offline pendiente de una mina
 # desbloqueada que no es la activa — usado desde el mapa de Continentes.
 # Devuelve cuánto se acreditó (0.0 si no había nada pendiente).

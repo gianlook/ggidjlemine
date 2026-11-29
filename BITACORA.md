@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-29] Fase 6 (parte 54) — Plan de mejoras chico: insignia de ganancia pendiente, islas con color por continente, salto rápido en el mapa
+
+**Qué se hizo:**
+A pedido del usuario ("Arma un plan de mejoras y ejecutalo"), se armó y ejecutó un plan corto de 3 mejoras puntuales sobre lo que ya existe, en vez de contenido nuevo:
+
+1. **Insignia de ganancia pendiente**: el botón de Continentes ahora muestra un punto rojo (igual que el de Logros) cuando hay ganancia offline sin reclamar en alguna mina que no es la activa — y el tooltip dice cuánto en total (`GameManager.has_any_pending_mine_offline_earnings()` / `total_pending_mine_offline_earnings()`, nuevas). Antes había que abrir el mapa entero para enterarte.
+2. **Islas con color por continente**: antes las 5 islas del mapa eran todas del mismo verde. Ahora cada Continente tiene su propia paleta a tono con su temática — Continente 1 (tierra) verde/tierra, 2 (gemas) violeta, 3 (metales) gris acero, 4 (cristales) turquesa, 5 (cósmico) índigo con borde dorado.
+3. **Salto rápido en el mapa**: 5 botones numerados (1 a 5, pintados con el color de cada isla) arriba del mapa — tocar uno centra el scroll en esa isla sin tener que arrastrar a mano por todo el mar para encontrarla.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`has_any_pending_mine_offline_earnings()`, `total_pending_mine_offline_earnings()`).
+- `game/scripts/Main.gd` (`continents_badge_dot`, `CONTINENT_ISLAND_THEMES`, fila de botones de salto rápido + `_focus_continent_on_map()`).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Corrida local (Godot + Xvfb) con un estado forzado (ganancia pendiente simulada + un continente desbloqueado a mano): capturas confirman la insignia roja aparece/desaparece según corresponda (con el tooltip correcto), las 5 pastillas de salto muestran colores distintos, y tocar la del Continente 3 centra el mapa exactamente en su isla (con su color gris-acero correspondiente).
+2. En el juego real: el ícono del globo debería mostrar el punto rojo apenas tengas plata esperando en otra mina, y dentro del mapa las pastillas 1-5 arriba deberían llevarte directo a cada continente.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+
+---
+
 ## [2026-11-28] Fase 6 (parte 53) — Mapa de Continentes como un mar con islas (scroll libre + zoom) + "Fueguito" (mega-boost de todos los continentes)
 
 **Qué se hizo:**
