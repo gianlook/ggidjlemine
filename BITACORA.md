@@ -35,7 +35,7 @@ A pedido del usuario ("Arma un plan de mejoras y ejecutalo"), se armó y ejecut�
 
 **Costo:** $0.
 
-**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+**Pendientes / notas:** Verificado en GitHub Actions: build y deploy de este commit (`f256057`) corrieron limpios ("Deployed mina-wiki-idle triggers" + "Current Version ID" en el log, sin SCRIPT ERROR).
 
 ---
 
