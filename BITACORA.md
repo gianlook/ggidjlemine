@@ -37,7 +37,7 @@ El usuario probó la parte 54 y avisó que el mapa todavía "no se nota muy bien
 
 **Costo:** $0.
 
-**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+**Pendientes / notas:** Verificado en GitHub Actions: build y deploy de este commit (`7b3eaa5`) corrieron limpios ("Deployed mina-wiki-idle triggers" + "Current Version ID" en el log, sin SCRIPT ERROR).
 
 ---
 
