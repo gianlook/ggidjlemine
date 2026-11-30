@@ -192,6 +192,8 @@ const ICON_PLAY := preload("res://assets/icons/play.svg")
 const ICON_GEAR := preload("res://assets/icons/gear.svg")
 const ICON_TROPHY := preload("res://assets/icons/trophy.svg")
 const ICON_FIRE := preload("res://assets/icons/fire.svg")
+const TEX_CONTINENT_SHAPE_A := preload("res://assets/map/continent_shape_a.svg")
+const TEX_CONTINENT_SHAPE_B := preload("res://assets/map/continent_shape_b.svg")
 const ICON_CROWN := preload("res://assets/icons/crown.svg")
 const ICON_CHEST := preload("res://assets/icons/chest.svg")
 const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
@@ -3503,19 +3505,26 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 # táctil para simularlo), así que el acercar/alejar es con botones.
 
 const CONTINENT_MAP_ZOOM_LEVELS := [0.6, 0.8, 1.0]
-const CONTINENT_MAP_BASE_CANVAS_SIZE := Vector2(900, 2400)
-const CONTINENT_MAP_BASE_ISLAND_SIZE := Vector2(280, 410)
+const CONTINENT_MAP_BASE_CANVAS_SIZE := Vector2(1100, 3450)
+# Más grande que antes a propósito: a pedido del usuario, cada isla tiene que
+# "leerse" de verdad como un pedazo de tierra separado por mar (como
+# continentes reales), no una tarjeta chica — y con la silueta orgánica
+# (ver TEX_CONTINENT_SHAPE_A/B) hace falta más margen del que parece a
+# simple vista para que el racimo de 5 minas quede siempre adentro de la
+# costa, incluso en la parte más angosta de la silueta.
+const CONTINENT_MAP_BASE_ISLAND_SIZE := Vector2(480, 554)
 const CONTINENT_MAP_BASE_NODE_SIZE := Vector2(108, 122)
 # Centro de cada isla/continente (de la primera, abajo, a la última, arriba)
 # en zigzag — a propósito, así hace falta scrollear en los dos ejes para ver
-# las 5. Espaciadas 450px (> que el alto de una isla) para que no se toquen
-# entre sí.
+# las 5. Espaciadas 650px en vertical y 480px en horizontal (bien más que el
+# alcance máximo de una isla) para que, aun con la silueta orgánica, nunca
+# se toquen entre sí — se vio tocándose con márgenes más chicos al probarlo.
 const CONTINENT_MAP_BASE_CONTINENT_POS := [
-	Vector2(250, 2050),
-	Vector2(650, 1600),
-	Vector2(250, 1150),
-	Vector2(650, 700),
-	Vector2(250, 250),
+	Vector2(280, 2980),
+	Vector2(760, 2330),
+	Vector2(280, 1680),
+	Vector2(760, 1030),
+	Vector2(280, 380),
 ]
 # Posiciones (relativas al centro de la isla) de las 5 minas de un
 # continente, en 3 filas (2+2+1) espaciadas 130px (> que el alto de un nodo,
@@ -3782,25 +3791,40 @@ func _build_continent_island(c: int, zoom: float) -> void:
 	var is_unlocked: bool = c < GameManager.continents_unlocked.size() and GameManager.continents_unlocked[c]
 
 	var island_size: Vector2 = CONTINENT_MAP_BASE_ISLAND_SIZE * zoom
-	var island := Panel.new()
-	var island_sb := StyleBoxFlat.new()
 	var theme: Dictionary = CONTINENT_ISLAND_THEMES[c] if c < CONTINENT_ISLAND_THEMES.size() else CONTINENT_ISLAND_THEMES[0]
-	# Continentes todavía no alcanzados: una isla "en la niebla", apenas
-	# visible — se nota que está ahí (y en qué orden viene) sin spoilear sus
-	# colores reales hasta desbloquearla.
-	island_sb.bg_color = theme["bg"] if is_unlocked else Color(0.3, 0.31, 0.33, 0.5)
-	island_sb.corner_radius_top_left = int(island_size.x * 0.4)
-	island_sb.corner_radius_top_right = int(island_size.x * 0.4)
-	island_sb.corner_radius_bottom_left = int(island_size.x * 0.4)
-	island_sb.corner_radius_bottom_right = int(island_size.x * 0.4)
-	island_sb.border_width_left = 3
-	island_sb.border_width_right = 3
-	island_sb.border_width_top = 3
-	island_sb.border_width_bottom = 3
-	island_sb.border_color = theme["border"] if is_unlocked else Color(0.2, 0.2, 0.22, 0.6)
-	island.add_theme_stylebox_override("panel", island_sb)
+	# A pedido del usuario: que se note que son de verdad "pedazos de tierra"
+	# separados por mar (como continentes reales), no tarjetas redondeadas
+	# iguales entre sí. Cada isla es una silueta ORGÁNICA (dos variantes,
+	# alternadas por continente — ver gen_blobs.py) en vez de un rectángulo
+	# con esquinas redondeadas. Se dibuja en DOS capas del mismo contorno:
+	# una un poco más grande (color de borde, hace de "costa") detrás de
+	# otra más chica (color de relleno) encima — así se ve una orilla sin
+	# necesitar un trazo dentro del propio SVG.
+	var shape_tex: Texture2D = TEX_CONTINENT_SHAPE_A if c % 2 == 0 else TEX_CONTINENT_SHAPE_B
+	var bg_color: Color = theme["bg"] if is_unlocked else Color(0.3, 0.31, 0.33, 0.5)
+	var border_color: Color = theme["border"] if is_unlocked else Color(0.2, 0.2, 0.22, 0.6)
+
+	var coast := TextureRect.new()
+	coast.texture = shape_tex
+	coast.stretch_mode = TextureRect.STRETCH_SCALE
+	# Sin esto, TextureRect ignora el .size de abajo y dibuja el SVG a su
+	# tamaño nativo (el del viewBox) SIEMPRE — encontrado recién probando:
+	# las islas no encogían con el zoom y terminaban pisándose entre sí.
+	coast.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coast.modulate = border_color
+	coast.size = island_size * 1.07
+	coast.position = center - coast.size / 2.0
+	coast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	continent_map_canvas.add_child(coast)
+
+	var island := TextureRect.new()
+	island.texture = shape_tex
+	island.stretch_mode = TextureRect.STRETCH_SCALE
+	island.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	island.modulate = bg_color
 	island.size = island_size
 	island.position = center - island_size / 2.0
+	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	continent_map_canvas.add_child(island)
 
 	var name_lbl := Label.new()

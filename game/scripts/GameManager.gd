@@ -236,37 +236,47 @@ const ROLE_ORDER := ["minero", "ascensorista", "recolector"]
 # habilita al prestigiar la anterior por primera vez. Comparten Dinero,
 # Cristales e inventario — lo que NO comparten es el progreso de pisos/roles
 # de cada una (eso se guarda por separado, ver mine_states).
+#
+# "speed" ya no sube parejo en toda la lista: a pedido del usuario, DENTRO de
+# cada continente la PRIMERA mina arranca relativamente lenta y las
+# siguientes 4 son cada vez más rápidas (no solo "un poco" — un salto grande),
+# para que cambiar de mina dentro del propio continente se sienta como una
+# mejora real y dé más ganas de seguir jugando/viendo anuncios en vez de
+# quedarse en la primera para siempre. Fórmula: speed = base_del_continente *
+# [1.0, 1.8, 2.8, 4.2, 6.0] (ese segundo factor es siempre el mismo, para las
+# 5 minas de CUALQUIER continente); el "base" de cada continente sube x1.7
+# respecto al anterior, para que el salto ENTRE continentes también se note.
 const MINES := [
-	# Continente 1
+	# Continente 1 (base 1.0)
 	{"id": "carbon", "name": "Mina de Carbón", "speed": 1.0},
-	{"id": "cobre", "name": "Mina de Cobre", "speed": 1.15},
-	{"id": "plata", "name": "Mina de Plata", "speed": 1.3},
-	{"id": "oro", "name": "Mina de Oro", "speed": 1.5},
-	{"id": "diamante", "name": "Mina de Diamante", "speed": 1.7},
-	# Continente 2
-	{"id": "esmeralda", "name": "Mina de Esmeralda", "speed": 1.9},
-	{"id": "rubi", "name": "Mina de Rubí", "speed": 2.15},
-	{"id": "zafiro", "name": "Mina de Zafiro", "speed": 2.45},
-	{"id": "amatista", "name": "Mina de Amatista", "speed": 2.75},
-	{"id": "topacio", "name": "Mina de Topacio", "speed": 3.10},
-	# Continente 3 — metales raros
-	{"id": "platino", "name": "Mina de Platino", "speed": 3.45},
-	{"id": "titanio", "name": "Mina de Titanio", "speed": 3.85},
-	{"id": "mercurio", "name": "Mina de Mercurio", "speed": 4.25},
-	{"id": "uranio", "name": "Mina de Uranio", "speed": 4.70},
-	{"id": "paladio", "name": "Mina de Paladio", "speed": 5.15},
-	# Continente 4 — cristales
-	{"id": "cuarzo", "name": "Mina de Cuarzo", "speed": 5.65},
-	{"id": "opalo", "name": "Mina de Ópalo", "speed": 6.15},
-	{"id": "jade", "name": "Mina de Jade", "speed": 6.70},
-	{"id": "turquesa", "name": "Mina de Turquesa", "speed": 7.25},
-	{"id": "obsidiana", "name": "Mina de Obsidiana", "speed": 7.85},
-	# Continente 5 — cósmico/legendario
-	{"id": "meteorito", "name": "Mina del Meteorito", "speed": 8.50},
-	{"id": "estrella", "name": "Mina de la Estrella", "speed": 9.20},
-	{"id": "nebulosa", "name": "Mina de la Nebulosa", "speed": 9.95},
-	{"id": "cometa", "name": "Mina del Cometa", "speed": 10.75},
-	{"id": "supernova", "name": "Mina de la Supernova", "speed": 11.75},
+	{"id": "cobre", "name": "Mina de Cobre", "speed": 1.8},
+	{"id": "plata", "name": "Mina de Plata", "speed": 2.8},
+	{"id": "oro", "name": "Mina de Oro", "speed": 4.2},
+	{"id": "diamante", "name": "Mina de Diamante", "speed": 6.0},
+	# Continente 2 (base 1.7)
+	{"id": "esmeralda", "name": "Mina de Esmeralda", "speed": 1.7},
+	{"id": "rubi", "name": "Mina de Rubí", "speed": 3.06},
+	{"id": "zafiro", "name": "Mina de Zafiro", "speed": 4.76},
+	{"id": "amatista", "name": "Mina de Amatista", "speed": 7.14},
+	{"id": "topacio", "name": "Mina de Topacio", "speed": 10.2},
+	# Continente 3 — metales raros (base 2.9)
+	{"id": "platino", "name": "Mina de Platino", "speed": 2.9},
+	{"id": "titanio", "name": "Mina de Titanio", "speed": 5.22},
+	{"id": "mercurio", "name": "Mina de Mercurio", "speed": 8.12},
+	{"id": "uranio", "name": "Mina de Uranio", "speed": 12.18},
+	{"id": "paladio", "name": "Mina de Paladio", "speed": 17.4},
+	# Continente 4 — cristales (base 4.9)
+	{"id": "cuarzo", "name": "Mina de Cuarzo", "speed": 4.9},
+	{"id": "opalo", "name": "Mina de Ópalo", "speed": 8.82},
+	{"id": "jade", "name": "Mina de Jade", "speed": 13.72},
+	{"id": "turquesa", "name": "Mina de Turquesa", "speed": 20.58},
+	{"id": "obsidiana", "name": "Mina de Obsidiana", "speed": 29.4},
+	# Continente 5 — cósmico/legendario (base 8.3)
+	{"id": "meteorito", "name": "Mina del Meteorito", "speed": 8.3},
+	{"id": "estrella", "name": "Mina de la Estrella", "speed": 14.94},
+	{"id": "nebulosa", "name": "Mina de la Nebulosa", "speed": 23.24},
+	{"id": "cometa", "name": "Mina del Cometa", "speed": 34.86},
+	{"id": "supernova", "name": "Mina de la Supernova", "speed": 49.8},
 ]
 
 # ---------- Continentes (Fase 6) ----------

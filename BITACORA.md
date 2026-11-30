@@ -15,6 +15,32 @@ Formato de cada entrada:
 
 ---
 
+## [2026-11-30] Fase 6 (parte 55) — Continentes como tierra de verdad (siluetas orgánicas, bien separadas por mar) + curva de velocidad por mina dentro de cada continente
+
+**Qué se hizo:**
+El usuario probó la parte 54 y avisó que el mapa todavía "no se nota muy bien": las islas eran tarjetas con esquinas redondeadas, todas con la misma forma, y pidió que de verdad se vea como tierra separada por mar (su ejemplo: como América separada de Europa y África), con las 5 minas de cada continente claramente contenidas adentro de su "pedazo de tierra". También pidió que la primera mina de cada continente sea notoriamente más lenta y las siguientes mucho más rápidas, para dar más ganas de seguir jugando/viendo anuncios.
+
+- **Siluetas orgánicas**: cada isla ahora es una forma irregular tipo mancha de tierra (dos variantes generadas con un spline suave a partir de puntos al azar con semilla fija — `continent_shape_a.svg`/`continent_shape_b.svg`, alternadas por continente), pintada en dos capas del mismo contorno (una más grande detrás, color de borde, hace de costa; una más chica encima, color de relleno) — en vez del rectángulo con esquinas redondeadas de la parte 53/54.
+- **Separación real**: se agrandó bastante el tamaño de cada isla y el espacio entre continentes (y se corrigió un bug encontrado al probarlo — `TextureRect` necesita `expand_mode = EXPAND_IGNORE_SIZE` para que el tamaño que se le pide de verdad se respete; sin eso, las siluetas se dibujaban siempre a su tamaño original y terminaban pisándose entre sí al alejar el zoom). Verificado con capturas: ahora se ve claramente el mar separando un continente de otro, con la ruta punteada cruzando el agua entre ambos.
+- **Velocidad por mina dentro de un continente**: antes la velocidad subía pareja en toda la lista de 25 minas. Ahora, DENTRO de cada continente, la primera mina es relativamente lenta y las siguientes 4 suben fuerte (x1.8, x2.8, x4.2, x6 respecto a la primera) — y el "piso" de cada continente también sube x1.7 respecto al anterior, para que el salto entre continentes se siga notando.
+
+**Archivos afectados:**
+- `game/assets/map/continent_shape_a.svg`, `continent_shape_b.svg` (nuevos).
+- `game/scripts/Main.gd` (silueta orgánica en `_build_continent_island()`, tamaños/posiciones del mapa agrandados, fix de `expand_mode`).
+- `game/scripts/GameManager.gd` (`MINES`: nueva curva de `speed` por mina).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Corrida local (Godot + Xvfb): capturas confirman la silueta orgánica con las 5 minas de Continente 1 bien adentro de la costa (sin ninguna sobresaliendo al mar), y — clave — que alejando el zoom se ve Continente 1 y Continente 2 como dos manchas de tierra CLARAMENTE separadas por mar abierto, sin tocarse (antes de corregir el bug de `expand_mode` sí se tocaban).
+2. Verificado por código que `GameManager.MINES[1]["speed"]` (Cobre, 2da mina de Continente 1) da `1.8` y `MINES[4]["speed"]` (Diamante, 5ta) da `6.0` — la curva nueva está cargada.
+3. En el juego real: abrir el mapa de Continentes y alejar el zoom del todo — debería verse claramente un continente, el mar, y el siguiente continente, como en un mapamundi real.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+
+---
+
 ## [2026-11-29] Fase 6 (parte 54) — Plan de mejoras chico: insignia de ganancia pendiente, islas con color por continente, salto rápido en el mapa
 
 **Qué se hizo:**
