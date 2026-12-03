@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-03] Fase 7 (parte 57) — GitHub Pages como segunda vía de publicación (mientras Cloudflare R2 siga roto)
+
+**Qué se hizo:**
+El usuario pidió publicar el juego en algún lado mientras se resuelve lo de Cloudflare R2 (parte 56). Primero propuso Blogger — se le explicó que esta sesión no tiene navegador (ni Claude en Chrome, ni control remoto) para operar un sitio así, y que además Blogger no puede alojar los archivos binarios que exporta Godot (`.wasm`/`.pck`) directo en una entrada, así que igual haría falta un host de archivos de verdad detrás. Se acordó en cambio agregar **GitHub Pages** sobre este mismo repositorio.
+
+El repo era privado, y GitHub Pages en el plan Free no sirve repos privados — se le preguntó al usuario cómo resolverlo (repo nuevo solo para el build / confirmar plan Pro-Team / hacer público este repo) y eligió **hacer público este repositorio**. Antes de tocar la visibilidad se revisó código + TODO el historial de git buscando credenciales hardcodeadas (tokens, API keys, llaves privadas) — no se encontró ninguna (los tokens de Cloudflare siempre fueron secretos de GitHub Actions, nunca texto en el repo). De todos modos, **la sesión no pudo cambiar la visibilidad ni la configuración de Pages por su cuenta** — la API de GitHub bloquea esos dos cambios específicos ("repository settings writes"/"Pages" no permitidos a través del proxy de esta sesión) — así que esos dos pasos quedaron pendientes para que el usuario los haga a mano en GitHub (Settings → General → Danger Zone → Make public; Settings → Pages → Source: GitHub Actions).
+
+El workflow de build (`.github/workflows/build-web.yml`) se separó en 3 jobs en vez de uno solo: `build` (exporta el juego UNA sola vez y lo deja como artifact), `deploy-pages` (lo publica en GitHub Pages) y `deploy-cloudflare` (lo publica en R2 + Worker, igual que antes) — los dos últimos corren en paralelo, cada uno depende solo de `build`, así que si Cloudflare sigue fallando no bloquea a Pages, y viceversa.
+
+**Archivos afectados:**
+- `.github/workflows/build-web.yml` (reestructurado en 3 jobs).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. El job `build` debería seguir corriendo limpio igual que siempre (mismos pasos de Godot, sin cambios).
+2. El job `deploy-pages` **va a fallar hasta que el usuario haga los dos pasos manuales** (repo público + Pages con Source "GitHub Actions") — eso es esperado, no una regresión del código.
+3. Una vez hechos esos dos pasos, el juego debería quedar accesible en `https://gianlook.github.io/ggidjlemine/` (se actualiza solo con cada push a `master` que toque `game/**`).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Sigue pendiente, por el usuario: (1) activar GitHub Pages en Settings como se explicó, (2) el problema de fondo de Cloudflare R2 ("Please enable R2 through the Cloudflare Dashboard", código 10042), que no tiene relación con esto.
+
+---
+
 ## [2026-12-03] Fase 7 (parte 56) — Plan de mejoras visuales: popups con cara de juego, pisos bloqueados con arte, mapa con más mar, más "jugo"
 
 **Qué se hizo:**

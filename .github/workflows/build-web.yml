@@ -16,7 +16,7 @@ env:
 
 jobs:
   build:
-    name: Exportar y publicar build Web
+    name: Exportar build Web
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -58,6 +58,53 @@ jobs:
           mkdir -p build_web
           godot --headless --path game --export-release "Web" "$(pwd)/build_web/index.html" --verbose
           ls -la build_web
+
+      # Dos destinos de publicación a partir de ACÁ, cada uno en su propio
+      # job (ver abajo) — así si Cloudflare falla (como pasó, cuenta con R2
+      # deshabilitado), GitHub Pages se publica igual, y viceversa. El build
+      # se hace UNA sola vez acá y se comparte como artifact a los dos jobs.
+      - name: Subir build_web como artifact (para los jobs de publicación)
+        uses: actions/upload-artifact@v4
+        with:
+          name: build_web
+          path: build_web
+          retention-days: 1
+
+      - name: Subir build_web como artifact de Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build_web
+
+  deploy-pages:
+    name: Publicar en GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-cloudflare:
+    name: Publicar en Cloudflare (Worker + R2)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar código (para worker/index.js y wrangler.toml)
+        uses: actions/checkout@v4
+
+      - name: Bajar build_web del artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build_web
+          path: build_web
 
       - name: Crear el bucket de Cloudflare R2 (solo si todavía no existe)
         run: npx wrangler@3 r2 bucket create mina-wiki-idle || true
