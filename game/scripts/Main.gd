@@ -191,6 +191,8 @@ const ICON_GLOBE := preload("res://assets/icons/globe.svg")
 const ICON_PLAY := preload("res://assets/icons/play.svg")
 const ICON_GEAR := preload("res://assets/icons/gear.svg")
 const ICON_TROPHY := preload("res://assets/icons/trophy.svg")
+const ICON_CHECKLIST := preload("res://assets/icons/checklist.svg")
+const ICON_SHIP := preload("res://assets/icons/ship.svg")
 const ICON_FIRE := preload("res://assets/icons/fire.svg")
 const TEX_CONTINENT_SHAPE_A := preload("res://assets/map/continent_shape_a.svg")
 const TEX_CONTINENT_SHAPE_B := preload("res://assets/map/continent_shape_b.svg")
@@ -386,6 +388,10 @@ var _last_pick_hit_index: int = -1
 # cuando el jugador toca un potenciador instalado, o el ícono del almacén.
 var popup_layer: Control
 var popup_panel: PanelContainer
+# StyleBox base del panel de popups, sin tiñe — _render_popup() parte de una
+# copia de este cada vez (ver tint en _open_popup) en vez de mutarlo directo,
+# para no ir acumulando tiñes de un popup al siguiente.
+var popup_base_panel_sb: StyleBoxFlat
 var popup_content: VBoxContainer
 var _current_popup_open: Callable = Callable()
 
@@ -1287,8 +1293,13 @@ func _spawn_coal_chips(pos: Vector2) -> void:
 # "Subir nivel" cuando el Nivel nuevo cae justo en uno de esos hitos. Va en
 # confetti_layer (por ENCIMA del popup, no en fx_layer) para que se vea
 # mientras el popup sigue abierto, que es cuando pasa esta acción.
-func _spawn_confetti(center: Vector2) -> void:
-	if not is_instance_valid(confetti_layer):
+# layer: por defecto confetti_layer (dentro de popup_layer, para quedar por
+# encima de un popup que sigue abierto). Algunas acciones (ej. prestigiar)
+# cierran el popup en el mismo toque — confetti_layer se escondería con él,
+# así que esos casos pasan fx_layer explícito (vive fuera de popup_layer).
+func _spawn_confetti(center: Vector2, layer: Control = null) -> void:
+	var target_layer: Control = layer if layer != null else confetti_layer
+	if not is_instance_valid(target_layer):
 		return
 	for i in range(18):
 		var piece := ColorRect.new()
@@ -1297,7 +1308,7 @@ func _spawn_confetti(center: Vector2) -> void:
 		piece.pivot_offset = piece_size / 2.0
 		piece.color = CONFETTI_COLORS[randi() % CONFETTI_COLORS.size()]
 		piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		confetti_layer.add_child(piece)
+		target_layer.add_child(piece)
 		piece.global_position = center + Vector2(randf_range(-12.0, 12.0), randf_range(-12.0, 12.0))
 		var dir := Vector2(randf_range(-1.0, 1.0), randf_range(-1.6, -0.3)).normalized()
 		var dist: float = randf_range(70.0, 150.0)
@@ -2063,9 +2074,26 @@ func _refresh_floors() -> void:
 func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 	var row := Control.new()
 	row.custom_minimum_size = Vector2(0, ROW_HEIGHT_LOCKED)
+	row.clip_contents = true
+
+	# Antes esta fila era una caja lisa sin nada que ver — un salto brusco de
+	# estilo contra los pisos YA desbloqueados (que sí muestran el arte de la
+	# mina). Ahora se ve el mismo fondo, bien oscurecido/apagado, para que se
+	# note que es "la misma mina, todavía sin picar", no otro widget distinto.
+	var dim_bg := TextureRect.new()
+	dim_bg.texture = _mine_tex("floor_empty")
+	dim_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	dim_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	# Encontrado probándolo: con el overlay de abajo (sb, 55% negro) ENCIMA,
+	# un modulate tan oscuro como (0.4, 0.4, 0.42, 0.9) terminaba invisible a
+	# simple vista — más oscuro que "apagado". Más claro acá y menos opaco el
+	# overlay de abajo, para que el arte se note aunque sea tenue.
+	dim_bg.modulate = Color(0.65, 0.65, 0.68, 1.0)
+	row.add_child(dim_bg)
 
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.078, 0.063, 0.051, 0.65)
+	sb.bg_color = Color(0.078, 0.063, 0.051, 0.35)
 	sb.corner_radius_top_left = 8
 	sb.corner_radius_top_right = 8
 	sb.corner_radius_bottom_left = 8
@@ -2625,22 +2653,22 @@ func _build_popup_layer() -> void:
 	popup_panel = PanelContainer.new()
 	popup_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	popup_panel.custom_minimum_size = Vector2(POPUP_WIDTH, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.106, 0.09, 0.075, 0.98)
-	sb.corner_radius_top_left = 16
-	sb.corner_radius_top_right = 16
-	sb.corner_radius_bottom_left = 16
-	sb.corner_radius_bottom_right = 16
-	sb.content_margin_left = POPUP_CONTENT_MARGIN
-	sb.content_margin_right = POPUP_CONTENT_MARGIN
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_width_top = 2
-	sb.border_width_bottom = 2
-	sb.border_color = Color(0.271, 0.227, 0.180)
-	popup_panel.add_theme_stylebox_override("panel", sb)
+	popup_base_panel_sb = StyleBoxFlat.new()
+	popup_base_panel_sb.bg_color = Color(0.106, 0.09, 0.075, 0.98)
+	popup_base_panel_sb.corner_radius_top_left = 16
+	popup_base_panel_sb.corner_radius_top_right = 16
+	popup_base_panel_sb.corner_radius_bottom_left = 16
+	popup_base_panel_sb.corner_radius_bottom_right = 16
+	popup_base_panel_sb.content_margin_left = POPUP_CONTENT_MARGIN
+	popup_base_panel_sb.content_margin_right = POPUP_CONTENT_MARGIN
+	popup_base_panel_sb.content_margin_top = 16
+	popup_base_panel_sb.content_margin_bottom = 16
+	popup_base_panel_sb.border_width_left = 2
+	popup_base_panel_sb.border_width_right = 2
+	popup_base_panel_sb.border_width_top = 2
+	popup_base_panel_sb.border_width_bottom = 2
+	popup_base_panel_sb.border_color = Color(0.271, 0.227, 0.180)
+	popup_panel.add_theme_stylebox_override("panel", popup_base_panel_sb)
 	center.add_child(popup_panel)
 
 	var popup_scroll := ScrollContainer.new()
@@ -2675,14 +2703,25 @@ func _build_popup_layer() -> void:
 	popup_layer.add_child(confetti_layer)
 
 
-func _open_popup(title: String, builder: Callable) -> void:
-	_current_popup_open = func(): _render_popup(title, builder)
+# tint: color sutil propio de cada tipo de popup (Prestigio violeta/cristal,
+# Almacén dorado, etc.) en vez de que todos los popups se vean exactamente
+# iguales — Color(0,0,0,0) (el default) deja el panel sin teñir, como antes.
+func _open_popup(title: String, builder: Callable, tint: Color = Color(0, 0, 0, 0)) -> void:
+	_current_popup_open = func(): _render_popup(title, builder, tint)
 	_current_popup_open.call()
 
 
-func _render_popup(title: String, builder: Callable) -> void:
+func _render_popup(title: String, builder: Callable, tint: Color = Color(0, 0, 0, 0)) -> void:
 	for child in popup_content.get_children():
 		child.queue_free()
+
+	if tint.a > 0.0:
+		var tinted_sb: StyleBoxFlat = popup_base_panel_sb.duplicate()
+		tinted_sb.bg_color = popup_base_panel_sb.bg_color.lerp(tint, 0.22)
+		tinted_sb.border_color = popup_base_panel_sb.border_color.lerp(tint, 0.5)
+		popup_panel.add_theme_stylebox_override("panel", tinted_sb)
+	else:
+		popup_panel.add_theme_stylebox_override("panel", popup_base_panel_sb)
 
 	var title_lbl := Label.new()
 	title_lbl.text = title
@@ -2853,13 +2892,13 @@ func _open_role_popup(role_name: String) -> void:
 func _open_general_popup() -> void:
 	_open_popup("Almacén de potenciadores", func(container):
 		_fill_general_popup(container)
-	)
+	, Color(0.8, 0.6, 0.25))
 
 
 func _open_prestige_popup() -> void:
 	_open_popup("Prestigio", func(container):
 		_fill_prestige_popup(container)
-	)
+	, Color(0.45, 0.55, 0.95))
 
 
 func _open_mine_popup() -> void:
@@ -3399,7 +3438,41 @@ func _fill_event_popup(container: VBoxContainer) -> void:
 func _open_achievements_popup() -> void:
 	_open_popup("Logros y misiones diarias", func(container):
 		_fill_achievements_popup(container)
-	)
+	, Color(0.95, 0.8, 0.3))
+
+
+# Barra de progreso chica y reutilizable (pensada para filas de popups: logros,
+# misiones diarias) — reemplaza el típico "(3/15)" metido en medio de un
+# párrafo de texto por algo que se lee de un vistazo. frac ya viene
+# clampeado 0..1; fill_color es el color de la parte llena.
+func _build_progress_bar(frac: float, fill_color: Color) -> Control:
+	var track := Panel.new()
+	track.custom_minimum_size = Vector2(0, 10)
+	track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var track_sb := StyleBoxFlat.new()
+	track_sb.bg_color = Color(0, 0, 0, 0.35)
+	track_sb.corner_radius_top_left = 5
+	track_sb.corner_radius_top_right = 5
+	track_sb.corner_radius_bottom_left = 5
+	track_sb.corner_radius_bottom_right = 5
+	track.add_theme_stylebox_override("panel", track_sb)
+
+	var fill := Panel.new()
+	fill.anchor_left = 0.0
+	fill.anchor_top = 0.0
+	fill.anchor_bottom = 1.0
+	fill.anchor_right = clamp(frac, 0.0, 1.0)
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = fill_color
+	fill_sb.corner_radius_top_left = 5
+	fill_sb.corner_radius_top_right = 5
+	fill_sb.corner_radius_bottom_left = 5
+	fill_sb.corner_radius_bottom_right = 5
+	fill.add_theme_stylebox_override("panel", fill_sb)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.add_child(fill)
+
+	return track
 
 
 # Misiones diarias arriba (se reinician cada 24hs, premian jugar activamente
@@ -3423,8 +3496,18 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		var target: int = int(m["target"])
 		var claimed: bool = bool(GameManager.daily_mission_claimed.get(id, false))
 
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+
+		var row_icon := TextureRect.new()
+		row_icon.texture = ICON_CHECKLIST
+		row_icon.custom_minimum_size = Vector2(26, 26)
+		row_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		row_icon.modulate = Color(1, 1, 1) if claimed else Color(1, 1, 1, 0.85)
+		row.add_child(row_icon)
 
 		var lbl := Label.new()
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -3450,7 +3533,13 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 			btn.text = "Falta"
 			btn.disabled = true
 		row.add_child(btn)
-		container.add_child(row)
+		card.add_child(row)
+
+		var mission_frac: float = 0.0 if target <= 0 else float(min(progress, target)) / float(target)
+		var mission_bar_color := Color(0.231, 0.447, 0.722) if not claimed else Color(0.298, 0.686, 0.314)
+		card.add_child(_build_progress_bar(mission_frac, mission_bar_color))
+
+		container.add_child(card)
 
 	container.add_child(HSeparator.new())
 
@@ -3469,6 +3558,9 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		var id: String = a["id"]
 		var unlocked: bool = GameManager.unlocked_achievements.has(id)
 
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 
@@ -3483,15 +3575,21 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.55)
+		var current: float = float(a["value"]) if unlocked else GameManager.achievement_metric(a["type"])
 		var progress_text: String
 		if unlocked:
 			progress_text = "¡Conseguido!"
 		else:
-			var current: float = GameManager.achievement_metric(a["type"])
 			progress_text = "%s/%s" % [GameManager.format_number(current), GameManager.format_number(float(a["value"]))]
 		lbl.text = "%s\n%s — %s Cristales (%s)" % [String(a["name"]), String(a["desc"]), GameManager.format_number(float(a["reward"])), progress_text]
 		row.add_child(lbl)
-		container.add_child(row)
+		card.add_child(row)
+
+		var ach_frac: float = 1.0 if unlocked else (0.0 if float(a["value"]) <= 0.0 else clamp(current / float(a["value"]), 0.0, 1.0))
+		var ach_bar_color := Color(1.0, 0.82, 0.25) if unlocked else Color(0.5, 0.45, 0.35)
+		card.add_child(_build_progress_bar(ach_frac, ach_bar_color))
+
+		container.add_child(card)
 
 
 # ---------- Mapa de Continentes: "mar" con los 5 Continentes como islas ----------
@@ -3549,12 +3647,22 @@ const CONTINENT_ISLAND_THEMES := [
 	{"bg": Color(0.28, 0.2, 0.45, 0.85), "border": Color(1.0, 0.78, 0.25, 0.8)},
 ]
 
+# 42 puntos (antes 14) — con el canvas mucho más grande desde la parte 55,
+# 14 se veían demasiado sueltos. Fijos (no al azar) para que no salten de
+# lugar cada vez que se reconstruye el mapa (zoom, reclamar, etc.) —
+# generados una sola vez con semilla fija, no a mano.
 const CONTINENT_MAP_WAVE_FRACTIONS := [
-	Vector2(0.15, 0.08), Vector2(0.55, 0.05), Vector2(0.85, 0.14),
-	Vector2(0.25, 0.28), Vector2(0.75, 0.32), Vector2(0.10, 0.42),
-	Vector2(0.60, 0.46), Vector2(0.90, 0.52), Vector2(0.30, 0.60),
-	Vector2(0.70, 0.66), Vector2(0.15, 0.78), Vector2(0.55, 0.82),
-	Vector2(0.85, 0.88), Vector2(0.35, 0.94),
+	Vector2(0.631, 0.044), Vector2(0.289, 0.234), Vector2(0.722, 0.670), Vector2(0.869, 0.103),
+	Vector2(0.427, 0.049), Vector2(0.236, 0.505), Vector2(0.055, 0.211), Vector2(0.641, 0.543),
+	Vector2(0.237, 0.586), Vector2(0.791, 0.026), Vector2(0.787, 0.690), Vector2(0.350, 0.169),
+	Vector2(0.930, 0.343), Vector2(0.117, 0.113), Vector2(0.827, 0.600), Vector2(0.789, 0.721),
+	Vector2(0.534, 0.954), Vector2(0.386, 0.550), Vector2(0.810, 0.614), Vector2(0.840, 0.574),
+	Vector2(0.692, 0.064), Vector2(0.244, 0.298), Vector2(0.105, 0.243), Vector2(0.125, 0.287),
+	Vector2(0.628, 0.370), Vector2(0.378, 0.221), Vector2(0.281, 0.919), Vector2(0.639, 0.605),
+	Vector2(0.191, 0.720), Vector2(0.184, 0.384), Vector2(0.960, 0.634), Vector2(0.554, 0.677),
+	Vector2(0.822, 0.765), Vector2(0.245, 0.051), Vector2(0.327, 0.277), Vector2(0.228, 0.925),
+	Vector2(0.854, 0.322), Vector2(0.646, 0.400), Vector2(0.890, 0.460), Vector2(0.279, 0.257),
+	Vector2(0.558, 0.272), Vector2(0.580, 0.882),
 ]
 
 
@@ -3717,11 +3825,24 @@ func _refresh_continent_map(focus_active_mine: bool = false) -> void:
 	sea.size = canvas_size
 	continent_map_canvas.add_child(sea)
 
-	for frac in CONTINENT_MAP_WAVE_FRACTIONS:
+	for wave_i in range(CONTINENT_MAP_WAVE_FRACTIONS.size()):
+		var frac: Vector2 = CONTINENT_MAP_WAVE_FRACTIONS[wave_i]
 		var wave := Panel.new()
-		var wave_size: float = randf_range(34.0, 60.0) * zoom
 		var wave_sb := StyleBoxFlat.new()
-		wave_sb.bg_color = Color(0.6, 0.78, 0.85, 0.10)
+		# Alterna dos estilos para que no se vean todas iguales: "espuma"
+		# (relleno sólido tenue) y "onda" (solo el borde, como una ondita en
+		# el agua) — antes todas eran el mismo círculo relleno.
+		var is_ripple: bool = wave_i % 3 == 0
+		var wave_size: float = (randf_range(46.0, 78.0) if is_ripple else randf_range(26.0, 48.0)) * zoom
+		if is_ripple:
+			wave_sb.bg_color = Color(0, 0, 0, 0)
+			wave_sb.border_width_left = 2
+			wave_sb.border_width_right = 2
+			wave_sb.border_width_top = 2
+			wave_sb.border_width_bottom = 2
+			wave_sb.border_color = Color(0.6, 0.78, 0.85, 0.16)
+		else:
+			wave_sb.bg_color = Color(0.6, 0.78, 0.85, 0.10)
 		wave_sb.corner_radius_top_left = int(wave_size / 2.0)
 		wave_sb.corner_radius_top_right = int(wave_size / 2.0)
 		wave_sb.corner_radius_bottom_left = int(wave_size / 2.0)
@@ -3732,17 +3853,41 @@ func _refresh_continent_map(focus_active_mine: bool = false) -> void:
 		wave.position = (frac as Vector2) * canvas_size - wave.size / 2.0
 		continent_map_canvas.add_child(wave)
 
-	# Ruta marítima punteada entre continentes consecutivos — decorativa,
-	# para que se note el orden en que se van desbloqueando.
+	# Ruta marítima entre continentes consecutivos — PUNTEADA de verdad (varios
+	# segmentos cortos con huecos, no una línea sólida) y con un barquito en
+	# el medio, para que se sienta más "mapa de aventura" que un diagrama.
 	for c in range(GameManager.CONTINENTS.size() - 1):
 		var pa: Vector2 = CONTINENT_MAP_BASE_CONTINENT_POS[c] * zoom
 		var pb: Vector2 = CONTINENT_MAP_BASE_CONTINENT_POS[c + 1] * zoom
-		var route := Line2D.new()
-		route.add_point(pa)
-		route.add_point(pb)
-		route.width = 5.0 * zoom
-		route.default_color = Color(0.85, 0.82, 0.6, 0.35)
-		continent_map_canvas.add_child(route)
+		var route_vec: Vector2 = pb - pa
+		var route_len: float = route_vec.length()
+		if route_len > 1.0:
+			var route_dir: Vector2 = route_vec / route_len
+			var dash_len := 18.0 * zoom
+			var gap_len := 14.0 * zoom
+			var step := dash_len + gap_len
+			var dist := 0.0
+			while dist < route_len:
+				var seg_end: float = min(dist + dash_len, route_len)
+				var dash := Line2D.new()
+				dash.add_point(pa + route_dir * dist)
+				dash.add_point(pa + route_dir * seg_end)
+				dash.width = 5.0 * zoom
+				dash.default_color = Color(0.85, 0.82, 0.6, 0.45)
+				continent_map_canvas.add_child(dash)
+				dist += step
+
+		var ship := TextureRect.new()
+		ship.texture = ICON_SHIP
+		ship.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		var ship_size := Vector2(34, 34) * zoom
+		ship.size = ship_size
+		ship.pivot_offset = ship_size / 2.0
+		ship.rotation = route_vec.angle() - PI / 2.0
+		ship.position = pa + route_vec * 0.5 - ship_size / 2.0
+		ship.modulate = Color(1, 1, 1, 0.85)
+		ship.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		continent_map_canvas.add_child(ship)
 
 	for c in range(GameManager.CONTINENTS.size()):
 		_build_continent_island(c, zoom)
@@ -4124,6 +4269,8 @@ func _resolve_memory_flip() -> void:
 		_memory_game_won = true
 		GameManager.grant_crystals(MEMORY_GAME_REWARD_CRYSTALS)
 		GameManager.unlock_next_continent_via_minigame()
+		if is_instance_valid(popup_panel):
+			_spawn_confetti(popup_panel.global_position + popup_panel.size / 2.0)
 	elif _memory_game_mistakes >= MEMORY_GAME_MAX_MISTAKES:
 		_memory_game_lost = true
 
@@ -4141,6 +4288,21 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 		var mine: Dictionary = GameManager.MINES[i]
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+
+		var is_unlocked_mine: bool = i == GameManager.current_mine or GameManager.can_switch_to_mine(i)
+		var palette: Dictionary = MINE_PALETTES.get(mine["id"], {})
+		if palette.has("floor_empty"):
+			var thumb := TextureRect.new()
+			thumb.texture = palette["floor_empty"]
+			# EXPAND_IGNORE_SIZE hace falta para que el tamaño de abajo se
+			# respete de verdad — sin él, Godot dibuja el SVG a su tamaño
+			# nativo (800x220) sin importar custom_minimum_size (mismo bug
+			# que las islas del mapa de Continentes, parte 55).
+			thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			thumb.custom_minimum_size = Vector2(46, 32)
+			thumb.modulate = Color(1, 1, 1) if is_unlocked_mine else Color(1, 1, 1, 0.35)
+			row.add_child(thumb)
 
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4179,10 +4341,26 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 # Cristales, que dan un bono permanente para siempre) y deja confirmar
 # solo cuando conviene (mina 100% automatizada y al menos 1 Cristal a ganar).
 func _fill_prestige_popup(container: VBoxContainer) -> void:
+	# El número de Cristales como protagonista visual (ícono grande + fuente
+	# grande), en vez de enterrado en medio de un párrafo — es lo primero que
+	# importa de este popup.
+	var hero := HBoxContainer.new()
+	hero.add_theme_constant_override("separation", 12)
+	var hero_icon := TextureRect.new()
+	hero_icon.texture = ICON_CRYSTAL
+	hero_icon.custom_minimum_size = Vector2(44, 44)
+	hero_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	hero.add_child(hero_icon)
+	var hero_lbl := Label.new()
+	hero_lbl.text = "%s Cristales" % GameManager.format_number(GameManager.crystals)
+	hero_lbl.add_theme_font_size_override("font_size", 24)
+	hero_lbl.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+	hero.add_child(hero_lbl)
+	container.add_child(hero)
+
 	var bonus_lbl := Label.new()
 	bonus_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	bonus_lbl.text = "Tenés %s Cristales — bono permanente actual: +%.0f%% de producción en toda la mina." % [
-		GameManager.format_number(GameManager.crystals),
+	bonus_lbl.text = "Bono permanente actual: +%.0f%% de producción en toda la mina." % [
 		(GameManager.prestige_multiplier() - 1.0) * 100.0,
 	]
 	container.add_child(bonus_lbl)
@@ -4219,9 +4397,11 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 
 	container.add_child(status_lbl)
 	confirm_btn.pressed.connect(func():
+		var spawn_pos: Vector2 = confirm_btn.global_position + confirm_btn.size / 2.0
 		if GameManager.do_prestige():
 			SoundManager.play_sfx("prestige")
 			_close_popup()
+			_spawn_confetti(spawn_pos, fx_layer)
 	)
 	container.add_child(confirm_btn)
 
@@ -4382,11 +4562,22 @@ func _fill_general_popup(container: VBoxContainer) -> void:
 		container.add_child(row)
 
 	if not found_any:
+		var empty_box := VBoxContainer.new()
+		empty_box.add_theme_constant_override("separation", 6)
+		empty_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		var empty_icon := TextureRect.new()
+		empty_icon.texture = ICON_BACKPACK
+		empty_icon.custom_minimum_size = Vector2(0, 48)
+		empty_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		empty_icon.modulate = Color(1, 1, 1, 0.35)
+		empty_box.add_child(empty_icon)
 		var empty_lbl := Label.new()
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-		empty_lbl.text = "(vacío — conseguí potenciadores trabajando los pisos, o comprando abajo)"
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_lbl.text = "Vacío — conseguí potenciadores trabajando los pisos, o comprando abajo."
 		empty_lbl.modulate = Color(1, 1, 1, 0.6)
-		container.add_child(empty_lbl)
+		empty_box.add_child(empty_lbl)
+		container.add_child(empty_box)
 
 	container.add_child(HSeparator.new())
 	_add_buy_button(container)
@@ -4404,7 +4595,10 @@ func _add_buy_button(container: VBoxContainer) -> void:
 	buy_btn.icon = ICON_DICE
 	buy_btn.disabled = GameManager.money < GameManager.POTENCIADOR_BUY_COST
 	buy_btn.pressed.connect(func():
-		GameManager.buy_potenciador()
+		var spawn_pos: Vector2 = buy_btn.global_position + buy_btn.size / 2.0
+		if GameManager.buy_potenciador():
+			SoundManager.play_sfx("potenciador")
+			_spawn_confetti(spawn_pos)
 		_refresh_open_popup()
 	)
 	container.add_child(buy_btn)

@@ -15,6 +15,37 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-03] Fase 7 (parte 56) — Plan de mejoras visuales: popups con cara de juego, pisos bloqueados con arte, mapa con más mar, más "jugo"
+
+**Qué se hizo:**
+A pedido del usuario ("arma un plan completo de mejoras visuales"), revisé el juego con capturas reales de cada pantalla y armé un plan de 5 puntos, aprobado y ejecutado en orden:
+
+1. **Popups con cara de juego, no de lista de texto:**
+   - Logros/misiones: cada misión diaria ahora tiene su propio ícono (`checklist.svg`, nuevo) y, tanto misiones como logros, una **barra de progreso** (`_build_progress_bar()`, reutilizable) en vez de "(3/15)" metido en un párrafo.
+   - Almacén: el estado vacío ahora muestra una mochila grande atenuada en vez de solo texto entre paréntesis.
+   - Prestigio: el número de Cristales pasa a ser protagonista (ícono grande + fuente grande arriba de todo), no enterrado en una oración.
+   - Popup "Elegir mina": cada fila ahora muestra la miniatura real de esa mina (el mismo arte que ya usa el mapa de Continentes) — antes era puro texto, inconsistente con el mapa.
+2. **Pisos bloqueados con cara de mina, no caja lisa:** las filas "Piso 2", "Piso 3"... ahora muestran el fondo de la mina atenuado detrás del candado, en vez de un rectángulo liso sin relación visual con los pisos ya desbloqueados.
+3. **Mapa de Continentes — mar más creíble:** de 14 a 42 puntos de "olas" (con dos estilos, relleno y solo-borde, para variedad) y la ruta entre continentes ahora es punteada de verdad (segmentos con huecos) con un barquito (`ship.svg`, nuevo) en el medio, en vez de una línea sólida.
+4. **Consistencia de color por tipo de popup:** `_open_popup()` ahora acepta un color de "tiñe" opcional — Prestigio con violeta/cristal, Almacén con ámbar, Logros con dorado — en vez de que todos los popups se vean exactamente iguales.
+5. **Más "jugo":** confetti (reutilizando `_spawn_confetti`, ya existente) al comprar un potenciador, al prestigiar con éxito, y al ganar el minijuego que desbloquea un continente — antes solo pasaba en hitos de Nivel de piso.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (todo lo de arriba).
+- `game/assets/icons/checklist.svg`, `ship.svg` (nuevos).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Corrida local (Godot + Xvfb) con estado forzado: capturas confirman cada punto — se encontraron y corrigieron DOS bugs reales durante la prueba, ambos la misma causa ya vista en la parte 55 (`TextureRect` necesita `expand_mode = EXPAND_IGNORE_SIZE` para respetar el tamaño pedido): las miniaturas del popup "Elegir mina" se dibujaban gigantes sin esto, y el "dimmed" de los pisos bloqueados casi no se notaba hasta ajustar el brillo/opacidad. Ya corregidos y re-verificados con capturas limpias.
+2. También se probó con un clic real el flujo completo: prestigiar (confetti visible, ya con el popup cerrado — usa `fx_layer`, no `confetti_layer`, porque ese sí se cierra con el popup) y comprar un potenciador (confetti visible, popup todavía abierto).
+3. En el juego real: abrir Logros, Almacén, Prestigio y "Elegir mina" — deberían verse con color propio, íconos y barras de progreso; los pisos bloqueados deberían mostrar un atisbo del arte de la mina; el mapa de Continentes debería verse con más mar y una ruta punteada con barquito.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+
+---
+
 ## [2026-11-30] Fase 6 (parte 55) — Continentes como tierra de verdad (siluetas orgánicas, bien separadas por mar) + curva de velocidad por mina dentro de cada continente
 
 **Qué se hizo:**
