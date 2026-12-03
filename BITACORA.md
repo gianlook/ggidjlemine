@@ -42,7 +42,7 @@ A pedido del usuario ("arma un plan completo de mejoras visuales"), revisé el j
 
 **Costo:** $0.
 
-**Pendientes / notas:** Falta, como siempre, verificar en GitHub Actions que este build en particular desplegó bien.
+**Pendientes / notas:** ⚠️ **El build se rompió, pero NO por este cambio.** Verificado en GitHub Actions (commit `1fc2df1`): los pasos "Importar proyecto" y "Exportar build Web" corrieron limpios (el código de esta parte compila y exporta bien). El que falló fue "Subir el build Web al bucket de R2", con este error de Cloudflare: *"Please enable R2 through the Cloudflare Dashboard. [code: 10042]"* seguido de `403: Forbidden` al subir los archivos. Esto es un problema de la CUENTA de Cloudflare (R2 deshabilitado o el token sin permiso), no del código del juego — hace falta que el usuario entre al Dashboard de Cloudflare y lo revise. Hasta que eso se arregle, ningún build nuevo (de esta parte en adelante) va a poder desplegarse, aunque el código esté perfecto. El último build que SÍ llegó a producción es el de la parte 55 (commit `7b3eaa5`).
 
 ---
 
