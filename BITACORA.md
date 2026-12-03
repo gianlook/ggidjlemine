@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-03] Fase 7 (parte 58) — Export Web sin hilos (thread_support=false), para que corra en GitHub Pages
+
+**Qué se hizo:**
+El usuario completó los dos pasos manuales de la parte 57 (repo público + Pages con Source "GitHub Actions") y el deploy a GitHub Pages salió exitoso, pero al abrir `https://gianlook.github.io/ggidjlemine/` el juego no arrancaba — pantalla negra con: *"The following features required to run Godot projects on the Web are missing: Cross Origin Isolation... SharedArrayBuffer"*.
+
+Causa: el export de Web de Godot estaba usando **hilos** (`variant/thread_support`, en `true` por default aunque no apareciera escrito en `export_presets.cfg`), que necesitan que el servidor mande los headers `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy` — eso sí se podía configurar en el Worker de Cloudflare, pero **GitHub Pages no permite mandar headers propios**, así que un build con hilos nunca iba a andar ahí.
+
+Para un juego idle como este no hace falta multihilo de verdad, así que se desactivó directamente en el preset de exportación (`variant/thread_support=false`) — esto saca por completo el requisito de Cross-Origin Isolation, y de paso hace el build compatible con CUALQUIER hosting estático (no solo uno que permita configurar headers), no solo con GitHub Pages.
+
+**Archivos afectados:**
+- `game/export_presets.cfg` (`variant/thread_support=false` en el preset Web).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Verificado en GitHub Actions: el job `build` sigue exportando limpio, y `deploy-pages` publica bien.
+2. En el juego real: abrir `https://gianlook.github.io/ggidjlemine/` — ya no debería aparecer el error de "Cross Origin Isolation / SharedArrayBuffer", y el juego debería arrancar normal.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Sigue pendiente el problema de fondo de Cloudflare R2 (sin relación con esto). Una vez que el usuario lo resuelva, el Worker de Cloudflare también se va a beneficiar de este cambio (un build más liviano y compatible, aunque ahí los headers ya estaban bien configurados).
+
+---
+
 ## [2026-12-03] Fase 7 (parte 57) — GitHub Pages como segunda vía de publicación (mientras Cloudflare R2 siga roto)
 
 **Qué se hizo:**
