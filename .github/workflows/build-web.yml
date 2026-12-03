@@ -59,6 +59,17 @@ jobs:
           godot --headless --path game --export-release "Web" "$(pwd)/build_web/index.html" --verbose
           ls -la build_web
 
+      # El "shell" HTML custom (game/web/web_shell.html) ya referencia este
+      # archivo via <script src="coi-serviceworker.js">, pero Godot solo
+      # exporta la plantilla HTML en sí — este archivo aparte hay que
+      # copiarlo a mano al lado del index.html exportado. Sin él (o sin el
+      # <script> en el shell), el juego queda en pantalla negra en cualquier
+      # hosting que no pueda mandar los headers Cross-Origin-Opener-Policy/
+      # Cross-Origin-Embedder-Policy por su cuenta (GitHub Pages) — verificado
+      # con Playwright headless, ver BITACORA.md.
+      - name: Copiar el polyfill de Cross-Origin-Isolation al build
+        run: cp game/web/coi-serviceworker.js build_web/coi-serviceworker.js
+
       # Dos destinos de publicación a partir de ACÁ, cada uno en su propio
       # job (ver abajo) — así si Cloudflare falla (como pasó, cuenta con R2
       # deshabilitado), GitHub Pages se publica igual, y viceversa. El build

@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-03] Fase 7 (parte 59) — Corrección de la parte 58: el fix real era un polyfill de Cross-Origin-Isolation, no `thread_support`
+
+**Qué se hizo:**
+La parte 58 decía que desactivar `variant/thread_support` sacaba el requisito de Cross-Origin-Isolation. Esa entrada estaba **mal**: el usuario probó la página publicada (refresh normal e incógnito) y el error "Cross Origin Isolation / SharedArrayBuffer" seguía apareciendo igual. Mi "confirmación" de que el fix había funcionado también estaba mal — hice un `curl` contra `gianlook.github.io` y no encontré el texto del chequeo, pero en realidad ese dominio está bloqueado por el proxy de red de este sandbox (devuelve una página de error de 76 bytes), así que lo que grepeaba era esa página de error, no el sitio real. Le confirmé algo falso al usuario por este motivo; quedó corregido.
+
+Causa real, confirmada bajando la plantilla de exportación Web oficial de Godot 4.2.2 e inspeccionando directamente el `index.js` que genera: viene compilada con memoria compartida (hilos) **sin condición alguna** — no existe una plantilla alternativa sin hilos, así que la opción `variant/thread_support` del preset no tiene ningún efecto real sobre esto (se la sacó del preset para no dejar una opción que confunde). El motivo por el que el juego no arranca es que `Engine.getMissingFeatures()` revisa `window.crossOriginIsolated`/`SharedArrayBuffer` ANTES de arrancar el juego, y GitHub Pages no permite configurar headers propios (`Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy`) para activar eso.
+
+Fix real: un polyfill vía Service Worker (técnica conocida como "coi-serviceworker", usada para publicar juegos Godot/Unity con hilos en hostings estáticos como GitHub Pages o itch.io). El Service Worker intercepta cada fetch y reinyecta los headers COOP/COEP en la respuesta, logrando que el navegador trate la página como aislada aunque el servidor nunca mandó esos headers; como un Service Worker recién registrado no controla la carga que lo registró, la página se recarga una sola vez (controlado con `sessionStorage` para no entrar en loop) para que esa recarga sí pase por el worker. Se integra vía un shell HTML custom de exportación (`html/custom_html_shell`) que carga el script, y un paso nuevo de CI que copia el service worker al lado del build exportado.
+
+Verificado localmente (no en el sitio público, por el bloqueo de proxy mencionado): se bajaron las plantillas de exportación reales, se hizo una exportación Web real del proyecto, y se probó con Playwright (Chromium headless) contra un servidor estático sin headers propios (`python3 -m http.server`, replicando exactamente la limitación de GitHub Pages) — con perfiles de navegador nuevos y limpios, confirmado que `window.crossOriginIsolated` queda en `true` tras la recarga y el motor de Godot arranca y renderiza la pantalla real del juego.
+
+**Archivos afectados:**
+- `game/export_presets.cfg` (se sacó `variant/thread_support=false`, que no hacía nada; se agregó `html/custom_html_shell="res://web/web_shell.html"`).
+- `game/web/web_shell.html` (nuevo — copia del shell HTML que genera Godot, con una línea agregada para cargar el service worker).
+- `game/web/coi-serviceworker.js` (nuevo — el polyfill de Cross-Origin-Isolation).
+- `.github/workflows/build-web.yml` (paso nuevo que copia `coi-serviceworker.js` al build exportado, antes de subirlo como artifact).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Verificado en GitHub Actions: el job `build` exporta limpio y copia el service worker; `deploy-pages` publica bien.
+2. En el juego real: abrir `https://gianlook.github.io/ggidjlemine/` — puede tardar un instante extra en la primera carga (la página se recarga una vez sola), pero después el juego debería arrancar normal, sin el error de Cross Origin Isolation.
+3. Si volviera a aparecer el error, revisar con las herramientas de desarrollador del navegador (pestaña Application → Service Workers) que `coi-serviceworker.js` se haya registrado.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Nota para mí mismo a futuro en este proyecto: este sandbox bloquea `github.io` por política de red del proxy — un `curl`/`grep` contra esa URL devuelve la página de error del proxy, no el sitio real, y puede dar falsos negativos como el de la parte 58. Nunca más confiar en eso para verificar GitHub Pages; usar en cambio una exportación local + Playwright, o pedirle al usuario que pruebe directamente. Sigue pendiente, sin relación con esto, el problema de Cloudflare R2 ("Please enable R2 through the Cloudflare Dashboard. [code: 10042]").
+
+---
+
 ## [2026-12-03] Fase 7 (parte 58) — Export Web sin hilos (thread_support=false), para que corra en GitHub Pages
 
 **Qué se hizo:**
