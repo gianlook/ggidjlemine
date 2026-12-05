@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 69) — Piso 0: Ascensorista, Recolector y los 30 pisos en UNA sola escena continua (ya no hay escena duplicada)
+
+**Qué se hizo:**
+El usuario describió en detalle la mecánica real que esperaba (Minero pica → Ascensorista recorre los pisos de punta a punta, arrancando y volviendo siempre donde está el Recolector → Recolector cruza hasta el almacén) y señaló el problema de fondo: esa escena (Ascensorista+Recolector) vivía DUPLICADA — una vez arriba, en una franja FIJA aparte de la mina (partes 61-68), y otra vez (el Ascensorista real, el que de verdad sube/baja) adentro de la lista scrolleable de pisos. Dos escenas con los mismos personajes, en vez de una sola.
+
+Se unifica todo en una sola lista continua y scrolleable: el Recolector y el almacén pasan a ser el **Piso 0**, arriba de todo, dentro de `floors_stack` (la misma lista de `_build_floors_section`) — no una franja fija aparte. La franja fija de arriba (`_build_top_bar`) vuelve a ser solo el HUD de Dinero, sin ninguna escena. El Ascensorista REAL (`elevator_sprite`, el que ya viajaba por los 30 pisos) ahora arranca y vuelve siempre al Piso 0 (`ELEVATOR_HOME_POSITION`), en vez de quedar un ícono separado y decorativo (`elevator_mini_icon`) en la franja fija — se saca ese ícono duplicado del todo.
+
+De paso, dos ajustes de comportamiento que el usuario describió explícitamente y que antes no eran así: (1) se agrega el tramo real de viaje entre el Piso 0 y el Piso 1 (antes el Ascensorista "aparecía" directo en el Piso 1); (2) el Ascensorista solo se detiene a "recoger" BAJANDO — subiendo ya no para en ningún piso (ya recogió todo en la bajada), así que vuelve más rápido, tal como describió el usuario ("ya no está pasando para recolectar... sube más rápido").
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (nueva constante `PISO_0_HEIGHT`/`ELEVATOR_HOME_POSITION`; `_build_top_bar` recortado a solo HUD; `_build_floors_section` gana `piso0_layer` con el Recolector/almacén/zonas tocables; `_refresh_floors` ajusta el acumulador de Y; `_elevator_pass` gana el tramo Piso 0↔Piso 1 y deja de parar subiendo; `_pulse_elevator_handoff` rebota el Ascensorista real en vez de un ícono aparte).
+
+**Cómo verificar:**
+1. Abrir el juego: debajo del HUD de Dinero (ahora solo una franja angosta) debe verse, en una sola lista continua que se puede scrollear sin cortes, el Piso 0 (Ascensorista+Recolector+almacén) y, bajando, los pisos 1 a 30 — ya NO debe verse una escena separada arriba y otra de nuevo más abajo.
+2. Automatizar Ascensorista y algún piso: el Ascensorista real debe arrancar desde el Piso 0, bajar visitando los pisos (deteniéndose solo en los automatizados), y volver más rápido sin parar en ninguno.
+3. Al volver al Piso 0, el envase debe pulsar (la entrega) y el Recolector debe cruzar hasta el almacén y mostrar "vendido".
+4. Verificado con Godot + Xvfb (4 capturas: estado inicial, bajando, en pleno recorrido, y de vuelta en el Piso 0 con "vendido" visible) — sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Esto resuelve el pedido puntual de esta vuelta (la "duplicación" de escenas). El resto de las mejoras visuales (planes de las partes 62-68) sigue en pie, sin cambios. Pendientes de siempre sin cambios: Android bloqueado, monetización real sin conectar.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 68) — "Nivel X/5 — manual" se muda a un popup, deja de estar en la pantalla principal
 
 **Qué se hizo:**

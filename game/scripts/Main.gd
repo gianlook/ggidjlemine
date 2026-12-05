@@ -213,9 +213,9 @@ const BOTTOM_BAR_HEIGHT := 74.0
 # ---------- Fondos temáticos de cada panel de rol (Fase 6) ----------
 # Antes cada panel (Minero/Ascensorista/Recolector) era un rectángulo vacío,
 # sin nada de fondo — a pedido del usuario, cada uno tiene ahora su propia
-# escena de fondo. Ya solo se usa la del Recolector (fondo de toda la franja
-# de arriba, ver _build_top_bar) — las de Minero/Ascensorista quedaron sin
-# uso cuando se sacó el panel de rol apilado de la pantalla principal.
+# escena de fondo. Ya solo se usa la del Recolector (fondo del Piso 0, ver
+# _build_floors_section) — las de Minero/Ascensorista quedaron sin uso
+# cuando se sacó el panel de rol apilado de la pantalla principal.
 const ROLE_PANEL_BG := {
 	"recolector": preload("res://assets/panels/exterior_panel_bg.svg"),
 }
@@ -253,8 +253,21 @@ const ROW_HEIGHT_LOCKED := 60.0
 # pantalla (420) da ~115.5; se redondea a 116 para que el acumulador de
 # _floor_y_offsets quede en números enteros.
 const BANNER_HEIGHT := 116.0
+# Piso 0: el Recolector y el almacén, arriba de todo, DENTRO del mismo
+# carril scrolleable que los pisos 1-30 (antes vivían en una franja fija
+# aparte, arriba de la pantalla — el usuario lo marcó como "duplicado": se
+# veía una escena con Ascensorista+Recolector arriba, y otra vez
+# Ascensorista+Mineros más abajo, como si fueran dos juegos superpuestos en
+# vez de uno solo). Ahora es un piso más de la misma lista — el Ascensorista
+# real arranca y vuelve siempre acá (ver _elevator_pass), igual que describió
+# el usuario: "el punto de inicio del ascensorista es donde se encuentra el
+# almacenero".
+const PISO_0_HEIGHT := 230.0
 
 const ELEVATOR_SPRITE_SIZE := Vector2(58, 63)
+# Posición de reposo del Ascensorista real: en el Piso 0, junto al
+# Recolector — "home" antes/después de cada bajada (ver _elevator_pass).
+const ELEVATOR_HOME_POSITION := Vector2(4, PISO_0_HEIGHT / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0)
 const ELEVATOR_BASE_PASS_SECONDS := 6.0    # duración de un tramo (ida) a capacidad base
 const ELEVATOR_MIN_PASS_SECONDS := 1.5
 const ELEVATOR_MAX_PASS_SECONDS := 10.0
@@ -262,9 +275,10 @@ const ELEVATOR_STOP_SECONDS := 0.25        # pausa al "recoger" en un piso autom
 
 const COLLECTOR_SPRITE_SIZE := Vector2(58, 63)
 # El Recolector arranca después de la columna del Ascensorista (ver
-# _build_top_bar) y cruza toda la franja hasta el almacén dibujado bien a
-# la derecha del fondo (ver exterior_panel_bg.svg) — antes el recorrido
-# terminaba a la mitad de la franja, lejos de cualquier almacén dibujado, y
+# PISO_0_HEIGHT/_build_floors_section) y cruza todo el Piso 0 hasta el
+# almacén dibujado bien a la derecha del fondo (ver exterior_panel_bg.svg)
+# — antes el recorrido terminaba a la mitad de la franja, lejos de
+# cualquier almacén dibujado, y
 # el usuario no podía "leer" adónde iba el material.
 const COLLECTOR_START_X := 76.0
 const COLLECTOR_TRACK_WIDTH := 290.0
@@ -274,17 +288,14 @@ const COLLECTOR_MAX_PASS_SECONDS := 3.0
 const COLLECTOR_BOB_AMPLITUDE := 4.0        # rebote de "pisada" mientras camina al almacén
 const COLLECTOR_BOB_STEPS := 3.0            # pisadas por tramo (tramo más largo que el del Minero)
 
-# Barra fija de arriba (ver _build_top_bar): el HUD de Dinero ya no es un
-# panel opaco aparte que empuja todo hacia abajo — ahora va superpuesto sobre
-# el mismo cielo exterior del Recolector (extendido hacia arriba), como una
-# sola franja fija de borde a borde. TOP_BAR_HUD_HEIGHT es el espacio de
-# arriba para el HUD; TOP_BAR_SKY_HEIGHT es el alto de la escena de abajo
-# (Ascensorista + Recolector cruzando al almacén) — se subió de 84 a 168 (el
-# usuario la vio "apretada/desordenada": el ícono del Ascensorista, el
-# envase y el indicador de piso se superponían casi sin aire).
+# Barra fija de arriba (ver _build_top_bar): solo el HUD de Dinero — antes
+# esta franja incluía además una "escena de superficie" aparte
+# (Ascensorista+Recolector cruzando a un almacén, partes 61-68), separada de
+# la mina real; el usuario la marcó como un duplicado de lo que ya se ve
+# abajo, en el Piso 0 (ver PISO_0_HEIGHT), así que se saca de acá — esta
+# franja vuelve a ser solo el HUD, fija, sin escena.
 const TOP_BAR_HUD_HEIGHT := 76.0
-const TOP_BAR_SKY_HEIGHT := 168.0
-const TOP_BAR_HEIGHT := TOP_BAR_HUD_HEIGHT + TOP_BAR_SKY_HEIGHT
+const TOP_BAR_HEIGHT := TOP_BAR_HUD_HEIGHT
 
 # Pedacitos de carbón/roca que saltan cuando el Minero pica (ver
 # _spawn_coal_chips(), llamado desde _update_miner_bob()).
@@ -356,9 +367,9 @@ var _wheel_last_result: Dictionary = {}
 var ad_bonus_btn: Button
 var _ad_bonus_was_visible: bool = false
 
-# Insignia chica de "Nivel X/5" sobre cada personaje en la escena de
-# superficie (ver _build_top_bar/_refresh_role_badges) — el estado completo
-# y el botón de trabajar/obtener potenciador viven en el popup de "Cambiar
+# Insignia chica de "Nivel X/5" sobre cada personaje en el Piso 0 (ver
+# _build_floors_section/_refresh_role_badges) — el estado completo y el
+# botón de trabajar/obtener potenciador viven en el popup de "Cambiar
 # potenciador" (_fill_install_popup), no acá.
 var role_level_badges: Dictionary = {}
 
@@ -369,8 +380,6 @@ var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
 var top_bar_crate_icon: TextureRect
 var elevator_status_label: Label
-var elevator_mini_icon: TextureRect
-var _elevator_mini_icon_base_y: float = 0.0
 
 # Posición Y (arriba de la fila) de cada piso dentro de floors_stack — hace
 # falta calcularlo a mano porque las filas ya no miden todas lo mismo (los
@@ -703,25 +712,16 @@ func _build_ui() -> void:
 	top_spacer.custom_minimum_size = Vector2(0, TOP_BAR_HEIGHT)
 	root.add_child(top_spacer)
 
-	# Antes acá iba un "pozo" chico y fijo (Fase 6) con su propio Ascensorista
-	# y Minero animados, aparte del carril real de la lista de pisos de abajo
-	# — era, literalmente, un segundo Ascensorista corriendo en paralelo al
-	# de verdad (el que sí recorre los 30 pisos). Se sacó del todo: ahora hay
-	# un solo Ascensorista (el del carril real, ver _build_floors_section).
-	#
-	# Hasta hace poco, acá iba además una franja de "superficie" con
-	# Ascensorista/Recolector lado a lado mostrando "Nivel X/5 — modo manual"
-	# + botón "Trabajar" siempre visible en la pantalla principal — el
-	# usuario, comparando con una captura de Idle Miner Tycoon, pidió
-	# explícitamente que ESO viva dentro de un popup, no en la pantalla
-	# principal (quedaba ocupando lugar fijo igual que lo hacía antes de la
-	# parte 61, solo que lado a lado en vez de apilado). Se sacó del todo:
-	# ahora Ascensorista/Recolector solo se ven en la escena fija de arriba
-	# (ver _build_top_bar) con una insignia chica de Nivel, y el estado
-	# completo + el botón de trabajar/obtener potenciador viven en el popup
-	# de "Cambiar potenciador" de cada uno (ver _fill_install_popup), que
-	# ahora se puede abrir en CUALQUIER momento (antes solo una vez
-	# automatizado) desde los íconos del HUD.
+	# Antes acá iba un "pozo" chico y fijo (Fase 6), y después (partes 61-68)
+	# una franja de "superficie" FIJA y aparte, fuera de esta lista
+	# scrolleable, con su propio Ascensorista+Recolector — el usuario la
+	# marcó como un duplicado real: se veía una escena arriba (fija) con
+	# esos dos personajes, y otra vez el Ascensorista con los Mineros más
+	# abajo, como si fueran dos juegos superpuestos en uno. Se sacó del todo:
+	# ahora Ascensorista, Recolector y los 30 pisos viven en UNA sola lista
+	# continua y scrolleable (_build_floors_section) — el Recolector/almacén
+	# son el "Piso 0", arriba de todo, y el Ascensorista real arranca y
+	# vuelve siempre ahí (ver PISO_0_HEIGHT / _elevator_pass).
 	root.add_child(_build_floors_section())
 
 	# Espaciador al final del contenido scrolleable, del mismo alto que la
@@ -999,9 +999,8 @@ func _build_ui() -> void:
 	# pantalla — no se mueve si el usuario hace scroll hacia abajo, a
 	# diferencia del viejo botón "Quitar anuncios" (que era una fila más,
 	# perdida entre las demás). Va como hijo directo de la raíz (`self`, un
-	# Control simple, no un Container) con un rect fijo por offsets — igual
-	# que elevator_mini_icon/elevator_status_label más abajo — para que no
-	# scrollee con el resto ni un Container le imponga otro tamaño/posición.
+	# Control simple, no un Container) con un rect fijo por offsets, para que
+	# no scrollee con el resto ni un Container le imponga otro tamaño/posición.
 	# Justo debajo de la franja fija de arriba (ver _build_top_bar), para no
 	# superponerse con el HUD de Dinero ni con el Recolector.
 	# Se agrega ANTES del popup layer para que un popup abierto la tape (no
@@ -1075,7 +1074,7 @@ func _build_ui() -> void:
 	var floor_nav_up_btn := Button.new()
 	floor_nav_up_btn.icon = ICON_ARROW_UP
 	floor_nav_up_btn.expand_icon = true
-	floor_nav_up_btn.tooltip_text = "Ir al Piso 1"
+	floor_nav_up_btn.tooltip_text = "Ir arriba (Piso 0)"
 	floor_nav_up_btn.anchor_left = 0.0
 	floor_nav_up_btn.anchor_right = 0.0
 	floor_nav_up_btn.anchor_top = 0.0
@@ -1341,15 +1340,13 @@ func _spawn_confetti(center: Vector2, layer: Control = null) -> void:
 		tween.chain().tween_callback(piece.queue_free)
 
 
-# Franja fija de arriba (no scrollea): el cielo exterior del Recolector,
-# extendido hacia arriba, con el HUD de Dinero superpuesto encima — en vez de
-# un panel opaco aparte (el viejo hud_wrap) que empujaba el resto de la
-# pantalla hacia abajo. La mitad de abajo tiene al Recolector, el envase, y
-# los íconos de Minero/Ascensorista/Recolector que abren cada uno su popup de
-# "Cambiar potenciador" — antes esos dos primeros abrían tocando directamente
-# a los personajes en un "pozo" fijo aparte (ver Fase 6 parte 30 en la
-# bitácora), que se sacó del todo por duplicar al Ascensorista real (el del
-# carril largo, ver _build_floors_section).
+# Franja fija de arriba (no scrollea): solo el HUD de Dinero. Antes esta
+# franja seguía con una "escena de superficie" aparte (Ascensorista +
+# Recolector cruzando a un almacén) — el usuario la reportó como un
+# duplicado de lo que ya se ve en el Piso 0, arriba de todo DENTRO de la
+# mina scrolleable (ver _build_floors_section/PISO_0_HEIGHT): dos escenas
+# con los mismos personajes, una fija y otra adentro de la lista, como si
+# fueran dos juegos superpuestos. Se saca esa escena de acá del todo.
 func _build_top_bar() -> Control:
 	var top_bar := Control.new()
 	top_bar.anchor_left = 0.0
@@ -1362,20 +1359,13 @@ func _build_top_bar() -> Control:
 	top_bar.offset_bottom = TOP_BAR_HEIGHT
 	top_bar.clip_contents = true
 
-	# Antes era un color plano — el Recolector está afuera de la mina (lleva
-	# el material hasta el almacén, donde se vende), así que usa el mismo
-	# fondo exterior que su panel (ver ROLE_PANEL_BG), estirado para cubrir
-	# toda la franja, HUD incluido.
-	var bg := TextureRect.new()
-	bg.texture = ROLE_PANEL_BG["recolector"]
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	top_bar.add_child(bg)
-
-	# ---- HUD de Dinero, superpuesto arriba de todo ----
-	# Un velo semi-transparente (no un panel opaco) detrás del texto, para
-	# que se note que está superpuesto al cielo y no lo tape del todo.
+	# Un velo semi-transparente (no un panel opaco) detrás del texto, sobre
+	# un fondo oscuro liso — ya no hay escena de superficie debajo que
+	# "asomar".
+	var hud_bg := ColorRect.new()
+	hud_bg.color = Color(0.106, 0.09, 0.075)
+	hud_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	top_bar.add_child(hud_bg)
 	var hud_scrim := ColorRect.new()
 	hud_scrim.color = Color(0.06, 0.05, 0.04, 0.55)
 	hud_scrim.anchor_right = 1.0
@@ -1492,126 +1482,6 @@ func _build_top_bar() -> Control:
 
 	top_bar.add_child(hud)
 
-	# ---- Escena de superficie, en la mitad de abajo de esta misma franja ----
-	# Antes esto era una tira de solo 84px con el ícono del Ascensorista, el
-	# envase y el indicador de piso amontonados contra el borde derecho,
-	# literalmente encima del camino del Recolector — a pedido del usuario
-	# ("todo desordenado"), se reorganiza en 3 zonas CLARAMENTE separadas,
-	# de izquierda a derecha (mismo sentido que pidió para la animación):
-	# 1 - el pozo del Ascensorista (rieles + ícono que rebota al entregar),
-	# 2 - el Recolector cruzando con el envase,
-	# 3 - el almacén (dibujado en exterior_panel_bg.svg) donde termina.
-	var SURFACE_SCENE_TOP := TOP_BAR_HUD_HEIGHT
-
-	# 1 - Pozo del Ascensorista — un riel angosto a la izquierda, con su ícono
-	# quieto ahí (el Ascensorista REAL, que sube y baja de verdad los 30
-	# pisos, vive en el carril largo de la mina — ver _build_floors_section;
-	# esto es la lectura rápida "acá está, todavía trabajando" en la
-	# superficie, con un rebote en el momento exacto de cada entrega real).
-	# Se extiende casi hasta el borde de abajo de la franja (antes se quedaba
-	# 34px antes, con un hueco notorio) — así, en la posición de scroll más
-	# común (arriba del todo), el riel queda pegado contra el banner de
-	# entrada a la mina (ver _refresh_floors) y se lee como el mismo pozo
-	# continuando hacia abajo, en vez de dos elementos sueltos sin relación
-	# (etapa 3 del plan de mejoras visuales, BITACORA).
-	var shaft_rail := ColorRect.new()
-	shaft_rail.color = Color(0.09, 0.075, 0.06, 0.55)
-	shaft_rail.position = Vector2(28, SURFACE_SCENE_TOP + 6)
-	shaft_rail.size = Vector2(10, TOP_BAR_SKY_HEIGHT - 14)
-	top_bar.add_child(shaft_rail)
-
-	# Insignia chica de "Nivel X/5" arriba del ícono — todo lo demás (estado
-	# completo, botón de trabajar/obtener potenciador) vive en el popup, no
-	# acá (ver _refresh_role_badges / _fill_install_popup). El ícono se corre
-	# 14px más abajo (y se achica un toque, 48→44) para dejarle lugar arriba.
-	var ascensorista_badge := Label.new()
-	ascensorista_badge.add_theme_font_size_override("font_size", 11)
-	ascensorista_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ascensorista_badge.position = Vector2(0, SURFACE_SCENE_TOP)
-	ascensorista_badge.size = Vector2(66, 14)
-	top_bar.add_child(ascensorista_badge)
-	role_level_badges["ascensorista"] = ascensorista_badge
-
-	elevator_mini_icon = TextureRect.new()
-	elevator_mini_icon.texture = TEX_ASCENSORISTA
-	elevator_mini_icon.custom_minimum_size = Vector2(44, 44)
-	elevator_mini_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	elevator_mini_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	elevator_mini_icon.position = Vector2(11, SURFACE_SCENE_TOP + 14)
-	top_bar.add_child(elevator_mini_icon)
-	_elevator_mini_icon_base_y = elevator_mini_icon.position.y
-
-	top_bar_crate_icon = TextureRect.new()
-	top_bar_crate_icon.texture = ICON_CRATE
-	top_bar_crate_icon.custom_minimum_size = Vector2(22, 22)
-	top_bar_crate_icon.pivot_offset = Vector2(11, 11)
-	top_bar_crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	top_bar_crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	top_bar_crate_icon.position = Vector2(20, SURFACE_SCENE_TOP + 58)
-	top_bar.add_child(top_bar_crate_icon)
-
-	elevator_status_label = Label.new()
-	elevator_status_label.text = "Piso 1/%d" % GameManager.NUM_FLOORS
-	elevator_status_label.add_theme_font_size_override("font_size", 12)
-	elevator_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	elevator_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	elevator_status_label.position = Vector2(0, SURFACE_SCENE_TOP + TOP_BAR_SKY_HEIGHT - 28)
-	elevator_status_label.size = Vector2(70, 24)
-	top_bar.add_child(elevator_status_label)
-
-	# 2 - El Recolector cruza de izquierda (donde recibe) a derecha (el
-	# almacén, ver COLLECTOR_START_X/TRACK_WIDTH más arriba). Insignia de
-	# Nivel en posición FIJA sobre su punto de partida — mientras está en
-	# modo manual (lo único que la insignia llega a mostrar, ver
-	# _refresh_role_badges) el Recolector no se mueve de ahí, así que no
-	# hace falta que la insignia lo siga.
-	var recolector_badge := Label.new()
-	recolector_badge.add_theme_font_size_override("font_size", 11)
-	recolector_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	recolector_badge.position = Vector2(COLLECTOR_START_X - 8, SURFACE_SCENE_TOP + TOP_BAR_SKY_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 40)
-	recolector_badge.size = Vector2(COLLECTOR_SPRITE_SIZE.x + 16, 14)
-	top_bar.add_child(recolector_badge)
-	role_level_badges["recolector"] = recolector_badge
-
-	collector_sprite = TextureRect.new()
-	collector_sprite.texture = TEX_RECOLECTOR
-	collector_sprite.custom_minimum_size = COLLECTOR_SPRITE_SIZE
-	collector_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	collector_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	collector_sprite.position = Vector2(COLLECTOR_START_X, SURFACE_SCENE_TOP + TOP_BAR_SKY_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 24)
-	top_bar.add_child(collector_sprite)
-
-	# Antes esta zona tocable ocupaba TODO el ancho de la franja de abajo,
-	# tapando sin querer al pozo del Ascensorista (que vive en ese mismo
-	# rango de alto, a la izquierda) — tocar el ícono del Ascensorista en la
-	# escena terminaba produciendo del Recolector, no del Ascensorista. Se
-	# parte en dos: una zona angosta a la izquierda para el pozo, y el resto
-	# para el Recolector (que ya arranca más a la derecha, ver
-	# COLLECTOR_START_X).
-	var ascensorista_tap := _make_tap_zone(func(): _on_role_icon_pressed("ascensorista", elevator_mini_icon))
-	ascensorista_tap.anchor_left = 0.0
-	ascensorista_tap.anchor_right = 0.0
-	ascensorista_tap.anchor_top = 0.0
-	ascensorista_tap.anchor_bottom = 0.0
-	ascensorista_tap.offset_left = 0.0
-	ascensorista_tap.offset_right = 70.0
-	ascensorista_tap.offset_top = TOP_BAR_HUD_HEIGHT
-	ascensorista_tap.offset_bottom = TOP_BAR_HEIGHT
-	top_bar.add_child(ascensorista_tap)
-
-	# El resto de la franja (el Recolector) — abre su popup de "Cambiar
-	# potenciador" (con la opción de comprar más ahí mismo) una vez
-	# automatizado, o produce con un toque mientras sigue en modo manual.
-	var recolector_tap := _make_tap_zone(func(): _on_role_icon_pressed("recolector", collector_sprite))
-	recolector_tap.anchor_left = 0.0
-	recolector_tap.anchor_right = 1.0
-	recolector_tap.anchor_top = 0.0
-	recolector_tap.anchor_bottom = 0.0
-	recolector_tap.offset_left = 70.0
-	recolector_tap.offset_top = TOP_BAR_HUD_HEIGHT
-	recolector_tap.offset_bottom = TOP_BAR_HEIGHT
-	top_bar.add_child(recolector_tap)
-
 	return top_bar
 
 
@@ -1633,7 +1503,7 @@ func _build_floors_section() -> ScrollContainer:
 	# bloqueados) se ajusta en _refresh_floors(), acá arranca con un valor
 	# cualquiera que se corrige enseguida.
 	floors_stack = Control.new()
-	floors_stack.custom_minimum_size = Vector2(0, GameManager.NUM_FLOORS * ROW_HEIGHT)
+	floors_stack.custom_minimum_size = Vector2(0, PISO_0_HEIGHT + GameManager.NUM_FLOORS * ROW_HEIGHT)
 	# ¡ACÁ estaba el bug real de "la mina se ve vacía/gris"! Sin este
 	# size_flags, el ScrollContainer le daba a floors_stack su ANCHO mínimo
 	# (0, porque custom_minimum_size.x quedó en 0 arriba) en vez de estirarlo
@@ -1647,6 +1517,99 @@ func _build_floors_section() -> ScrollContainer:
 	# tiempo real, no adivinando por captura de pantalla.
 	floors_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(floors_stack)
+
+	# Piso 0: el Recolector y el almacén, ANTES del Piso 1 — primer hijo de
+	# floors_stack (no de floors_container, que se vacía y reconstruye en
+	# cada _refresh_floors()) para que collector_sprite sobreviva entre
+	# refrescos igual que elevator_sprite (ver rail_layer, más abajo):
+	# si se recreara cada vez, cualquier tween en curso sobre ese nodo se
+	# cortaría a mitad de camino. Responde al pedido del usuario de que
+	# Ascensorista+Recolector+Mineros se vean como UN SOLO cuadro, con el
+	# Ascensorista real arrancando y volviendo siempre acá, en vez de la
+	# escena de superficie aparte (fija, fuera de la mina) que había antes.
+	var piso0_layer := Control.new()
+	piso0_layer.anchor_right = 1.0
+	piso0_layer.offset_bottom = PISO_0_HEIGHT
+	floors_stack.add_child(piso0_layer)
+
+	var piso0_bg := TextureRect.new()
+	piso0_bg.texture = ROLE_PANEL_BG["recolector"]
+	piso0_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	piso0_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	piso0_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	piso0_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	piso0_layer.add_child(piso0_bg)
+
+	# Insignia de Nivel del Ascensorista, sobre su posición de reposo (ver
+	# ELEVATOR_HOME_POSITION más abajo) — el personaje en sí es el
+	# elevator_sprite real (ver rail_layer), no un ícono aparte: mientras
+	# está en modo manual no se mueve de acá, así que no hace falta que la
+	# insignia lo siga.
+	var ascensorista_badge := Label.new()
+	ascensorista_badge.add_theme_font_size_override("font_size", 11)
+	ascensorista_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ascensorista_badge.position = Vector2(0, 4)
+	ascensorista_badge.size = Vector2(66, 14)
+	piso0_layer.add_child(ascensorista_badge)
+	role_level_badges["ascensorista"] = ascensorista_badge
+
+	top_bar_crate_icon = TextureRect.new()
+	top_bar_crate_icon.texture = ICON_CRATE
+	top_bar_crate_icon.custom_minimum_size = Vector2(22, 22)
+	top_bar_crate_icon.pivot_offset = Vector2(11, 11)
+	top_bar_crate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	top_bar_crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_bar_crate_icon.position = Vector2(20, PISO_0_HEIGHT - 62.0)
+	piso0_layer.add_child(top_bar_crate_icon)
+
+	# El Recolector cruza de izquierda (donde recibe) a derecha (el almacén,
+	# ver COLLECTOR_START_X/TRACK_WIDTH más arriba).
+	var recolector_badge := Label.new()
+	recolector_badge.add_theme_font_size_override("font_size", 11)
+	recolector_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	recolector_badge.position = Vector2(COLLECTOR_START_X - 8, PISO_0_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 40)
+	recolector_badge.size = Vector2(COLLECTOR_SPRITE_SIZE.x + 16, 14)
+	piso0_layer.add_child(recolector_badge)
+	role_level_badges["recolector"] = recolector_badge
+
+	collector_sprite = TextureRect.new()
+	collector_sprite.texture = TEX_RECOLECTOR
+	collector_sprite.custom_minimum_size = COLLECTOR_SPRITE_SIZE
+	collector_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	collector_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	collector_sprite.position = Vector2(COLLECTOR_START_X, PISO_0_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 24)
+	piso0_layer.add_child(collector_sprite)
+
+	elevator_status_label = Label.new()
+	elevator_status_label.text = "Piso 1/%d" % GameManager.NUM_FLOORS
+	elevator_status_label.add_theme_font_size_override("font_size", 12)
+	elevator_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	elevator_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	elevator_status_label.position = Vector2(0, PISO_0_HEIGHT - 28)
+	elevator_status_label.size = Vector2(70, 24)
+	piso0_layer.add_child(elevator_status_label)
+
+	# Zona tocable del Ascensorista (izquierda, angosta) — separada de la
+	# del Recolector (el resto) por el mismo motivo de siempre: antes, con
+	# una sola zona a todo lo ancho, tocar al Ascensorista terminaba
+	# produciendo del Recolector.
+	var ascensorista_tap := _make_tap_zone(func(): _on_role_icon_pressed("ascensorista", elevator_sprite))
+	ascensorista_tap.anchor_left = 0.0
+	ascensorista_tap.anchor_right = 0.0
+	ascensorista_tap.anchor_top = 0.0
+	ascensorista_tap.anchor_bottom = 0.0
+	ascensorista_tap.offset_right = 70.0
+	ascensorista_tap.offset_bottom = PISO_0_HEIGHT
+	piso0_layer.add_child(ascensorista_tap)
+
+	var recolector_tap := _make_tap_zone(func(): _on_role_icon_pressed("recolector", collector_sprite))
+	recolector_tap.anchor_left = 0.0
+	recolector_tap.anchor_right = 1.0
+	recolector_tap.anchor_top = 0.0
+	recolector_tap.anchor_bottom = 0.0
+	recolector_tap.offset_left = 70.0
+	recolector_tap.offset_bottom = PISO_0_HEIGHT
+	piso0_layer.add_child(recolector_tap)
 
 	floors_container = VBoxContainer.new()
 	floors_container.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1663,7 +1626,7 @@ func _build_floors_section() -> ScrollContainer:
 	elevator_sprite.custom_minimum_size = ELEVATOR_SPRITE_SIZE
 	elevator_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	elevator_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	elevator_sprite.position = Vector2(4, ROW_HEIGHT / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0)
+	elevator_sprite.position = ELEVATOR_HOME_POSITION
 	rail_layer.add_child(elevator_sprite)
 
 	return scroll
@@ -1697,8 +1660,9 @@ func _refresh_labels() -> void:
 
 	if GameManager.roles["ascensorista"].get("automated", false):
 		# Antes decía "Piso X/30 bajando ↓" completo — no entraba en una
-		# línea dentro del ancho angosto del pozo (ver _build_top_bar) y se
-		# cortaba a la mitad. Acortado a lo esencial, que ya entra solo.
+		# línea dentro del ancho angosto del pozo (Piso 0, ver
+		# _build_floors_section) y se cortaba a la mitad. Acortado a lo
+		# esencial, que ya entra solo.
 		elevator_status_label.text = "%d/%d %s" % [
 			_elevator_display_floor,
 			GameManager.NUM_FLOORS,
@@ -2060,12 +2024,19 @@ func _refresh_floors() -> void:
 		child.queue_free()
 	_active_miner_sprites.clear()
 
+	# floors_container está anclado full-rect dentro de floors_stack, igual
+	# que piso0_layer (ver _build_floors_section) — sin este espaciador
+	# invisible al principio, el banner/Piso 1 de acá abajo arrancarían en
+	# el mismo y=0 y quedarían dibujados DEBAJO de piso0_layer, tapados.
+	var piso0_spacer := Control.new()
+	piso0_spacer.custom_minimum_size = Vector2(0, PISO_0_HEIGHT)
+	floors_container.add_child(piso0_spacer)
+
 	# Banner de "entrada a la mina" (arte ya existía por mina, MINE_PALETTES
-	# [...]["banner"], pero no se usaba en ningún lado) — ahora es lo primero
-	# que se ve al bajar de la superficie (paneles de Ascensorista/Recolector,
-	# ver _build_ui) hacia la mina en sí. Se reconstruye acá, junto con el
-	# resto de la lista, porque cambia según la mina activa (_mine_tex ya
-	# resuelve eso solo).
+	# [...]["banner"], pero no se usaba en ningún lado) — lo primero que se
+	# ve al bajar del Piso 0 (Recolector/almacén) hacia la mina en sí. Se
+	# reconstruye acá, junto con el resto de la lista, porque cambia según
+	# la mina activa (_mine_tex ya resuelve eso solo).
 	var banner := TextureRect.new()
 	banner.texture = _mine_tex("banner")
 	banner.custom_minimum_size = Vector2(0, BANNER_HEIGHT)
@@ -2076,13 +2047,14 @@ func _refresh_floors() -> void:
 	# Ya no hace falta "ventana" de rendimiento (eran 50 pisos, ahora son 30):
 	# se listan todos siempre, así el carril del Ascensorista coincide 1 a 1
 	# con la posición real de cada piso sin cálculos de scroll aparte. El
-	# acumulador arranca en BANNER_HEIGHT (no en 0) porque el banner de arriba
-	# empuja el Piso 1 hacia abajo esa misma distancia dentro de floors_stack
-	# — sin este ajuste, el carril del Ascensorista (rail_layer, que vive en
-	# el mismo espacio de coordenadas que floors_container) quedaría
-	# desalineado con los pisos reales.
+	# acumulador arranca en PISO_0_HEIGHT + BANNER_HEIGHT (no en 0) porque
+	# el espaciador y el banner de arriba empujan el Piso 1 hacia abajo esa
+	# misma distancia dentro de floors_stack — sin este ajuste, el carril
+	# del Ascensorista (rail_layer, que vive en el mismo espacio de
+	# coordenadas que floors_container) quedaría desalineado con los pisos
+	# reales.
 	_floor_y_offsets.clear()
-	var y := BANNER_HEIGHT
+	var y := PISO_0_HEIGHT + BANNER_HEIGHT
 	for i in range(GameManager.floors.size()):
 		_floor_y_offsets.append(y)
 		floors_container.add_child(_build_floor_row(i))
@@ -2449,23 +2421,47 @@ func _elevator_pass_duration() -> float:
 	return clamp(duration, ELEVATOR_MIN_PASS_SECONDS, ELEVATOR_MAX_PASS_SECONDS)
 
 
-# going_down = true: recorre el piso 0 al último. false: al revés (vuelve arriba).
-# Se detiene un instante en cada piso automatizado, como si recogiera ahí.
+# Mueve elevator_sprite a target_y con la misma curva de siempre (acelera y
+# frena suave, como un ascensor real, no a velocidad constante con frenada
+# en seco).
+func _tween_elevator_to(target_y: float, duration: float) -> void:
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(elevator_sprite, "position:y", target_y, duration)
+	await tween.finished
+
+
+# going_down = true: del Piso 0 (home, junto al Recolector) al último piso.
+# false: al revés (vuelve a casa). Se detiene un instante en cada piso
+# automatizado, como si recogiera ahí — SOLO bajando: a pedido del usuario
+# ("cuando ya ha recolectado hacia abajo, al momento que sube... ya no está
+# pasando para recolectar... sube más rápido"), de vuelta ya no tiene nada
+# más que levantar, así que no para en ningún piso.
 func _elevator_pass(going_down: bool) -> void:
 	# Antes esto corría siempre, aunque el Ascensorista todavía no estuviera
 	# automatizado — se veía "trabajando" (Piso X/30 subiendo/bajando) sin
 	# que hubiera ninguna producción real, lo cual confundía mucho más de lo
-	# que entretenía. Ahora se queda quieto hasta que de verdad corresponda.
+	# que entretenía. Ahora se queda quieto (en su posición de reposo, el
+	# Piso 0) hasta que de verdad corresponda.
 	if not GameManager.roles["ascensorista"].get("automated", false):
 		await get_tree().create_timer(0.5).timeout
 		return
 
 	var num_floors: int = GameManager.NUM_FLOORS
-	var leg_duration: float = _elevator_pass_duration() / float(num_floors)
+	# +1 tramo: el viaje entre el Piso 0 (home) y el Piso 1 — antes el
+	# Ascensorista "aparecía" directo en el Piso 1 sin mostrar ese primer
+	# tramo real de bajada/subida (a pedido del usuario: "su punto de inicio
+	# es donde se encuentra el almacenero... y va hacia abajo").
+	var leg_duration: float = _elevator_pass_duration() / float(num_floors + 1)
 	var order := range(num_floors)
 	if not going_down:
 		order = order.duplicate()
 		order.reverse()
+
+	if going_down and is_instance_valid(elevator_sprite):
+		var row_h0: float = _floor_row_height(GameManager.floors[0]) if GameManager.floors.size() > 0 else ROW_HEIGHT
+		var target_y0: float = (_floor_y_offsets[0] if _floor_y_offsets.size() > 0 else PISO_0_HEIGHT + BANNER_HEIGHT) + row_h0 / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
+		await _tween_elevator_to(target_y0, leg_duration)
 
 	for i in order:
 		if not is_inside_tree() or not is_instance_valid(elevator_sprite):
@@ -2478,23 +2474,13 @@ func _elevator_pass(going_down: bool) -> void:
 		var row_top: float = _floor_y_offsets[i] if i < _floor_y_offsets.size() else i * ROW_HEIGHT
 		var row_h: float = _floor_row_height(GameManager.floors[i]) if i < GameManager.floors.size() else ROW_HEIGHT
 		var target_y: float = row_top + row_h / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
-		var tween := create_tween()
-		# Antes se movía a velocidad constante y frenaba en seco en cada piso
-		# (se veía "de robot"); con esta curva acelera y frena suave, como un
-		# ascensor real.
-		tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.tween_property(elevator_sprite, "position:y", target_y, leg_duration)
-		await tween.finished
-		if i < GameManager.floors.size() and GameManager.floors[i].get("automated", false):
+		await _tween_elevator_to(target_y, leg_duration)
+		if going_down and i < GameManager.floors.size() and GameManager.floors[i].get("automated", false):
 			# Antes esta pausa era muda — se detenía un instante y ya, sin
-			# ninguna señal de que "acá está recogiendo". El único lugar
-			# donde se veía una entrega real era arriba del todo (ver
-			# _pulse_elevator_handoff), lejos del piso que el jugador
-			# probablemente está mirando. Ahora el Ascensorista REAL rebota
-			# en el momento exacto de la parada — en el mismo piso donde el
-			# Minero picó, conectando visualmente los dos sin inventar
-			# ningún mecanismo nuevo (ver etapa 3 del plan de mejoras
-			# visuales, BITACORA).
+			# ninguna señal de que "acá está recogiendo". Ahora el
+			# Ascensorista REAL rebota en el momento exacto de la parada —
+			# en el mismo piso donde el Minero picó, conectando visualmente
+			# los dos sin inventar ningún mecanismo nuevo.
 			_pulse_icon(elevator_sprite)
 			await get_tree().create_timer(ELEVATOR_STOP_SECONDS).timeout
 
@@ -2504,11 +2490,12 @@ func _elevator_pass(going_down: bool) -> void:
 	# que sincronizarlos de verdad (que el Recolector solo arranque cuando el
 	# Ascensorista "de verdad" llega) los ataría entre sí de una forma que no
 	# tiene sentido en el diseño actual (uno se volvería tan lento como el
-	# otro). En vez de eso: cuando el Ascensorista termina de SUBIR (vuelve al
-	# piso 1, arriba de todo, junto al envase del HUD), se pulsa ese envase —
-	# la señal visual de "acá dejó la carga" — para que se lea como una
-	# entrega, aunque el Recolector la levante en su propio momento.
-	if not going_down:
+	# otro). En vez de eso: cuando el Ascensorista termina de volver al Piso
+	# 0 (home, junto al Recolector), se pulsa el envase — la señal visual de
+	# "acá dejó la carga" — para que se lea como una entrega, aunque el
+	# Recolector la levante en su propio momento.
+	if not going_down and is_instance_valid(elevator_sprite):
+		await _tween_elevator_to(ELEVATOR_HOME_POSITION.y, leg_duration)
 		_pulse_elevator_handoff()
 
 
@@ -2609,16 +2596,11 @@ func _pulse_elevator_handoff() -> void:
 	tw.tween_property(top_bar_crate_icon, "scale", Vector2(1.0, 1.0), 0.26)
 	tw.tween_property(top_bar_crate_icon, "modulate", Color(1, 1, 1), 0.26)
 
-	# El pozo del Ascensorista (ver _build_top_bar) rebota en el mismo
-	# instante — así se lee como "bajó, dejó la carga, y eso es lo que el
-	# Recolector está por levantar", en vez de un envase solo que aparece
-	# brillando sin conexión con nada.
-	if is_instance_valid(elevator_mini_icon):
-		elevator_mini_icon.position.y = _elevator_mini_icon_base_y
-		var tw2 := create_tween()
-		tw2.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw2.tween_property(elevator_mini_icon, "position:y", _elevator_mini_icon_base_y + 14.0, 0.16)
-		tw2.tween_property(elevator_mini_icon, "position:y", _elevator_mini_icon_base_y, 0.24)
+	# El Ascensorista real (ya de vuelta en el Piso 0, ver _elevator_pass)
+	# rebota en el mismo instante — así se lee como "bajó, dejó la carga, y
+	# eso es lo que el Recolector está por levantar", en vez de un envase
+	# solo que aparece brillando sin conexión con nada.
+	_pulse_icon(elevator_sprite)
 
 
 func _run_collector_loop() -> void:
