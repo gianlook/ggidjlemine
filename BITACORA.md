@@ -15,6 +15,32 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 67) — Etapa 6 (final): verificación de punta a punta — cierra el plan de mejoras visuales
+
+**Qué se hizo:**
+Última etapa del plan de 6 puntos que arrancó en la parte 62 (a pedido del usuario, que reportó la pantalla "espantosa" y "desordenada" y mostró una captura de referencia de Idle Miner Tycoon). En vez de abrir popups sueltos (etapa 5) o forzar un estado con 1-2 flags (etapas 1-4), esta corrida simuló una sesión real, completa, de punta a punta, llamando las mismas funciones que llaman los botones reales (no solo asignando variables):
+
+1. Automatizar el Piso 1 y los dos roles tocando "a mano" (`tap_floor`/`tap_role` 6 veces cada uno + `claim_floor_potenciador`/`claim_role_potenciador`).
+2. Dejar correr el loop real (Ascensorista, Recolector, Minero) 4 segundos — para que un bug que solo aparece con el tiempo (un tween mal encadenado, una señal que se desconecta sola) tuviera chance de salir.
+3. Subir de Nivel el Piso 1 varias veces (`level_up_floor`).
+4. **Prestigiar de verdad** (`do_prestige()`, no un atajo) — el caso más exigente para todo lo que cambió en las partes 60-66, porque resetea pisos y roles a la vez: la franja de superficie (oculta desde que se automatizaron los 2 roles) tenía que REAPARECER sola, limpia, sin romperse.
+5. Mapa de Continentes (confirmar que la mina siguiente quedó desbloqueada), cofre diario, rueda de bonus.
+
+Resultado: **0 errores de script** en toda la corrida, incluido el momento más riesgoso (el reset de prestigio) — la franja de superficie reapareció correctamente, el piso volvió a "Nivel 1/potenciador 0/5", y la mina siguiente (Cobre) quedó desbloqueada en el mapa, tal como corresponde.
+
+**Archivos afectados:** ninguno (esta etapa fue solo verificación — no se tocó código de producción).
+
+**Cómo verificar:** jugar una partida real de punta a punta (tocar hasta automatizar, prestigiar, ver que todo vuelve a aparecer bien) — ya probado acá con Godot + Xvfb, llamando las funciones reales del juego, no solo leyendo código.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- **Con esto se completa el plan de 6 etapas** (partes 62 a 67): superficie ordenada (1), pisos grandes (2), Minero→Ascensorista→Recolector conectados (3), limpieza general y personajes duplicados (4), popups repasados (5), verificación de punta a punta (6).
+- Un detalle MENOR encontrado en esta corrida, no touched: el aviso flotante de "🏆 Logro: ..." a veces aparece superpuesto con los 3 íconos del HUD (minero/ascensorista/almacén) — es cosmético, dura 1-2 segundos, y es anterior a todo este plan (no lo causó nada de las partes 60-66) — se deja anotado por si el usuario lo quiere pulir más adelante, no se tocó para no salirse del alcance acordado.
+- Pendientes de siempre sin cambios: Android bloqueado, monetización real sin conectar.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 66) — Etapa 5 del plan de mejoras visuales: repaso de popups + un duplicado que quedaba sin arreglar
 
 **Qué se hizo:**
