@@ -15,6 +15,37 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 60) — R2 de Cloudflare habilitado por el usuario + reordenamiento de pantalla tipo Idle Miner Tycoon (superficie arriba, mina abajo)
+
+**Qué se hizo:**
+Dos cosas separadas, ambas pedidas por el usuario en el mismo intercambio:
+
+1. **Cloudflare R2 habilitado:** el usuario entró al Dashboard de Cloudflare (guiado paso a paso, con capturas) y activó la suscripción a R2 (plan gratis, $0/mes) — eso era lo único que faltaba para que el job "Publicar en Cloudflare" del CI dejara de fallar. Confirmado: se disparó el workflow a mano después de habilitarlo y los 3 jobs (build, GitHub Pages, Cloudflare) corrieron exitosos.
+
+2. **Reordenamiento de pantalla, inspirado en una captura de Idle Miner Tycoon que mostró el usuario:** pidió ese mismo "sistema" — superficie (edificios/ascensor a la vista, con paisaje de fondo) arriba, mina subterránea abajo con indicador de "Nivel" y flechas de navegación. Se le preguntó qué parte específica quería (solo el layout, el arte también, o solo pasar a horizontal) — eligió **solo el layout**, manteniendo el estilo de arte plano actual.
+
+   Resultó que casi todas las piezas ya existían, solo en el orden equivocado:
+   - Los paneles de Ascensorista y Recolector (que ya tenían fondo de "superficie" propio — cielo, almacén a lo lejos, pozo del ascensor, ver `ROLE_PANEL_BG`) estaban DESPUÉS de los 30 pisos de la mina, no antes — había que scrollear toda la mina para llegar a ellos. Se movieron a ANTES de `_build_floors_section()`, así quedan pegados al HUD de arriba, formando una franja de "superficie" contigua, igual que en la referencia.
+   - El arte de "entrada a la mina" por mina (`MINE_PALETTES[...]["banner"]`, cielo+cerros+boca de la mina con el nombre) existía desde hace tiempo pero **no se usaba en ningún lado** (había hasta un comentario viejo diciéndolo). Ahora se muestra como lo primero que se ve al entrar a la lista de pisos (`_refresh_floors`), justo en la transición entre la superficie y el Piso 1 — es la pieza que le faltaba a la composición para parecerse a la referencia.
+   - La navegación rápida ▲/▼ entre pisos y el indicador de "Piso N" ya existían de antes (parte 39) — no hizo falta tocar nada ahí.
+
+   El único ajuste no trivial: insertar el banner corre todos los pisos hacia abajo dentro de `floors_container`, así que el acumulador de posiciones (`_floor_y_offsets`, que usa el carril del Ascensorista para saber dónde pararse en cada piso) tenía que arrancar en `BANNER_HEIGHT` en vez de en 0 — si no, el Ascensorista hubiera quedado desalineado respecto a los pisos reales.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (orden de `_build_ui`: paneles de rol antes de `_build_floors_section()`; `_refresh_floors()` agrega el banner de entrada y ajusta el acumulador de Y; nueva constante `BANNER_HEIGHT`).
+- `BITACORA.md` (esta entrada).
+
+**Cómo verificar:**
+1. Abrir el juego (cualquiera de los dos dominios) y tocar "Jugar": de arriba hacia abajo debe verse: HUD de dinero, panel de Ascensorista ("Nivel X/5 — modo manual" o escondido si ya está automatizado), panel de Recolector (ídem), el banner de entrada a la mina activa (paisaje + nombre de la mina), y recién después el Piso 1 en adelante.
+2. El Ascensorista (sprite que se mueve por el carril) debe seguir alineado al piso que le corresponde, no desfasado.
+3. Verificado localmente con Godot + Xvfb (captura de pantalla real, no solo lectura de código): confirma el orden correcto y la alineación del carril.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El usuario mostró la captura de referencia (Idle Miner Tycoon) con arte 3D/cartoon detallado y orientación horizontal — eligió explícitamente NO tocar eso por ahora (solo el layout, con el arte plano actual). Si en algún momento quiere ir por ese nivel de arte o cambiar a horizontal, es un trabajo mucho más grande (rehacer prácticamente todo el arte del juego), a evaluar aparte. Pendientes de siempre sin cambios: Android bloqueado (bug de Godot en export headless), monetización real sin conectar (cuenta de Google Play).
+
+---
+
 ## [2026-12-03] Fase 7 (parte 59) — Corrección de la parte 58: el fix real era un polyfill de Cross-Origin-Isolation, no `thread_support`
 
 **Qué se hizo:**

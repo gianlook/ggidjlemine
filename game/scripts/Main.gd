@@ -242,6 +242,11 @@ const ROW_HEIGHT := 160.0
 # muchos pisos por desbloquear, sin tocar el alto de los pisos activos
 # (ROW_HEIGHT de arriba, ya ajustado antes para que entre todo el contenido).
 const ROW_HEIGHT_LOCKED := 56.0
+# Alto del banner de "entrada a la mina" (ver _refresh_floors) — el arte
+# fuente (entrance_banner.svg) es 800x220, escalado al ancho real de la
+# pantalla (420) da ~115.5; se redondea a 116 para que el acumulador de
+# _floor_y_offsets quede en números enteros.
+const BANNER_HEIGHT := 116.0
 
 const ELEVATOR_SPRITE_SIZE := Vector2(58, 63)
 const ELEVATOR_BASE_PASS_SECONDS := 6.0    # duración de un tramo (ida) a capacidad base
@@ -697,17 +702,24 @@ func _build_ui() -> void:
 	# y Minero animados, aparte del carril real de la lista de pisos de abajo
 	# — era, literalmente, un segundo Ascensorista corriendo en paralelo al
 	# de verdad (el que sí recorre los 30 pisos). Se sacó del todo: ahora hay
-	# un solo Ascensorista (el del carril real, ver _build_floors_section) y
-	# la mina pasa a ocupar toda esa altura que antes ocupaba el pozo. El
+	# un solo Ascensorista (el del carril real, ver _build_floors_section). El
 	# acceso para "Cambiar potenciador" de Minero/Ascensorista se mudó a dos
 	# íconos en el HUD de arriba (ver _build_top_bar).
-	root.add_child(_build_floors_section())
-
+	#
+	# Los paneles de Ascensorista/Recolector van ACÁ, antes de la mina (no
+	# después, como antes) — tienen su propio fondo de "superficie" (cielo,
+	# almacén, pozo del ascensor — ver ROLE_PANEL_BG), así que ahora arman una
+	# franja de superficie contigua a la del HUD de arriba, con la mina
+	# (_build_floors_section) empezando recién debajo de eso, como "bajando"
+	# desde la superficie — en vez de quedar los dos personajes sueltos al
+	# final de la lista, después de los 30 pisos.
 	for role_name in SINGLE_ROLE_ORDER:
 		var role_sep := HSeparator.new()
 		role_separators[role_name] = role_sep
 		root.add_child(role_sep)
 		root.add_child(_build_role_panel(role_name))
+
+	root.add_child(_build_floors_section())
 
 	# Espaciador al final del contenido scrolleable, del mismo alto que la
 	# barra fija de íconos de abajo (ver más abajo) — sin esto, el último piso
@@ -2056,11 +2068,29 @@ func _refresh_floors() -> void:
 		child.queue_free()
 	_active_miner_sprites.clear()
 
+	# Banner de "entrada a la mina" (arte ya existía por mina, MINE_PALETTES
+	# [...]["banner"], pero no se usaba en ningún lado) — ahora es lo primero
+	# que se ve al bajar de la superficie (paneles de Ascensorista/Recolector,
+	# ver _build_ui) hacia la mina en sí. Se reconstruye acá, junto con el
+	# resto de la lista, porque cambia según la mina activa (_mine_tex ya
+	# resuelve eso solo).
+	var banner := TextureRect.new()
+	banner.texture = _mine_tex("banner")
+	banner.custom_minimum_size = Vector2(0, BANNER_HEIGHT)
+	banner.stretch_mode = TextureRect.STRETCH_SCALE
+	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	floors_container.add_child(banner)
+
 	# Ya no hace falta "ventana" de rendimiento (eran 50 pisos, ahora son 30):
 	# se listan todos siempre, así el carril del Ascensorista coincide 1 a 1
-	# con la posición real de cada piso sin cálculos de scroll aparte.
+	# con la posición real de cada piso sin cálculos de scroll aparte. El
+	# acumulador arranca en BANNER_HEIGHT (no en 0) porque el banner de arriba
+	# empuja el Piso 1 hacia abajo esa misma distancia dentro de floors_stack
+	# — sin este ajuste, el carril del Ascensorista (rail_layer, que vive en
+	# el mismo espacio de coordenadas que floors_container) quedaría
+	# desalineado con los pisos reales.
 	_floor_y_offsets.clear()
-	var y := 0.0
+	var y := BANNER_HEIGHT
 	for i in range(GameManager.floors.size()):
 		_floor_y_offsets.append(y)
 		floors_container.add_child(_build_floor_row(i))
