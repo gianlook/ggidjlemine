@@ -437,6 +437,19 @@ var continent_map_canvas: Control
 var continent_map_zoom_in_btn: Button
 var continent_map_zoom_out_btn: Button
 var _continent_map_zoom_index: int = 1
+# Mapa de Continentes — punto E del plan de 50+ mejoras: a pedido del usuario
+# ("quisiera que todos los continentes se puedan ver en una sola pantalla
+# como si fuera el mapa de la tierra"), el mapa ahora abre en un resumen
+# ("overview") con los 5 Continentes como islas chicas dispersas, todas
+# visibles de un vistazo, SIN scroll — tocar una isla entra al modo
+# "detalle" (el canvas scrolleable con zoom de siempre, sin tocar nada de
+# esa lógica). `continent_map_overview_container` y
+# `continent_map_detail_container` son hermanos dentro de `root_vbox`,
+# alternando su visibilidad según `_continent_map_overview_mode`.
+var _continent_map_overview_mode: bool = true
+var continent_map_overview_container: Control
+var continent_map_detail_container: Control
+var continent_map_back_btn: Button
 
 # Estado del minijuego de memoria (ver MEMORY_GAME_* más arriba). Vive acá,
 # no en GameManager — es una partida de una sesión, no progreso del juego.
@@ -3761,6 +3774,21 @@ const CONTINENT_ISLAND_THEMES := [
 	{"bg": Color(0.28, 0.2, 0.45, 0.85), "border": Color(1.0, 0.78, 0.25, 0.8)},
 ]
 
+# Overview del mapa (punto E del plan de 50+ mejoras): posiciones de las 5
+# islas como FRACCIÓN (0..1) del tamaño del contenedor, no píxeles fijos —
+# así se adapta a cualquier tamaño de pantalla sin necesitar scroll, siempre
+# mostrando las 5 de un vistazo ("como si fuera el mapa de la tierra", a
+# pedido del usuario). Dispersión irregular tipo mapa (no una grilla
+# perfecta ni una columna), 3 arriba + 2 abajo.
+const CONTINENT_OVERVIEW_POS := [
+	Vector2(0.24, 0.20),
+	Vector2(0.70, 0.16),
+	Vector2(0.84, 0.47),
+	Vector2(0.32, 0.56),
+	Vector2(0.62, 0.84),
+]
+const CONTINENT_OVERVIEW_BADGE_SIZE := Vector2(118, 104)
+
 # 42 puntos (antes 14) — con el canvas mucho más grande desde la parte 55,
 # 14 se veían demasiado sueltos. Fijos (no al azar) para que no salten de
 # lugar cada vez que se reconstruye el mapa (zoom, reclamar, etc.) —
@@ -3781,12 +3809,42 @@ const CONTINENT_MAP_WAVE_FRACTIONS := [
 
 
 func _open_continent_map() -> void:
-	_refresh_continent_map(true)
+	_continent_map_overview_mode = true
+	_refresh_continent_overview()
+	continent_map_overview_container.visible = true
+	continent_map_detail_container.visible = false
+	continent_map_back_btn.visible = false
+	continent_map_zoom_out_btn.visible = false
+	continent_map_zoom_in_btn.visible = false
 	continent_map_layer.visible = true
 
 
 func _close_continent_map() -> void:
 	continent_map_layer.visible = false
+
+
+# Tocar una isla en el overview entra al modo "detalle" de siempre (canvas
+# scrolleable + zoom), centrado en ese Continente — en vez de abrir el mapa
+# siempre ahí directo, así el overview (todas las islas de un vistazo) es lo
+# primero que se ve cada vez, como pidió el usuario.
+func _enter_continent_detail(c: int) -> void:
+	_continent_map_overview_mode = false
+	continent_map_overview_container.visible = false
+	continent_map_detail_container.visible = true
+	continent_map_back_btn.visible = true
+	continent_map_zoom_out_btn.visible = true
+	continent_map_zoom_in_btn.visible = true
+	_refresh_continent_map(false, c)
+
+
+func _back_to_continent_overview() -> void:
+	_continent_map_overview_mode = true
+	_refresh_continent_overview()
+	continent_map_overview_container.visible = true
+	continent_map_detail_container.visible = false
+	continent_map_back_btn.visible = false
+	continent_map_zoom_out_btn.visible = false
+	continent_map_zoom_in_btn.visible = false
 
 
 func _build_continent_map_layer() -> void:
@@ -3823,6 +3881,15 @@ func _build_continent_map_layer() -> void:
 	title_lbl.add_theme_font_size_override("font_size", 18)
 	header.add_child(title_lbl)
 
+	# Volver al overview (las 5 islas de un vistazo) desde el modo detalle —
+	# solo visible ahí, ver _enter_continent_detail/_back_to_continent_overview.
+	continent_map_back_btn = Button.new()
+	continent_map_back_btn.text = "🗺 Mapa"
+	continent_map_back_btn.tooltip_text = "Volver al mapa completo"
+	continent_map_back_btn.visible = false
+	continent_map_back_btn.pressed.connect(_back_to_continent_overview)
+	header.add_child(continent_map_back_btn)
+
 	continent_map_zoom_out_btn = Button.new()
 	continent_map_zoom_out_btn.text = "－"
 	continent_map_zoom_out_btn.tooltip_text = "Alejar"
@@ -3846,6 +3913,17 @@ func _build_continent_map_layer() -> void:
 	close_btn.pressed.connect(_close_continent_map)
 	header.add_child(close_btn)
 
+	# Modo detalle (canvas scrolleable + zoom de siempre) y overview (las 5
+	# islas de un vistazo, nuevo) son dos contenedores HERMANOS dentro de
+	# root_vbox — se alternan con `.visible`, ver _open_continent_map /
+	# _enter_continent_detail / _back_to_continent_overview. Ninguno de los
+	# dos se reconstruye al alternar modo, solo al refrescar su propio
+	# contenido (_refresh_continent_map / _refresh_continent_overview).
+	continent_map_detail_container = VBoxContainer.new()
+	continent_map_detail_container.add_theme_constant_override("separation", 4)
+	continent_map_detail_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_child(continent_map_detail_container)
+
 	# Fila de "salto rápido": 5 botones (uno por Continente, pintado con su
 	# color de isla) que centran el mapa de un toque, en vez de tener que
 	# scrollear a mano por todo el mar para encontrarlo.
@@ -3857,7 +3935,7 @@ func _build_continent_map_layer() -> void:
 	jump_margin.add_theme_constant_override("margin_right", 10)
 	jump_margin.add_theme_constant_override("margin_bottom", 6)
 	jump_margin.add_child(jump_row)
-	root_vbox.add_child(jump_margin)
+	continent_map_detail_container.add_child(jump_margin)
 
 	for c in range(GameManager.CONTINENTS.size()):
 		var jump_btn := Button.new()
@@ -3889,22 +3967,154 @@ func _build_continent_map_layer() -> void:
 	map_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	map_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	root_vbox.add_child(map_scroll)
+	continent_map_detail_container.add_child(map_scroll)
 
 	continent_map_canvas = Control.new()
 	continent_map_canvas.name = "ContinentMapCanvas"
 	map_scroll.add_child(continent_map_canvas)
+
+	# Overview: las 5 islas dispersas como "mapa de la tierra", todas
+	# visibles de un vistazo, sin scroll ni zoom — ver _build_continent_overview.
+	continent_map_overview_container = Control.new()
+	continent_map_overview_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	continent_map_overview_container.mouse_filter = Control.MOUSE_FILTER_STOP
+	root_vbox.add_child(continent_map_overview_container)
+
+
+# Reconstruye el overview completo (se llama cada vez que se abre el mapa o
+# se vuelve a él desde el modo detalle) — barato: son solo 5 islas chicas,
+# sin el canvas pesado ni las rutas/olas del modo detalle.
+func _refresh_continent_overview() -> void:
+	for child in continent_map_overview_container.get_children():
+		child.queue_free()
+
+	var sea := ColorRect.new()
+	sea.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sea.color = Color(0.067, 0.157, 0.235)
+	sea.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	continent_map_overview_container.add_child(sea)
+
+	var hint_lbl := Label.new()
+	hint_lbl.text = "Tocá una isla para entrar"
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_lbl.modulate = Color(1, 1, 1, 0.6)
+	hint_lbl.anchor_left = 0.0
+	hint_lbl.anchor_right = 1.0
+	hint_lbl.anchor_top = 0.0
+	hint_lbl.anchor_bottom = 0.0
+	hint_lbl.offset_top = 4
+	hint_lbl.offset_bottom = 24
+	continent_map_overview_container.add_child(hint_lbl)
+
+	for c in range(GameManager.CONTINENTS.size()):
+		continent_map_overview_container.add_child(_build_overview_island_badge(c))
+
+
+# Una isla chica y tocable del overview: silueta + nombre + progreso (o
+# candado si el Continente todavía está bloqueado) — mucho más simple que
+# `_build_continent_island` (ese sigue intacto para el modo detalle, con
+# sus 5 nodos de mina de siempre). Tocar la isla entera (no solo un botón
+# chico adentro) entra al modo detalle de ese Continente.
+func _build_overview_island_badge(c: int) -> Control:
+	var continent: Dictionary = GameManager.CONTINENTS[c]
+	var mine_indices: Array = continent["mine_indices"]
+	var is_unlocked: bool = c < GameManager.continents_unlocked.size() and GameManager.continents_unlocked[c]
+	var theme: Dictionary = CONTINENT_ISLAND_THEMES[c] if c < CONTINENT_ISLAND_THEMES.size() else CONTINENT_ISLAND_THEMES[0]
+	var bg_color: Color = theme["bg"] if is_unlocked else Color(0.3, 0.31, 0.33, 0.5)
+	var border_color: Color = theme["border"] if is_unlocked else Color(0.2, 0.2, 0.22, 0.6)
+	var frac: Vector2 = CONTINENT_OVERVIEW_POS[c] if c < CONTINENT_OVERVIEW_POS.size() else Vector2(0.5, 0.5)
+	var badge_size := CONTINENT_OVERVIEW_BADGE_SIZE
+
+	var badge := Button.new()
+	badge.flat = true
+	badge.anchor_left = frac.x
+	badge.anchor_right = frac.x
+	badge.anchor_top = frac.y
+	badge.anchor_bottom = frac.y
+	badge.offset_left = -badge_size.x / 2.0
+	badge.offset_right = badge_size.x / 2.0
+	badge.offset_top = -badge_size.y / 2.0
+	badge.offset_bottom = badge_size.y / 2.0
+	var cc: int = c
+	badge.pressed.connect(func(): _enter_continent_detail(cc))
+
+	var shape_tex: Texture2D = TEX_CONTINENT_SHAPE_A if c % 2 == 0 else TEX_CONTINENT_SHAPE_B
+
+	var coast := TextureRect.new()
+	coast.texture = shape_tex
+	coast.stretch_mode = TextureRect.STRETCH_SCALE
+	coast.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coast.modulate = border_color
+	coast.set_anchors_preset(Control.PRESET_FULL_RECT)
+	coast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(coast)
+
+	var island := TextureRect.new()
+	island.texture = shape_tex
+	island.stretch_mode = TextureRect.STRETCH_SCALE
+	island.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	island.modulate = bg_color
+	island.anchor_left = 0.08
+	island.anchor_right = 0.92
+	island.anchor_top = 0.08
+	island.anchor_bottom = 0.92
+	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(island)
+
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 2)
+	badge.add_child(vbox)
+
+	var name_lbl := Label.new()
+	name_lbl.text = String(continent["name"])
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	name_lbl.add_theme_font_size_override("font_size", 13)
+	if not is_unlocked:
+		name_lbl.modulate = Color(1, 1, 1, 0.6)
+	vbox.add_child(name_lbl)
+
+	if is_unlocked:
+		var unlocked_count := 0
+		for mine_index in mine_indices:
+			if GameManager.can_switch_to_mine(mine_index):
+				unlocked_count += 1
+		var progress_lbl := Label.new()
+		progress_lbl.text = "%d/%d minas" % [unlocked_count, mine_indices.size()]
+		progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		progress_lbl.add_theme_font_size_override("font_size", 10)
+		progress_lbl.modulate = Color(1, 1, 1, 0.85)
+		vbox.add_child(progress_lbl)
+	else:
+		var lock_icon := TextureRect.new()
+		lock_icon.texture = ICON_LOCK
+		lock_icon.custom_minimum_size = Vector2(18, 18)
+		lock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		lock_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(lock_icon)
+
+	return badge
 
 
 # focus_active_mine = true la primera vez que se abre el mapa (centra en la
 # mina que se está jugando); false en cualquier otro refresco (cambiar de
 # zoom, reclamar una ganancia pendiente) — ahí se mantiene el mismo punto
 # del mar que el jugador ya estaba mirando, para no "teletransportarlo".
-func _refresh_continent_map(focus_active_mine: bool = false) -> void:
+# `focus_continent` (>= 0) centra en ESE Continente en vez de en la mina
+# activa o en el punto donde estaba el scroll — usado al entrar en modo
+# detalle desde una isla del overview (ver _enter_continent_detail). Tiene
+# que resolverse ACÁ (no con una llamada aparte a _focus_continent_on_map
+# después) porque esta función scrollea de nuevo sola, después de su propio
+# `await`, y pisaría cualquier scroll que se hubiera fijado antes.
+func _refresh_continent_map(focus_active_mine: bool = false, focus_continent: int = -1) -> void:
 	var scroll: ScrollContainer = continent_map_canvas.get_parent()
 	var old_canvas_size: Vector2 = continent_map_canvas.size
 	var old_center_frac := Vector2(0.5, 0.5)
-	if not focus_active_mine and old_canvas_size.x > 0.0 and old_canvas_size.y > 0.0:
+	if not focus_active_mine and focus_continent < 0 and old_canvas_size.x > 0.0 and old_canvas_size.y > 0.0:
 		old_center_frac = (Vector2(scroll.scroll_horizontal, scroll.scroll_vertical) + scroll.size / 2.0) / old_canvas_size
 
 	for child in continent_map_canvas.get_children():
@@ -4015,6 +4225,11 @@ func _refresh_continent_map(focus_active_mine: bool = false) -> void:
 		var focus_pos: Vector2 = (CONTINENT_MAP_BASE_CONTINENT_POS[c] + CONTINENT_MAP_BASE_NODE_OFFSETS[i]) * zoom
 		scroll.scroll_horizontal = int(max(0.0, focus_pos.x - scroll.size.x / 2.0))
 		scroll.scroll_vertical = int(max(0.0, focus_pos.y - scroll.size.y / 2.0))
+	elif focus_continent >= 0:
+		var center: Vector2 = CONTINENT_MAP_BASE_CONTINENT_POS[focus_continent] * zoom
+		var target_c: Vector2 = center - scroll.size / 2.0
+		scroll.scroll_horizontal = int(clamp(target_c.x, 0.0, max(0.0, canvas_size.x - scroll.size.x)))
+		scroll.scroll_vertical = int(clamp(target_c.y, 0.0, max(0.0, canvas_size.y - scroll.size.y)))
 	else:
 		var target: Vector2 = old_center_frac * canvas_size - scroll.size / 2.0
 		scroll.scroll_horizontal = int(clamp(target.x, 0.0, max(0.0, canvas_size.x - scroll.size.x)))

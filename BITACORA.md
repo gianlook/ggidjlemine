@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 72) — Plan de 50+ mejoras (E): Mapa de Continentes como mapa del mundo en una sola pantalla
+
+**Qué se hizo:**
+Último punto (E) del plan de 50+ mejoras. El Mapa de Continentes abría directo en el canvas scrolleable con zoom (pensado para ver una isla a la vez en detalle) — el usuario pidió explícitamente que "todos los continentes se puedan ver en una sola pantalla como si fuera el mapa de la tierra". En vez de arriesgar esa vista de detalle (sus 5 nodos de mina por Continente, zoom, rutas punteadas — probado y funcionando), se agregó un **overview** nuevo como pantalla de entrada:
+
+- Al abrir el mapa, se ve una sola pantalla sin scroll con las 5 islas dispersas (3 arriba + 2 abajo, posicionadas como FRACCIÓN de la pantalla, no en píxeles fijos — así siempre caben las 5 sin importar el tamaño real de la pantalla), cada una con su nombre, candado si está bloqueada, o "X/5 minas" de progreso si ya está desbloqueada.
+- Tocar una isla entra al modo "detalle" de siempre (el canvas scrolleable con zoom, los nodos de mina, las rutas punteadas) centrado en ese Continente — nada de esa lógica se tocó, solo ahora se llega ahí por este camino en vez de ser la pantalla inicial.
+- Un botón "🗺 Mapa" en el encabezado (solo visible en modo detalle) vuelve al overview. Los botones de zoom (－/＋) ahora solo se muestran en modo detalle (no tienen sentido en el overview, que no se escala).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`CONTINENT_OVERVIEW_POS`/`CONTINENT_OVERVIEW_BADGE_SIZE` nuevas; `_open_continent_map`/`_enter_continent_detail`/`_back_to_continent_overview` nuevas; `_refresh_continent_overview`/`_build_overview_island_badge` nuevas; `_refresh_continent_map` con parámetro `focus_continent` nuevo para centrar en un Continente puntual al entrar desde el overview).
+
+**Cómo verificar:**
+1. Abrir el Mapa de Continentes: se ven las 5 islas de un vistazo, sin scrollear, con nombre + candado/progreso de cada una.
+2. Tocar cualquier isla: entra al modo detalle de siempre, centrado en ESA isla (con sus 5 minas, rutas punteadas, zoom).
+3. Tocar "🗺 Mapa": vuelve al overview de las 5 islas.
+4. Verificado con Godot + Xvfb (overview → detalle → overview), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto se completa el plan de 50+ mejoras (A, B, C, D, E) pedido por el usuario a partir de las capturas de referencia tipo Idle Miner Tycoon. Deliberadamente NO se replicó el sistema de múltiples monedas/"Prestige" por recurso que se veía en esa referencia (Cash/Idle Cash/Super Cash/Ice Cash) — eso es un cambio de mecánica/economía, fuera del alcance "visual" que pidió el usuario; el mapa de islas quedó adaptado a la economía única de Dinero+Cristales que ya tiene el juego.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 71) — Plan de 50+ mejoras (D): sombras a los pies de los personajes
 
 **Qué se hizo:**
