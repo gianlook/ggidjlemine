@@ -18,6 +18,12 @@ const TEX_MINERO := preload("res://assets/characters/minero.svg")
 const TEX_ASCENSORISTA := preload("res://assets/characters/ascensorista.svg")
 const TEX_RECOLECTOR := preload("res://assets/characters/recolector.svg")
 const TEX_SPLASH := preload("res://assets/mine/splash_art.svg")
+# Sombra ovalada a los pies de Minero/Ascensorista/Recolector — a pedido del
+# usuario de que la mina se vea "más realista": sin esto los personajes
+# flotaban sobre el piso sin apoyo visual. Se agrega como hijo del propio
+# sprite (no un nodo hermano aparte) para que siga el Tween de posición de su
+# padre automáticamente, sin tener que animarla por separado.
+const TEX_GROUND_SHADOW := preload("res://assets/characters/ground_shadow.svg")
 
 # Paleta de fondo/ambiente por mina (Fase 4 — sistema de minas múltiples).
 # El arte de los personajes (Minero/Ascensorista/Recolector) es el mismo en
@@ -1579,6 +1585,7 @@ func _build_floors_section() -> ScrollContainer:
 	collector_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	collector_sprite.position = Vector2(COLLECTOR_START_X, PISO_0_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 24)
 	piso0_layer.add_child(collector_sprite)
+	_add_ground_shadow(collector_sprite)
 
 	elevator_status_label = Label.new()
 	elevator_status_label.text = "Piso 1/%d" % GameManager.NUM_FLOORS
@@ -1628,6 +1635,7 @@ func _build_floors_section() -> ScrollContainer:
 	elevator_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	elevator_sprite.position = ELEVATOR_HOME_POSITION
 	rail_layer.add_child(elevator_sprite)
+	_add_ground_shadow(elevator_sprite, 0.7)
 
 	return scroll
 
@@ -2199,6 +2207,7 @@ func _build_floor_row(i: int) -> Control:
 		slot_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		slot_sprite.position = Vector2(slot_x, ROW_HEIGHT - MINER_SPRITE_SIZE.y - 9.0)
 		row.add_child(slot_sprite)
+		_add_ground_shadow(slot_sprite, 0.75)
 		if is_automated:
 			_active_miner_sprites.append({"sprite": slot_sprite, "base_x": slot_x, "base_y": slot_sprite.position.y})
 		else:
@@ -2613,6 +2622,26 @@ func _play_manual_collector_hop() -> void:
 		if is_instance_valid(collector_sprite):
 			collector_sprite.flip_h = false
 	)
+
+
+# Sombra ovalada a los pies de un personaje (Minero/Ascensorista/Recolector)
+# — categoría D del plan de 50+ mejoras ("pulido general" de realismo). Se
+# agrega como HIJO de `sprite` (no hermano) para que siga cualquier Tween de
+# posición de su padre sin necesitar animación propia. `width_ratio` angosta
+# la sombra respecto al ancho del sprite (los personajes son más angostos que
+# altos, una sombra del mismo ancho se ve demasiado ancha).
+func _add_ground_shadow(sprite: Control, width_ratio: float = 0.85) -> void:
+	var shadow := TextureRect.new()
+	shadow.texture = TEX_GROUND_SHADOW
+	shadow.stretch_mode = TextureRect.STRETCH_SCALE
+	shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shadow_w: float = sprite.custom_minimum_size.x * width_ratio
+	var shadow_h: float = shadow_w * 0.32
+	shadow.custom_minimum_size = Vector2(shadow_w, shadow_h)
+	shadow.position = Vector2((sprite.custom_minimum_size.x - shadow_w) / 2.0, sprite.custom_minimum_size.y - shadow_h * 0.65)
+	sprite.add_child(shadow)
+	shadow.show_behind_parent = true
 
 
 func _pulse_icon(node: Control) -> void:

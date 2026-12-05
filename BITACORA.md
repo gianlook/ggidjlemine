@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 71) — Plan de 50+ mejoras (D): sombras a los pies de los personajes
+
+**Qué se hizo:**
+Punto D del plan de 50+ mejoras ("pulido general" de realismo). Se revisó todo lo que depende del nuevo `ROW_HEIGHT`/`PISO_0_HEIGHT` más chico (parte 70): el `floor_auto_fx`/`floor_empty` ya escalan automáticamente al alto de la fila (son `TextureRect` con `STRETCH_SCALE`), los popups de Nivel/potenciador no dependen de `ROW_HEIGHT`, y la tarjeta semitransparente del piso manual ya quedó bien confirmada por captura — nada de eso necesitaba cambios. El cambio real de esta parte: Minero, Ascensorista y Recolector flotaban sobre el piso sin apoyo visual (se notaba más con los pisos ya más bajos/compactos). Se agregó una sombra ovalada semi-transparente a los pies de los 3 personajes (`ground_shadow.svg`, nuevo), como hija del propio sprite — así sigue cualquier Tween de posición de su padre (el Ascensorista subiendo/bajando, el Recolector yendo al almacén) sin necesitar animación propia.
+
+**Archivos afectados:**
+- `game/assets/characters/ground_shadow.svg` (nuevo).
+- `game/scripts/Main.gd` (`TEX_GROUND_SHADOW`, helper `_add_ground_shadow()`, llamado en `collector_sprite`, `elevator_sprite` y cada `slot_sprite` del Minero).
+
+**Cómo verificar:**
+1. Abrir el juego: Ascensorista, Recolector y Minero(s) tienen una sombra ovalada oscura debajo de los pies, no parecen flotar.
+2. La sombra se mueve junto con el personaje (ver al Ascensorista bajar/subir, al Recolector caminar al almacén).
+3. Verificado con Godot + Xvfb, sin errores de script (incluyendo el paso de reimportación del nuevo SVG).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Queda el punto E (mapa de Continentes como mapa del mundo en una sola pantalla) del plan de 50+ mejoras — sigue en la próxima entrada.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 70) — Plan de 50+ mejoras (A/B/C): mina más compacta, "Piso N" a la izquierda, botón de Nivel rediseñado
 
 **Qué se hizo:**
