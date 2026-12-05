@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 68) — "Nivel X/5 — manual" se muda a un popup, deja de estar en la pantalla principal
+
+**Qué se hizo:**
+El usuario, comparando de nuevo con una captura de Idle Miner Tycoon, pidió algo puntual y concreto: el bloque "Ascensorista / Nivel 0/5 — manual / Trabajar" (y el mismo de Recolector) NO debe estar en la pantalla principal — tiene que vivir dentro de un popup, como en la referencia (ahí solo se ve una insignia chica de "Level N" flotando sobre cada torre, no un cartel con texto y botón).
+
+Se saca la franja de "superficie" entera (`_build_surface_section`, partes 61-65) de la pantalla principal. En su lugar:
+- Sobre cada personaje (el pozo del Ascensorista, el Recolector parado) va solo una insignia chica de "Nivel X/5" — mismo peso visual que el "Level 70"/"Level 80" de la referencia, sin texto largo ni botón.
+- El estado completo ("Nivel X/5 — todavía en modo manual...") y el botón "Trabajar"/"Obtener potenciador" se mudan al popup de "Cambiar potenciador" de cada rol (`_fill_install_popup`), que ANTES solo se podía abrir una vez automatizado — ahora se puede abrir en cualquier momento.
+- El ícono del Ascensorista en el HUD (arriba, junto al dinero) pasa de "tocar para producir" a "siempre abre el popup" (mismo criterio que el ícono del Minero). Se agrega un ícono nuevo para el Recolector en el HUD (antes no tenía ninguno) con el mismo criterio.
+- Tocar el personaje DIRECTAMENTE en la escena de superficie sigue produciendo al toque, sin abrir nada — igual que picar un piso. Ahí se encontró y corrigió un bug real, pre-existente: la zona tocable del Recolector ocupaba TODO el ancho de esa franja, tapando sin querer al pozo del Ascensorista — tocar su ícono en la escena terminaba produciendo del Recolector, no del Ascensorista. Se partió en dos zonas separadas.
+
+De paso, limpieza de código muerto: se saca `ROLE_PANEL_BG["minero"/"ascensorista"]` y `SURFACE_BG` (ya sin ningún uso), y `_reconnect_button` (ya sin ningún uso).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (se saca `_build_surface_section` y todo lo que solo existía para ella; `_fill_install_popup` gana el botón de trabajar/obtener potenciador para Ascensorista/Recolector en modo manual; `_build_top_bar` gana las insignias de Nivel + el ícono de Recolector en el HUD + la zona tocable partida en dos).
+
+**Cómo verificar:**
+1. Abrir el juego: debajo del HUD NO debe verse ningún bloque de texto "Nivel X/5 — manual" ni botón "Trabajar" — solo el paisaje con el Ascensorista y el Recolector, cada uno con una insignia chica de Nivel arriba.
+2. Tocar el ícono de Ascensorista o Recolector en el HUD (arriba, junto al dinero): abre el popup con el estado completo y el botón "Trabajar"/"Obtener potenciador" ahí mismo.
+3. Tocar el personaje directamente en la escena: produce al toque (sin abrir nada), y cada uno responde a SU propio toque, no al del otro.
+4. Automatizar ambos: las insignias de Nivel desaparecen (igual que antes desaparecía todo el bloque).
+5. Verificado con Godot + Xvfb: estado inicial, los dos popups (Ascensorista/Recolector) en modo manual con su botón funcionando, y estado ya automatizado — las 4 capturas, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El usuario preguntó si con esto el juego ya está listo para publicar — en lo visual, esto cierra el pedido puntual de esta vuelta; el resto del plan de 6 etapas (partes 62-67) ya estaba cerrado. Pendientes de siempre sin cambios: Android bloqueado, monetización real sin conectar, y el detalle cosmético menor del aviso de Logro superpuesto a veces con los íconos del HUD (anotado en la parte 67, todavía sin tocar).
+
+---
+
 ## [2026-12-05] Fase 7 (parte 67) — Etapa 6 (final): verificación de punta a punta — cierra el plan de mejoras visuales
 
 **Qué se hizo:**

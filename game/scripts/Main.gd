@@ -213,18 +213,12 @@ const BOTTOM_BAR_HEIGHT := 74.0
 # ---------- Fondos temáticos de cada panel de rol (Fase 6) ----------
 # Antes cada panel (Minero/Ascensorista/Recolector) era un rectángulo vacío,
 # sin nada de fondo — a pedido del usuario, cada uno tiene ahora su propia
-# escena de fondo: carbón apilado para el Minero, el pozo del ascensor para
-# el Ascensorista, y el exterior (rumbo al almacén) para el Recolector.
+# escena de fondo. Ya solo se usa la del Recolector (fondo de toda la franja
+# de arriba, ver _build_top_bar) — las de Minero/Ascensorista quedaron sin
+# uso cuando se sacó el panel de rol apilado de la pantalla principal.
 const ROLE_PANEL_BG := {
-	"minero": preload("res://assets/panels/coal_panel_bg.svg"),
-	"ascensorista": preload("res://assets/panels/elevator_panel_bg.svg"),
 	"recolector": preload("res://assets/panels/exterior_panel_bg.svg"),
 }
-# Fondo de la franja de "superficie" (Ascensorista + Recolector lado a lado,
-# ver _build_surface_section) — paisaje ancho (cielo/sol/cerros/árboles),
-# distinto de ROLE_PANEL_BG (esos son más angostos, pensados para un solo
-# panel apilado, no para dos columnas lado a lado).
-const SURFACE_BG := preload("res://assets/panels/surface_bg.svg")
 
 # ---------- Minijuego "Memoria de minerales" (Fase 6) ----------
 # Prueba de concepto del "portón" para desbloquear un continente — reutiliza
@@ -362,15 +356,11 @@ var _wheel_last_result: Dictionary = {}
 var ad_bonus_btn: Button
 var _ad_bonus_was_visible: bool = false
 
-var role_status_labels: Dictionary = {}
-var role_action_buttons: Dictionary = {}
-# Panel entero (fondo + estado + botón "Trabajar") de Ascensorista/Recolector
-# en la pantalla principal — se oculta del todo una vez automatizado, porque
-# ya no queda nada que mostrar ahí (ver _refresh_single_role_panel): el
-# ícono correspondiente en el HUD de arriba es el que abre el popup de
-# "Cambiar potenciador" (ver _build_top_bar).
-var role_panels: Dictionary = {}
-var surface_section_wrap: Control
+# Insignia chica de "Nivel X/5" sobre cada personaje en la escena de
+# superficie (ver _build_top_bar/_refresh_role_badges) — el estado completo
+# y el botón de trabajar/obtener potenciador viven en el popup de "Cambiar
+# potenciador" (_fill_install_popup), no acá.
+var role_level_badges: Dictionary = {}
 
 var floors_container: VBoxContainer
 var floors_stack: Control
@@ -717,18 +707,21 @@ func _build_ui() -> void:
 	# y Minero animados, aparte del carril real de la lista de pisos de abajo
 	# — era, literalmente, un segundo Ascensorista corriendo en paralelo al
 	# de verdad (el que sí recorre los 30 pisos). Se sacó del todo: ahora hay
-	# un solo Ascensorista (el del carril real, ver _build_floors_section). El
-	# acceso para "Cambiar potenciador" de Minero/Ascensorista se mudó a dos
-	# íconos en el HUD de arriba (ver _build_top_bar).
+	# un solo Ascensorista (el del carril real, ver _build_floors_section).
 	#
-	# La franja de "superficie" (Ascensorista + Recolector, uno al lado del
-	# otro sobre un mismo paisaje) va ACÁ, antes de la mina — a pedido del
-	# usuario, copiando la distribución de Idle Miner Tycoon (dos "torres"
-	# arriba, sobre el paisaje, mina abajo) pero con nuestro arte. Antes cada
-	# rol era su propio panel apilado, y encima quedaban los dos al FINAL de
-	# la lista de pisos (después de los 30 pisos) — ver _build_surface_section.
-	root.add_child(_build_surface_section())
-
+	# Hasta hace poco, acá iba además una franja de "superficie" con
+	# Ascensorista/Recolector lado a lado mostrando "Nivel X/5 — modo manual"
+	# + botón "Trabajar" siempre visible en la pantalla principal — el
+	# usuario, comparando con una captura de Idle Miner Tycoon, pidió
+	# explícitamente que ESO viva dentro de un popup, no en la pantalla
+	# principal (quedaba ocupando lugar fijo igual que lo hacía antes de la
+	# parte 61, solo que lado a lado en vez de apilado). Se sacó del todo:
+	# ahora Ascensorista/Recolector solo se ven en la escena fija de arriba
+	# (ver _build_top_bar) con una insignia chica de Nivel, y el estado
+	# completo + el botón de trabajar/obtener potenciador viven en el popup
+	# de "Cambiar potenciador" de cada uno (ver _fill_install_popup), que
+	# ahora se puede abrir en CUALQUIER momento (antes solo una vez
+	# automatizado) desde los íconos del HUD.
 	root.add_child(_build_floors_section())
 
 	# Espaciador al final del contenido scrolleable, del mismo alto que la
@@ -1075,13 +1068,10 @@ func _build_ui() -> void:
 	# queda vacío en TODOS los pisos desbloqueados (el Minero/cajón están más
 	# abajo, y el cartelito "Piso N"+tilde verde está arriba A LA DERECHA),
 	# así que, a diferencia del borde derecho (ahí sí choca con el botón
-	# "Nivel" de cada piso, probado y descartado), acá no tapan nada.
-	# OJO: esta fila entera usa TOP_BAR_HEIGHT+8 como techo — ese supuesto
-	# ("acá no tapan nada") vale para la mina, pero ANTES de la mina vive la
-	# franja de superficie (_build_surface_section, ver `top_clearance`
-	# ahí), que si no despeja este mismo espacio queda tapada por estos
-	# íconos. Si estos offsets (+8/+46/+10) cambian, revisar también ese
-	# espaciador.
+	# "Nivel" de cada piso, probado y descartado), acá no tapan nada. (Hubo
+	# una franja de "superficie" entre el HUD y la mina que por un tiempo
+	# SÍ chocaba con esta fila — se sacó del todo, ver la última entrada de
+	# BITACORA sobre mover el estado de Ascensorista/Recolector a un popup.)
 	var floor_nav_up_btn := Button.new()
 	floor_nav_up_btn.icon = ICON_ARROW_UP
 	floor_nav_up_btn.expand_icon = true
@@ -1351,91 +1341,6 @@ func _spawn_confetti(center: Vector2, layer: Control = null) -> void:
 		tween.chain().tween_callback(piece.queue_free)
 
 
-# Franja de "superficie": Ascensorista y Recolector uno al lado del otro,
-# sobre un mismo paisaje (cielo/sol/cerros/árboles) — a pedido del usuario,
-# para copiar la distribución de Idle Miner Tycoon (dos "torres" arriba del
-# todo, la mina empieza debajo) usando nuestro arte, en vez de dos paneles
-# apilados con su propio fondo cada uno (como era antes). Cada "torre" es
-# una columna: el sprite del rol, su estado (Nivel X/Y en modo manual) y el
-# botón de acción — igual contenido que antes, solo que lado a lado sobre un
-# único fondo en vez de uno arriba del otro.
-func _build_surface_section() -> Control:
-	var wrap := PanelContainer.new()
-	surface_section_wrap = wrap
-	var sb := StyleBoxTexture.new()
-	sb.texture = SURFACE_BG
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 10
-	wrap.add_theme_stylebox_override("panel", sb)
-
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 18)
-	wrap.add_child(columns)
-
-	for role_name in SINGLE_ROLE_ORDER:
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 6)
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		columns.add_child(column)
-		# Cada columna ES el "panel" de ese rol a los fines de
-		# _refresh_single_role_panel (que solo necesita poder esconderla
-		# entera una vez automatizado el rol) — antes esto era un
-		# PanelContainer con su propio fondo; ahora es una columna lado a
-		# lado con la otra, compartiendo el fondo de `wrap`.
-		role_panels[role_name] = column
-
-		# Antes acá había un sprite del personaje duplicando al que YA está
-		# siempre visible en la escena de arriba (el pozo del Ascensorista y
-		# el Recolector parado/cruzando, ver _build_top_bar) — mismo
-		# personaje mostrado dos veces en la misma pantalla, parte de la
-		# "limpieza general" que pidió el usuario (etapa 4 del plan de
-		# mejoras visuales, ver BITACORA). Esta columna ahora es solo texto
-		# + botón: el estado y la acción, sin repetir el arte del personaje.
-		#
-		# El espaciador de acá abajo NO es solo para que no quede "pegado"
-		# arriba del todo: la fila flotante de íconos (NO ADS/cofre/▲/▼/
-		# rueda/logros, ver más abajo en _build_ui) está anclada a la
-		# pantalla en TOP_BAR_HEIGHT+8..+54, asumiendo que ahí abajo no hay
-		# nada que importe (el comentario original decía "el rincón de
-		# arriba-izquierda de LA MINA queda vacío" — cierto para la mina,
-		# pero esta franja de superficie vive ANTES de la mina). Sin este
-		# espaciador, el título/estado de esta columna quedaba tapado por
-		# esos íconos — se veía cortado/superpuesto, justo lo que el usuario
-		# reportó como "desordenado" desde el principio. 44px despeja los
-		# 46px de alto de esa fila (con los +8/+14 de margen de ambos lados
-		# ya restados): ver la cuenta completa en el comentario de
-		# floor_nav_up_btn, más abajo.
-		var top_clearance := Control.new()
-		top_clearance.custom_minimum_size = Vector2(0, 44)
-		column.add_child(top_clearance)
-
-		# Título del rol — antes este panel no decía de quién era (Ascensorista
-		# y Recolector mostraban el mismo texto genérico "Nivel X/Y — modo
-		# manual", sin forma de distinguirlos a simple vista). A pedido del
-		# usuario: se confundía y no sabía qué estaba tocando.
-		var title := Label.new()
-		title.text = ROLE_NAMES[role_name]
-		title.add_theme_font_size_override("font_size", 14)
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.modulate = Color(1, 1, 1, 0.85)
-		column.add_child(title)
-
-		var status := Label.new()
-		status.autowrap_mode = TextServer.AUTOWRAP_WORD
-		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		status.add_theme_font_size_override("font_size", 12)
-		role_status_labels[role_name] = status
-		column.add_child(status)
-
-		var action_btn := Button.new()
-		role_action_buttons[role_name] = action_btn
-		column.add_child(action_btn)
-
-	return wrap
-
-
 # Franja fija de arriba (no scrollea): el cielo exterior del Recolector,
 # extendido hacia arriba, con el HUD de Dinero superpuesto encima — en vez de
 # un panel opaco aparte (el viejo hud_wrap) que empujaba el resto de la
@@ -1529,16 +1434,35 @@ func _build_top_bar() -> Control:
 	ascensorista_btn = Button.new()
 	# Antes usaba TEX_ASCENSORISTA (la cara del personaje) — el usuario lo
 	# reportó como "duplicado" con el Ascensorista real que ya está siempre
-	# visible en la escena de superficie, debajo (ver _build_surface_section
-	# y el pozo de más abajo en esta misma función) — dos copias del mismo
+	# visible en la escena de superficie, debajo — dos copias del mismo
 	# personaje en pantalla. Mismo criterio que minero_btn (pico, no la cara
 	# del Minero) y que "Entrar"/"Cambiar potenciador" en otros popups:
 	# ÍCONO GENÉRICO de la acción, no el personaje (etapa 5 del plan de
 	# mejoras visuales, BITACORA).
+	#
+	# Antes de esto, tocar este ícono en modo manual TOCABA (producía), y
+	# recién abría el popup una vez automatizado — a pedido del usuario
+	# (comparando con una captura de Idle Miner Tycoon): el estado completo
+	# ("Nivel X/5 — modo manual") y el botón de trabajar/obtener potenciador
+	# no deben vivir en la pantalla principal, tienen que estar siempre
+	# adentro de un popup. Ahora este ícono SIEMPRE abre el popup (en
+	# cualquier estado) — el toque rápido para producir en modo manual se
+	# mudó al personaje mismo, en la escena de abajo (ver ascensorista_tap).
 	ascensorista_btn.icon = ICON_SWAP
-	ascensorista_btn.tooltip_text = "Ascensorista — tocar para trabajar (o cambiar potenciador, ya automatizado)"
-	ascensorista_btn.pressed.connect(func(): _on_role_icon_pressed("ascensorista", ascensorista_btn))
+	ascensorista_btn.tooltip_text = "Ascensorista — ver estado / cambiar potenciador"
+	ascensorista_btn.pressed.connect(func(): _open_role_popup("ascensorista"))
 	hud_top_row.add_child(ascensorista_btn)
+
+	var recolector_btn := Button.new()
+	# Mismo criterio que ascensorista_btn de acá arriba — antes el Recolector
+	# no tenía ningún ícono fijo en el HUD, su popup recién se podía abrir
+	# tocándolo directamente (y solo una vez automatizado). Se agrega este
+	# ícono para que sea simétrico con Minero/Ascensorista y siempre se
+	# pueda abrir el popup, en cualquier estado.
+	recolector_btn.icon = ICON_CRATE
+	recolector_btn.tooltip_text = "Recolector — ver estado / cambiar potenciador"
+	recolector_btn.pressed.connect(func(): _open_role_popup("recolector"))
+	hud_top_row.add_child(recolector_btn)
 
 	var almacen_btn := Button.new()
 	almacen_btn.icon = ICON_BACKPACK
@@ -1596,12 +1520,24 @@ func _build_top_bar() -> Control:
 	shaft_rail.size = Vector2(10, TOP_BAR_SKY_HEIGHT - 14)
 	top_bar.add_child(shaft_rail)
 
+	# Insignia chica de "Nivel X/5" arriba del ícono — todo lo demás (estado
+	# completo, botón de trabajar/obtener potenciador) vive en el popup, no
+	# acá (ver _refresh_role_badges / _fill_install_popup). El ícono se corre
+	# 14px más abajo (y se achica un toque, 48→44) para dejarle lugar arriba.
+	var ascensorista_badge := Label.new()
+	ascensorista_badge.add_theme_font_size_override("font_size", 11)
+	ascensorista_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ascensorista_badge.position = Vector2(0, SURFACE_SCENE_TOP)
+	ascensorista_badge.size = Vector2(66, 14)
+	top_bar.add_child(ascensorista_badge)
+	role_level_badges["ascensorista"] = ascensorista_badge
+
 	elevator_mini_icon = TextureRect.new()
 	elevator_mini_icon.texture = TEX_ASCENSORISTA
-	elevator_mini_icon.custom_minimum_size = Vector2(44, 48)
+	elevator_mini_icon.custom_minimum_size = Vector2(44, 44)
 	elevator_mini_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	elevator_mini_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	elevator_mini_icon.position = Vector2(11, SURFACE_SCENE_TOP + 10)
+	elevator_mini_icon.position = Vector2(11, SURFACE_SCENE_TOP + 14)
 	top_bar.add_child(elevator_mini_icon)
 	_elevator_mini_icon_base_y = elevator_mini_icon.position.y
 
@@ -1624,7 +1560,19 @@ func _build_top_bar() -> Control:
 	top_bar.add_child(elevator_status_label)
 
 	# 2 - El Recolector cruza de izquierda (donde recibe) a derecha (el
-	# almacén, ver COLLECTOR_START_X/TRACK_WIDTH más arriba).
+	# almacén, ver COLLECTOR_START_X/TRACK_WIDTH más arriba). Insignia de
+	# Nivel en posición FIJA sobre su punto de partida — mientras está en
+	# modo manual (lo único que la insignia llega a mostrar, ver
+	# _refresh_role_badges) el Recolector no se mueve de ahí, así que no
+	# hace falta que la insignia lo siga.
+	var recolector_badge := Label.new()
+	recolector_badge.add_theme_font_size_override("font_size", 11)
+	recolector_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	recolector_badge.position = Vector2(COLLECTOR_START_X - 8, SURFACE_SCENE_TOP + TOP_BAR_SKY_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 40)
+	recolector_badge.size = Vector2(COLLECTOR_SPRITE_SIZE.x + 16, 14)
+	top_bar.add_child(recolector_badge)
+	role_level_badges["recolector"] = recolector_badge
+
 	collector_sprite = TextureRect.new()
 	collector_sprite.texture = TEX_RECOLECTOR
 	collector_sprite.custom_minimum_size = COLLECTOR_SPRITE_SIZE
@@ -1633,15 +1581,33 @@ func _build_top_bar() -> Control:
 	collector_sprite.position = Vector2(COLLECTOR_START_X, SURFACE_SCENE_TOP + TOP_BAR_SKY_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 24)
 	top_bar.add_child(collector_sprite)
 
-	# Toda la mitad de abajo (el Recolector) es tocable — abre su popup de
-	# "Cambiar potenciador" (con la opción de comprar más ahí mismo). No
-	# incluye la franja del HUD de arriba, para no robarle el toque al botón
-	# del almacén (🎒).
+	# Antes esta zona tocable ocupaba TODO el ancho de la franja de abajo,
+	# tapando sin querer al pozo del Ascensorista (que vive en ese mismo
+	# rango de alto, a la izquierda) — tocar el ícono del Ascensorista en la
+	# escena terminaba produciendo del Recolector, no del Ascensorista. Se
+	# parte en dos: una zona angosta a la izquierda para el pozo, y el resto
+	# para el Recolector (que ya arranca más a la derecha, ver
+	# COLLECTOR_START_X).
+	var ascensorista_tap := _make_tap_zone(func(): _on_role_icon_pressed("ascensorista", elevator_mini_icon))
+	ascensorista_tap.anchor_left = 0.0
+	ascensorista_tap.anchor_right = 0.0
+	ascensorista_tap.anchor_top = 0.0
+	ascensorista_tap.anchor_bottom = 0.0
+	ascensorista_tap.offset_left = 0.0
+	ascensorista_tap.offset_right = 70.0
+	ascensorista_tap.offset_top = TOP_BAR_HUD_HEIGHT
+	ascensorista_tap.offset_bottom = TOP_BAR_HEIGHT
+	top_bar.add_child(ascensorista_tap)
+
+	# El resto de la franja (el Recolector) — abre su popup de "Cambiar
+	# potenciador" (con la opción de comprar más ahí mismo) una vez
+	# automatizado, o produce con un toque mientras sigue en modo manual.
 	var recolector_tap := _make_tap_zone(func(): _on_role_icon_pressed("recolector", collector_sprite))
 	recolector_tap.anchor_left = 0.0
 	recolector_tap.anchor_right = 1.0
 	recolector_tap.anchor_top = 0.0
 	recolector_tap.anchor_bottom = 0.0
+	recolector_tap.offset_left = 70.0
 	recolector_tap.offset_top = TOP_BAR_HUD_HEIGHT
 	recolector_tap.offset_bottom = TOP_BAR_HEIGHT
 	top_bar.add_child(recolector_tap)
@@ -1843,10 +1809,7 @@ func _refresh_labels() -> void:
 # reconstruirlo cada 1 seg podría romper un clic en curso dentro de él.
 func _refresh_ui() -> void:
 	_refresh_labels()
-
-	for role_name in SINGLE_ROLE_ORDER:
-		_refresh_single_role_panel(role_name)
-
+	_refresh_role_badges()
 	_refresh_floors()
 
 
@@ -1906,10 +1869,9 @@ func _minero_status_text() -> String:
 
 
 # Texto "Automático — <potenciador>" de Ascensorista/Recolector, una vez
-# automatizados. Antes vivía siempre visible en el panel de arriba; ahora
-# solo se muestra adentro del popup de "Cambiar potenciador" de ese rol (ver
-# _refresh_single_role_panel y _fill_install_popup, que comparten esta misma
-# función para no repetir el texto en los 2 lugares).
+# automatizados — vive solo adentro del popup de "Cambiar potenciador" de
+# ese rol (ver _role_status_text y _fill_install_popup, que comparten esta
+# misma función para no repetir el texto en los 2 lugares).
 func _role_automated_status_text(role_name: String) -> String:
 	var pot = GameManager.roles[role_name].get("potenciador")
 	if pot == null:
@@ -1932,86 +1894,31 @@ func _role_status_text(role_name: String) -> String:
 	var tap_level: int = int(role.get("tap_level", 0))
 	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
 	if tap_level >= threshold:
-		return "Nivel %d — ¡listo para obtener potenciador! (tocá \"Trabajar\" más abajo, en la pantalla principal)" % tap_level
-	return "Nivel %d/%d — todavía en modo manual (tocá \"Trabajar\" más abajo, en la pantalla principal, o tocá este ícono de nuevo)" % [tap_level, threshold]
+		return "Nivel %d — ¡listo para obtener potenciador!" % tap_level
+	return "Nivel %d/%d — todavía en modo manual. Tocá \"Trabajar\" acá abajo, o directamente al personaje en la escena de arriba." % [tap_level, threshold]
 
 
-func _refresh_single_role_panel(role_name: String) -> void:
-	var role: Dictionary = GameManager.roles[role_name]
-	var wrap: Control = role_panels[role_name]
-	var status: Label = role_status_labels[role_name]
-	var action_btn: Button = role_action_buttons[role_name]
-
-	if role.get("automated", false):
-		# Una vez automatizado ya no queda nada que esta columna necesite
-		# mostrar en la pantalla principal — el estado ("Automático — ...")
-		# y el "Cambiar potenciador" viven adentro del popup, que ahora se
-		# abre con el ícono correspondiente en el HUD de arriba (ver
-		# _build_top_bar), no desde acá. Se oculta la columna entera (no
-		# todo _build_surface_section: la otra columna puede seguir
-		# visible si ese otro rol todavía está en modo manual).
-		status.text = _role_automated_status_text(role_name)
-		wrap.visible = false
-		_refresh_surface_section_visibility()
-		return
-
-	# En modo manual sí hace falta ver esta columna: es el único lugar con el
-	# botón "Trabajar" y el progreso hacia el potenciador (no hay ningún
-	# popup al que mudarlo — tocar el personaje en este estado no abre nada
-	# distinto, y "Trabajar" es la acción principal, así que se queda a la
-	# vista en vez de escondida detrás de un toque al personaje).
-	wrap.visible = true
-	_refresh_surface_section_visibility()
-	var tap_level: int = int(role.get("tap_level", 0))
-	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
-
-	if tap_level >= threshold:
-		# Antes decía "Nivel X — ¡listo para obtener potenciador!" — con las
-		# 2 columnas lado a lado (ver _build_surface_section) ese texto se
-		# cortaba en 3-4 líneas. El botón de abajo ya dice "Obtener
-		# potenciador", así que acá alcanza con el nivel.
-		status.text = "Nivel %d — ¡listo!" % tap_level
-		action_btn.text = "Obtener potenciador"
-		action_btn.icon = ICON_GIFT
-		_reconnect_button(action_btn, func():
-			if GameManager.claim_role_potenciador(role_name):
-				SoundManager.play_sfx("potenciador")
-		)
-	else:
-		# Antes decía "Nivel X/Y — modo manual (toca 'Trabajar')" — mismo
-		# motivo que arriba, el botón ya dice "Trabajar" así que esa parte
-		# sobraba y era lo que más empujaba el texto a 3 líneas.
-		status.text = "Nivel %d/%d — manual" % [tap_level, threshold]
-		action_btn.text = "Trabajar"
-		action_btn.icon = ICON_PICKAXE
-		_reconnect_button(action_btn, func():
-			var spawn_pos: Vector2 = action_btn.global_position + action_btn.size / 2.0
-			var produced: float = GameManager.tap_role(role_name)
-			SoundManager.play_sfx("tap")
-			if produced > 0.0:
-				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
-		)
-
-
-# Oculta toda la franja de superficie (fondo + ambas columnas) una vez que
-# Ascensorista Y Recolector están automatizados — antes solo se ocultaba
-# cada columna por separado, y quedaba una tira vacía con su propio paisaje
-# de fondo entre el HUD y la entrada a la mina, sin nada adentro.
-func _refresh_surface_section_visibility() -> void:
-	if not is_instance_valid(surface_section_wrap):
-		return
-	var any_manual := false
+# Insignia chica de "Nivel X/5" sobre el personaje en la escena de
+# superficie — a pedido del usuario (comparando con Idle Miner Tycoon): el
+# estado completo y el botón de trabajar/obtener potenciador NO van en la
+# pantalla principal, solo este número, igual de discreto que el "Level 70"
+# flotante de la referencia. El resto vive en el popup de "Cambiar
+# potenciador" (_fill_install_popup), que ahora se puede abrir en cualquier
+# momento desde el ícono del HUD correspondiente (antes solo una vez
+# automatizado).
+func _refresh_role_badges() -> void:
 	for role_name in SINGLE_ROLE_ORDER:
-		if not GameManager.roles[role_name].get("automated", false):
-			any_manual = true
-			break
-	surface_section_wrap.visible = any_manual
-
-
-func _reconnect_button(btn: Button, callable: Callable) -> void:
-	for c in btn.pressed.get_connections():
-		btn.pressed.disconnect(c["callable"])
-	btn.pressed.connect(callable)
+		var badge: Label = role_level_badges.get(role_name)
+		if not is_instance_valid(badge):
+			continue
+		var role: Dictionary = GameManager.roles[role_name]
+		if role.get("automated", false):
+			badge.visible = false
+			continue
+		badge.visible = true
+		var tap_level: int = int(role.get("tap_level", 0))
+		var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
+		badge.text = "¡Listo!" if tap_level >= threshold else "Nivel %d/%d" % [tap_level, threshold]
 
 
 func _format_offline_duration(seconds: float) -> String:
@@ -4590,15 +4497,48 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	container.add_child(role_header)
 
 	# El texto de estado ("X/Y pisos automatizados..." del Minero, o
-	# "Automático — <potenciador>" de Ascensorista/Recolector) tampoco vive
-	# en la pantalla principal — este popup de "Cambiar potenciador" (el
-	# único lugar donde se llega a este código con role_name distinto de
-	# "minero" solo aparece ya automatizado, así que acá siempre corresponde
-	# mostrar el texto de "Automático") es ahora el único lugar donde aparece.
+	# "Nivel X/5 — modo manual"/"Automático — <potenciador>" de Ascensorista/
+	# Recolector) tampoco vive en la pantalla principal — este popup de
+	# "Cambiar potenciador" es el único lugar donde aparece completo (la
+	# pantalla principal solo muestra una insignia chica de Nivel, ver
+	# _refresh_role_badges). Este popup ahora se puede abrir en CUALQUIER
+	# momento (antes solo una vez automatizado), así que `_role_status_text`
+	# cubre los dos casos.
 	var status_lbl := Label.new()
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	status_lbl.text = _minero_status_text() if role_name == "minero" else _role_status_text(role_name)
 	container.add_child(status_lbl)
+
+	# Botón de "Trabajar"/"Obtener potenciador" — a pedido del usuario
+	# (comparando con una captura de Idle Miner Tycoon), esto ya no vive
+	# siempre visible en la pantalla principal (antes era un panel fijo,
+	# ver BITACORA partes 61-65), ahora es la acción principal de este
+	# popup mientras el rol siga en modo manual. El Minero no entra acá: su
+	# "trabajar" es tocar cada piso directamente, no tiene este botón.
+	if role_name != "minero" and not GameManager.roles[role_name].get("automated", false):
+		var tap_level: int = int(GameManager.roles[role_name].get("tap_level", 0))
+		var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
+		var role_action_btn := Button.new()
+		if tap_level >= threshold:
+			role_action_btn.text = "Obtener potenciador"
+			role_action_btn.icon = ICON_GIFT
+			role_action_btn.pressed.connect(func():
+				if GameManager.claim_role_potenciador(role_name):
+					SoundManager.play_sfx("potenciador")
+				_refresh_open_popup()
+			)
+		else:
+			role_action_btn.text = "Trabajar"
+			role_action_btn.icon = ICON_PICKAXE
+			role_action_btn.pressed.connect(func():
+				var spawn_pos: Vector2 = role_action_btn.global_position + role_action_btn.size / 2.0
+				var produced: float = GameManager.tap_role(role_name)
+				SoundManager.play_sfx("tap")
+				if produced > 0.0:
+					_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
+				_refresh_open_popup()
+			)
+		container.add_child(role_action_btn)
 
 	container.add_child(HSeparator.new())
 
