@@ -229,25 +229,20 @@ const MEMORY_GAME_REWARD_CRYSTALS := 5.0
 
 # ---------- Animación (Fase 2.5) ----------
 # Esto se achicó una vez (de un valor más grande a 160) para que entraran
-# 3.5+ pisos de una sola vista sin scrollear — el usuario después pidió
-# justo lo contrario ("mostrar un solo piso grande a la vez", etapa 2 del
-# plan de mejoras visuales, ver BITACORA parte 63): un piso chico apretado
-# entre otros dos no se lee como "una habitación" real, que es lo que pidió
-# (como en Idle Miner Tycoon: un piso grande, con el siguiente asomando
-# abajo). Sube de 160 a 230 — se probó primero con 340, pero el Minero (su
-# sprite va anclado cerca del fondo de la fila, ver más abajo) quedaba
-# FUERA de la ventana visible en el estado inicial del juego (manual, con la
-# franja de superficie de la parte 61/62 todavía ocupando bastante alto):
-# el piso 1 recién desbloqueado se veía vacío, sin el personaje — se vio
-# directo en una captura real, no era solo una sospecha. 230 es lo más alto
-# que entra completo (Minero y envase incluidos) incluso en ese estado más
-# apretado. El ancho sigue ocupando toda la pantalla, sin cambios ahí.
-const ROW_HEIGHT := 230.0
+# Esto subió de 160 a 230 (parte 63, "un piso grande") y ahora el usuario
+# pidió lo contrario de nuevo: pisos MENOS altos, para que la mina se vea
+# más jugable/práctica al subir y bajar (comparando con capturas donde se
+# ven 2-3 pisos de un vistazo, no uno grande). Baja a 150 — más parecido al
+# valor original, antes de la parte 63 — con el Minero/envase ya
+# dimensionados para esa escala desde siempre (MINER_SPRITE_SIZE nunca se
+# agrandó cuando ROW_HEIGHT subió a 230, así que no hace falta volver a
+# tocarlo acá).
+const ROW_HEIGHT := 150.0
 # Pisos todavía bloqueados: fila compacta, sin el arte grande (no hay nada
 # animado ahí todavía) — es lo que más recorta el scroll cuando faltan
 # muchos pisos por desbloquear, sin tocar el alto de los pisos activos
 # (ROW_HEIGHT de arriba, ya ajustado antes para que entre todo el contenido).
-const ROW_HEIGHT_LOCKED := 60.0
+const ROW_HEIGHT_LOCKED := 46.0
 # Alto del banner de "entrada a la mina" (ver _refresh_floors) — el arte
 # fuente (entrance_banner.svg) es 800x220, escalado al ancho real de la
 # pantalla (420) da ~115.5; se redondea a 116 para que el acumulador de
@@ -262,7 +257,12 @@ const BANNER_HEIGHT := 116.0
 # real arranca y vuelve siempre acá (ver _elevator_pass), igual que describió
 # el usuario: "el punto de inicio del ascensorista es donde se encuentra el
 # almacenero".
-const PISO_0_HEIGHT := 230.0
+# Se achica un poco (230 → 200) en línea con ROW_HEIGHT de arriba — no tan
+# drástico como los pisos normales porque acá adentro hay más cosas
+# apiladas (insignia+ícono del Ascensorista arriba, envase+Recolector+
+# cartel de piso abajo), pero igual aporta a la mina más compacta que pidió
+# el usuario.
+const PISO_0_HEIGHT := 200.0
 
 const ELEVATOR_SPRITE_SIZE := Vector2(58, 63)
 # Posición de reposo del Ascensorista real: en el Piso 0, junto al
@@ -2223,41 +2223,85 @@ func _build_floor_row(i: int) -> Control:
 		# lista entera (piso + potenciador + "Cambiar") vive en un solo popup,
 		# al tocar al Minero en la escena de arriba (ver
 		# _open_minero_overview_popup) — acá solo queda la escena animada.
-		# Como el fondo es el mismo dibujo reutilizado en todos los pisos, se
-		# agrega este cartelito chico ("Piso N") arriba a la derecha para que
-		# se note cuál piso es cada uno sin volver a mostrar todo el texto.
+		# Antes era texto suelto ("Piso N") arriba A LA DERECHA — a pedido del
+		# usuario (comparando con capturas de referencia): el número de piso
+		# va como una placa chica a la IZQUIERDA, junto al riel del
+		# Ascensorista, no del lado derecho.
+		var floor_tag_panel := PanelContainer.new()
+		var floor_tag_sb := StyleBoxFlat.new()
+		floor_tag_sb.bg_color = Color(0.106, 0.09, 0.075, 0.88)
+		floor_tag_sb.corner_radius_top_left = 6
+		floor_tag_sb.corner_radius_top_right = 6
+		floor_tag_sb.corner_radius_bottom_left = 6
+		floor_tag_sb.corner_radius_bottom_right = 6
+		floor_tag_sb.content_margin_left = 8
+		floor_tag_sb.content_margin_right = 8
+		floor_tag_sb.content_margin_top = 2
+		floor_tag_sb.content_margin_bottom = 2
+		floor_tag_panel.add_theme_stylebox_override("panel", floor_tag_sb)
+		floor_tag_panel.position = Vector2(4, 6)
 		var floor_tag := Label.new()
-		floor_tag.text = "Piso %d" % (i + 1)
-		floor_tag.add_theme_font_size_override("font_size", 13)
-		floor_tag.modulate = Color(1, 1, 1, 0.65)
-		floor_tag.anchor_left = 1.0
-		floor_tag.anchor_right = 1.0
-		floor_tag.offset_left = -70
-		floor_tag.offset_top = 8
-		floor_tag.offset_right = -8
-		floor_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(floor_tag)
+		floor_tag.text = "%d" % (i + 1)
+		floor_tag.add_theme_font_size_override("font_size", 15)
+		floor_tag_panel.add_child(floor_tag)
+		row.add_child(floor_tag_panel)
 
-		# Botón de Nivel, abajo a la derecha (lejos del cartelito "Piso N" y del
-		# tilde verde de "automatizado" arriba a la derecha, y del Minero/cajón
-		# que ocupan la izquierda) — a pedido del usuario: el piso automatizado
-		# también tiene que poder seguir subiendo de nivel, no solo los que
-		# todavía se trabajan a mano.
+		# Botón de Nivel, abajo a la derecha — a pedido del usuario: el piso
+		# automatizado también tiene que poder seguir subiendo de nivel, no
+		# solo los que todavía se trabajan a mano. Rediseñado como una placa
+		# cuadrada resaltante (ícono de flecha arriba + número grande abajo,
+		# fondo de color), en vez de un botón de texto plano, con un pulso
+		# sutil cada vez que se reconstruye la fila (comparando con capturas
+		# de referencia: "el botón para subir el nivel tiene una animación y
+		# está en forma de cuadrado resaltante").
 		var level_btn := Button.new()
-		level_btn.icon = ICON_SPARKLE
-		level_btn.add_theme_font_size_override("font_size", 13)
-		level_btn.text = "Nivel %d" % int(f.get("level", 1))
+		var level_sb := StyleBoxFlat.new()
+		level_sb.bg_color = Color(0.231, 0.447, 0.722)
+		level_sb.corner_radius_top_left = 10
+		level_sb.corner_radius_top_right = 10
+		level_sb.corner_radius_bottom_left = 10
+		level_sb.corner_radius_bottom_right = 10
+		level_sb.border_width_bottom = 4
+		level_sb.border_color = Color(0.145, 0.322, 0.553)
+		var level_sb_hover := level_sb.duplicate()
+		level_sb_hover.bg_color = Color(0.31, 0.53, 0.82)
+		level_btn.add_theme_stylebox_override("normal", level_sb)
+		level_btn.add_theme_stylebox_override("hover", level_sb_hover)
+		level_btn.add_theme_stylebox_override("pressed", level_sb_hover)
+		level_btn.add_theme_stylebox_override("focus", level_sb)
+		level_btn.custom_minimum_size = Vector2(52, 44)
 		level_btn.anchor_left = 1.0
 		level_btn.anchor_right = 1.0
 		level_btn.anchor_top = 1.0
 		level_btn.anchor_bottom = 1.0
-		level_btn.offset_left = -96
+		level_btn.offset_left = -60
 		level_btn.offset_right = -8
-		level_btn.offset_top = -36
+		level_btn.offset_top = -52
 		level_btn.offset_bottom = -8
+
+		var level_vbox := VBoxContainer.new()
+		level_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		level_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+		level_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		level_vbox.add_theme_constant_override("separation", 0)
+		var level_arrow := TextureRect.new()
+		level_arrow.texture = ICON_ARROW_UP
+		level_arrow.custom_minimum_size = Vector2(0, 14)
+		level_arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		level_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		level_vbox.add_child(level_arrow)
+		var level_num := Label.new()
+		level_num.text = "%d" % int(f.get("level", 1))
+		level_num.add_theme_font_size_override("font_size", 15)
+		level_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		level_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		level_vbox.add_child(level_num)
+		level_btn.add_child(level_vbox)
+
 		var idx0 := i
 		level_btn.pressed.connect(func(): _open_floor_level_popup(idx0))
 		row.add_child(level_btn)
+		_pulse_icon(level_btn)
 		return row
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo

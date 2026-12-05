@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 70) — Plan de 50+ mejoras (A/B/C): mina más compacta, "Piso N" a la izquierda, botón de Nivel rediseñado
+
+**Qué se hizo:**
+El usuario mandó varias capturas de referencia (Idle Miner Tycoon y similares) y pidió un plan de más de 50 mejoras para acercar el realismo/practicidad del juego a esas imágenes, manteniendo nuestro arte. Primera tanda del plan (puntos A, B y C — ver el plan completo en el chat):
+
+- **Pisos menos altos (`ROW_HEIGHT` 230→150, `ROW_HEIGHT_LOCKED` 60→46):** antes (parte 63) se habían agrandado a pedido para que se viera "un piso grande"; ahora el pedido es el opuesto — más práctico para subir/bajar, viendo varios pisos de un vistazo en vez de uno solo. `PISO_0_HEIGHT` también baja (230→200, menos drástico porque tiene más contenido apilado). El Minero/envase ya estaban dimensionados para esta escala desde antes (nunca se agrandaron cuando subió a 230), así que no hizo falta tocarlos.
+- **Cartelito "Piso N" movido de la esquina derecha a una placa chica a la izquierda**, junto al riel del Ascensorista — como en las capturas de referencia.
+- **Botón de Nivel rediseñado**: de un botón de texto plano ("Nivel N") a una placa cuadrada azul resaltante (flecha hacia arriba + número grande), con un pulso sutil cada vez que se reconstruye la fila — más parecido a las capturas que mostró el usuario.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ROW_HEIGHT`/`ROW_HEIGHT_LOCKED`/`PISO_0_HEIGHT` más chicos; `_build_floor_row`: cartelito de piso reposicionado + botón de Nivel rediseñado con pulso).
+
+**Cómo verificar:**
+1. Abrir el juego: deben verse varios pisos de un vistazo (antes solo se veía Piso 1-4, ahora Piso 1-6+) sin sentirse apretado.
+2. En un piso automatizado: el número de piso aparece como una placa chica arriba a la izquierda (no más "Piso N" en texto a la derecha), y el botón de Nivel es un cuadrado azul con flecha arriba, no un botón de texto.
+3. Verificado con Godot + Xvfb (estado manual y automatizado) antes de subir, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan los puntos D (pulido general) y E (mapa de Continentes como mapa del mundo en una sola pantalla) del plan de 50+ mejoras — siguen en la próxima entrada.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 69) — Piso 0: Ascensorista, Recolector y los 30 pisos en UNA sola escena continua (ya no hay escena duplicada)
 
 **Qué se hizo:**
