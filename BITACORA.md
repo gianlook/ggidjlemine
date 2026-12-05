@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 61) — Ascensorista y Recolector lado a lado, como las dos "torres" de Idle Miner Tycoon
+
+**Qué se hizo:**
+El usuario mandó una captura de gameplay real de Idle Miner Tycoon (más detallada que la primera) y pidió explícitamente "la distribución debe ser igual a esta foto, solo que con nuestro arte" — plan + ejecución en el mismo pedido.
+
+Se le propuso el alcance antes de tocar código: igual distribución (dos "torres" lado a lado sobre un paisaje, eje del ascensor, mina abajo con "Nivel N") pero **sin pasar a horizontal** — mantener la pantalla vertical actual, ya que todos los popups (Logros, Prestigio, Elegir mina, mapa de Continentes) están armados para ese ancho, y girar la orientación completa es un trabajo mucho más grande con alto riesgo de romperlos a todos, para un beneficio chico (la distribución pedida entra perfecto en una franja horizontal arriba de una pantalla vertical).
+
+Lo que antes eran dos paneles de Ascensorista/Recolector apilados uno arriba del otro (cada uno con su propio fondo, parte 60) pasan a ser dos columnas lado a lado dentro de UNA sola franja de "superficie" (`_build_surface_section`, reemplaza a `_build_role_panel`): fondo nuevo (`surface_bg.svg`, paisaje ancho con cielo/sol/cerros/árboles/pasto, mismo estilo plano que el resto del arte del juego), y cada columna con el sprite del personaje + su estado ("Nivel X/5 — modo manual") + botón "Trabajar", igual contenido que antes, solo reacomodado lado a lado en vez de apilado. Debajo sigue, sin cambios, el banner de entrada a la mina (parte 60) y la lista de pisos.
+
+**Archivos afectados:**
+- `game/assets/panels/surface_bg.svg` (nuevo).
+- `game/scripts/Main.gd` (`_build_role_panel` → `_build_surface_section`, ahora arma las 2 columnas lado a lado sobre un fondo compartido; se saca `role_separators` —ya no hace falta, no hay paneles apilados que separar—; `_refresh_single_role_panel` ajustado al nuevo tipo de columna).
+
+**Cómo verificar:**
+1. Abrir el juego: debajo del HUD de dinero deben verse Ascensorista y Recolector lado a lado, cada uno con su personaje, estado y botón "Trabajar", sobre un mismo paisaje — ya no apilados en dos cajas separadas.
+2. Automatizar uno de los dos roles (llegar a Nivel 5 y tocar "Obtener potenciador"): esa columna debe ocultarse sola, sin afectar a la otra.
+3. Verificado con Godot + Xvfb (captura real) antes de subir.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El usuario ya vio este resultado una vez con "Solo el layout" (sin tocar arte ni orientación) — si después de probarlo todavía quiere ir por el arte 3D/cartoon detallado o por una orientación horizontal de verdad, es un proyecto bastante más grande (rehacer la mayoría del arte del juego + revisar cada popup para la nueva proporción), a evaluar aparte. Pendientes de siempre sin cambios: Android bloqueado, monetización real sin conectar.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 60) — R2 de Cloudflare habilitado por el usuario + reordenamiento de pantalla tipo Idle Miner Tycoon (superficie arriba, mina abajo)
 
 **Qué se hizo:**

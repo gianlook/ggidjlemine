@@ -220,6 +220,11 @@ const ROLE_PANEL_BG := {
 	"ascensorista": preload("res://assets/panels/elevator_panel_bg.svg"),
 	"recolector": preload("res://assets/panels/exterior_panel_bg.svg"),
 }
+# Fondo de la franja de "superficie" (Ascensorista + Recolector lado a lado,
+# ver _build_surface_section) — paisaje ancho (cielo/sol/cerros/árboles),
+# distinto de ROLE_PANEL_BG (esos son más angostos, pensados para un solo
+# panel apilado, no para dos columnas lado a lado).
+const SURFACE_BG := preload("res://assets/panels/surface_bg.svg")
 
 # ---------- Minijuego "Memoria de minerales" (Fase 6) ----------
 # Prueba de concepto del "portón" para desbloquear un continente — reutiliza
@@ -353,11 +358,6 @@ var role_action_buttons: Dictionary = {}
 # ícono correspondiente en el HUD de arriba es el que abre el popup de
 # "Cambiar potenciador" (ver _build_top_bar).
 var role_panels: Dictionary = {}
-
-# El separador que va justo antes de cada panel de rol — se esconde junto con
-# el panel cuando el rol está automatizado, para que no quede un tramo de
-# espacio en blanco con una línea suelta ahí (ver _refresh_single_role_panel).
-var role_separators: Dictionary = {}
 
 var floors_container: VBoxContainer
 var floors_stack: Control
@@ -706,18 +706,13 @@ func _build_ui() -> void:
 	# acceso para "Cambiar potenciador" de Minero/Ascensorista se mudó a dos
 	# íconos en el HUD de arriba (ver _build_top_bar).
 	#
-	# Los paneles de Ascensorista/Recolector van ACÁ, antes de la mina (no
-	# después, como antes) — tienen su propio fondo de "superficie" (cielo,
-	# almacén, pozo del ascensor — ver ROLE_PANEL_BG), así que ahora arman una
-	# franja de superficie contigua a la del HUD de arriba, con la mina
-	# (_build_floors_section) empezando recién debajo de eso, como "bajando"
-	# desde la superficie — en vez de quedar los dos personajes sueltos al
-	# final de la lista, después de los 30 pisos.
-	for role_name in SINGLE_ROLE_ORDER:
-		var role_sep := HSeparator.new()
-		role_separators[role_name] = role_sep
-		root.add_child(role_sep)
-		root.add_child(_build_role_panel(role_name))
+	# La franja de "superficie" (Ascensorista + Recolector, uno al lado del
+	# otro sobre un mismo paisaje) va ACÁ, antes de la mina — a pedido del
+	# usuario, copiando la distribución de Idle Miner Tycoon (dos "torres"
+	# arriba, sobre el paisaje, mina abajo) pero con nuestro arte. Antes cada
+	# rol era su propio panel apilado, y encima quedaban los dos al FINAL de
+	# la lista de pisos (después de los 30 pisos) — ver _build_surface_section.
+	root.add_child(_build_surface_section())
 
 	root.add_child(_build_floors_section())
 
@@ -1335,60 +1330,68 @@ func _spawn_confetti(center: Vector2, layer: Control = null) -> void:
 		tween.chain().tween_callback(piece.queue_free)
 
 
-func _build_role_panel(role_name: String) -> PanelContainer:
-	# Antes este panel era un rectángulo vacío (sin fondo) — ahora cada rol
-	# tiene su propia escena de fondo (ver ROLE_PANEL_BG), envuelta en un
-	# PanelContainer para que la imagen se estire sola al tamaño real del
-	# panel (que varía según cuánto texto tenga el estado en ese momento).
+# Franja de "superficie": Ascensorista y Recolector uno al lado del otro,
+# sobre un mismo paisaje (cielo/sol/cerros/árboles) — a pedido del usuario,
+# para copiar la distribución de Idle Miner Tycoon (dos "torres" arriba del
+# todo, la mina empieza debajo) usando nuestro arte, en vez de dos paneles
+# apilados con su propio fondo cada uno (como era antes). Cada "torre" es
+# una columna: el sprite del rol, su estado (Nivel X/Y en modo manual) y el
+# botón de acción — igual contenido que antes, solo que lado a lado sobre un
+# único fondo en vez de uno arriba del otro.
+func _build_surface_section() -> Control:
 	var wrap := PanelContainer.new()
 	var sb := StyleBoxTexture.new()
-	sb.texture = ROLE_PANEL_BG[role_name]
+	sb.texture = SURFACE_BG
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 12
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 10
 	wrap.add_theme_stylebox_override("panel", sb)
 
-	var panel := VBoxContainer.new()
-	panel.add_theme_constant_override("separation", 6)
-	wrap.add_child(panel)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 18)
+	wrap.add_child(columns)
 
-	# El encabezado (ícono + título) que iba acá se sacó — mismo criterio que
-	# el Minero (ver _fill_install_popup): identificar "de qué rol es esto"
-	# ya no ocupa lugar fijo en la pantalla principal, ahora vive como
-	# encabezado del popup de "Cambiar potenciador" de este rol. Tampoco
-	# queda un botón "Cambiar potenciador" acá — ahora se abre con el ícono
-	# correspondiente en el HUD de arriba (ver _build_top_bar), así que este
-	# panel solo muestra lo que hace falta ver de un vistazo
-	# sin tocar nada: el estado (Nivel X/Y modo manual) y el botón
-	# "Trabajar"/"Obtener potenciador" — y una vez automatizado, ya no queda
-	# nada que mostrar acá, así que el panel entero se oculta (ver
-	# _refresh_single_role_panel).
-	#
-	# Esta función ahora solo arma el panel de Ascensorista/Recolector — el
-	# Minero ya no tiene panel en la pantalla principal: su ícono+título y su
-	# texto de estado se mudaron adentro del popup de "Cambiar potenciador"
-	# de cada piso (ver _fill_install_popup).
-	role_panels[role_name] = wrap
+	for role_name in SINGLE_ROLE_ORDER:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 6)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		columns.add_child(column)
+		# Cada columna ES el "panel" de ese rol a los fines de
+		# _refresh_single_role_panel (que solo necesita poder esconderla
+		# entera una vez automatizado el rol) — antes esto era un
+		# PanelContainer con su propio fondo; ahora es una columna lado a
+		# lado con la otra, compartiendo el fondo de `wrap`.
+		role_panels[role_name] = column
 
-	# Título del rol — antes este panel no decía de quién era (Ascensorista y
-	# Recolector mostraban el mismo texto genérico "Nivel X/Y — modo manual",
-	# sin forma de distinguirlos a simple vista). A pedido del usuario: se
-	# confundía y no sabía qué estaba tocando.
-	var title := Label.new()
-	title.text = ROLE_NAMES[role_name]
-	title.add_theme_font_size_override("font_size", 15)
-	title.modulate = Color(1, 1, 1, 0.85)
-	panel.add_child(title)
+		var sprite := TextureRect.new()
+		sprite.texture = ROLE_TEXTURES[role_name]
+		sprite.custom_minimum_size = Vector2(0, 54)
+		sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		column.add_child(sprite)
 
-	var status := Label.new()
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	role_status_labels[role_name] = status
-	panel.add_child(status)
+		# Título del rol — antes este panel no decía de quién era (Ascensorista
+		# y Recolector mostraban el mismo texto genérico "Nivel X/Y — modo
+		# manual", sin forma de distinguirlos a simple vista). A pedido del
+		# usuario: se confundía y no sabía qué estaba tocando.
+		var title := Label.new()
+		title.text = ROLE_NAMES[role_name]
+		title.add_theme_font_size_override("font_size", 14)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.modulate = Color(1, 1, 1, 0.85)
+		column.add_child(title)
 
-	var action_btn := Button.new()
-	role_action_buttons[role_name] = action_btn
-	panel.add_child(action_btn)
+		var status := Label.new()
+		status.autowrap_mode = TextServer.AUTOWRAP_WORD
+		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		status.add_theme_font_size_override("font_size", 12)
+		role_status_labels[role_name] = status
+		column.add_child(status)
+
+		var action_btn := Button.new()
+		role_action_buttons[role_name] = action_btn
+		column.add_child(action_btn)
 
 	return wrap
 
@@ -1872,33 +1875,28 @@ func _role_status_text(role_name: String) -> String:
 
 func _refresh_single_role_panel(role_name: String) -> void:
 	var role: Dictionary = GameManager.roles[role_name]
-	var wrap: PanelContainer = role_panels[role_name]
+	var wrap: Control = role_panels[role_name]
 	var status: Label = role_status_labels[role_name]
 	var action_btn: Button = role_action_buttons[role_name]
 
 	if role.get("automated", false):
-		# Una vez automatizado ya no queda nada que este panel necesite
+		# Una vez automatizado ya no queda nada que esta columna necesite
 		# mostrar en la pantalla principal — el estado ("Automático — ...")
 		# y el "Cambiar potenciador" viven adentro del popup, que ahora se
 		# abre con el ícono correspondiente en el HUD de arriba (ver
-		# _build_top_bar), no desde acá. Se oculta el panel entero
-		# en vez de solo el texto para no dejar una casilla vacía. El
-		# separador de arriba se esconde junto con el panel — si no, quedaba
-		# una línea suelta con espacio en blanco alrededor, achicando sin
-		# necesidad el alto real que le toca a la mina (ver
-		# _build_floors_section, que ahora se estira a pantalla completa).
+		# _build_top_bar), no desde acá. Se oculta la columna entera (no
+		# todo _build_surface_section: la otra columna puede seguir
+		# visible si ese otro rol todavía está en modo manual).
 		status.text = _role_automated_status_text(role_name)
 		wrap.visible = false
-		role_separators[role_name].visible = false
 		return
 
-	# En modo manual sí hace falta ver este panel: es el único lugar con el
+	# En modo manual sí hace falta ver esta columna: es el único lugar con el
 	# botón "Trabajar" y el progreso hacia el potenciador (no hay ningún
 	# popup al que mudarlo — tocar el personaje en este estado no abre nada
 	# distinto, y "Trabajar" es la acción principal, así que se queda a la
 	# vista en vez de escondida detrás de un toque al personaje).
 	wrap.visible = true
-	role_separators[role_name].visible = true
 	var tap_level: int = int(role.get("tap_level", 0))
 	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
 

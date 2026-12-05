@@ -1,0 +1,24 @@
+<svg viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="surfaceSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4a3050"/>
+      <stop offset="60%" stop-color="#c9793f"/>
+      <stop offset="100%" stop-color="#f2a63d"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="300" fill="url(#surfaceSky)"/>
+  <circle cx="660" cy="56" r="34" fill="#ffe9b8" opacity="0.92"/>
+  <!-- cerros lejanos -->
+  <path d="M0 150 Q100 110 200 142 Q300 110 400 140 Q500 108 600 140 Q700 114 800 146 L800 300 L0 300 Z" fill="#6b3f3a" opacity="0.65"/>
+  <path d="M0 175 Q130 150 260 172 Q400 148 540 172 Q660 152 800 174 L800 300 L0 300 Z" fill="#4a3826" opacity="0.8"/>
+  <!-- arboles -->
+  <g opacity="0.85" fill="#3f5a3a">
+    <ellipse cx="90" cy="186" rx="30" ry="34"/>
+    <ellipse cx="130" cy="196" rx="24" ry="28"/>
+    <ellipse cx="690" cy="188" rx="28" ry="32"/>
+    <ellipse cx="730" cy="198" rx="22" ry="26"/>
+  </g>
+  <!-- pasto / suelo -->
+  <rect x="0" y="214" width="800" height="86" fill="#4a3826"/>
+  <rect x="0" y="214" width="800" height="8" fill="#5c7a3a"/>
+</svg>
