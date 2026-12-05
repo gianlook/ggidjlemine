@@ -1076,6 +1076,12 @@ func _build_ui() -> void:
 	# abajo, y el cartelito "Piso N"+tilde verde está arriba A LA DERECHA),
 	# así que, a diferencia del borde derecho (ahí sí choca con el botón
 	# "Nivel" de cada piso, probado y descartado), acá no tapan nada.
+	# OJO: esta fila entera usa TOP_BAR_HEIGHT+8 como techo — ese supuesto
+	# ("acá no tapan nada") vale para la mina, pero ANTES de la mina vive la
+	# franja de superficie (_build_surface_section, ver `top_clearance`
+	# ahí), que si no despeja este mismo espacio queda tapada por estos
+	# íconos. Si estos offsets (+8/+46/+10) cambian, revisar también ese
+	# espaciador.
 	var floor_nav_up_btn := Button.new()
 	floor_nav_up_btn.icon = ICON_ARROW_UP
 	floor_nav_up_btn.expand_icon = true
@@ -1380,12 +1386,30 @@ func _build_surface_section() -> Control:
 		# lado con la otra, compartiendo el fondo de `wrap`.
 		role_panels[role_name] = column
 
-		var sprite := TextureRect.new()
-		sprite.texture = ROLE_TEXTURES[role_name]
-		sprite.custom_minimum_size = Vector2(0, 54)
-		sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		column.add_child(sprite)
+		# Antes acá había un sprite del personaje duplicando al que YA está
+		# siempre visible en la escena de arriba (el pozo del Ascensorista y
+		# el Recolector parado/cruzando, ver _build_top_bar) — mismo
+		# personaje mostrado dos veces en la misma pantalla, parte de la
+		# "limpieza general" que pidió el usuario (etapa 4 del plan de
+		# mejoras visuales, ver BITACORA). Esta columna ahora es solo texto
+		# + botón: el estado y la acción, sin repetir el arte del personaje.
+		#
+		# El espaciador de acá abajo NO es solo para que no quede "pegado"
+		# arriba del todo: la fila flotante de íconos (NO ADS/cofre/▲/▼/
+		# rueda/logros, ver más abajo en _build_ui) está anclada a la
+		# pantalla en TOP_BAR_HEIGHT+8..+54, asumiendo que ahí abajo no hay
+		# nada que importe (el comentario original decía "el rincón de
+		# arriba-izquierda de LA MINA queda vacío" — cierto para la mina,
+		# pero esta franja de superficie vive ANTES de la mina). Sin este
+		# espaciador, el título/estado de esta columna quedaba tapado por
+		# esos íconos — se veía cortado/superpuesto, justo lo que el usuario
+		# reportó como "desordenado" desde el principio. 44px despeja los
+		# 46px de alto de esa fila (con los +8/+14 de margen de ambos lados
+		# ya restados): ver la cuenta completa en el comentario de
+		# floor_nav_up_btn, más abajo.
+		var top_clearance := Control.new()
+		top_clearance.custom_minimum_size = Vector2(0, 44)
+		column.add_child(top_clearance)
 
 		# Título del rol — antes este panel no decía de quién era (Ascensorista
 		# y Recolector mostraban el mismo texto genérico "Nivel X/Y — modo

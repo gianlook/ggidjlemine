@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 65) — Etapa 4 del plan de mejoras visuales: limpieza general (personajes duplicados + texto tapado por los íconos flotantes)
+
+**Qué se hizo:**
+Cuarta etapa del plan de 6 puntos (ver parte 62): "limpieza general del resto de la pantalla". Se encontraron y corrigieron 2 problemas reales, verificados con captura (no solo sospechados):
+
+1. **Personajes duplicados:** el Ascensorista y el Recolector aparecían DOS veces en la misma pantalla — una vez en la escena de superficie (partes 62-64, siempre visible), y otra vez como sprite dentro de cada columna "Nivel X/5" (parte 61). Se saca el sprite de esas columnas, que ahora son solo texto + botón (el personaje real ya se ve arriba).
+
+2. **Bug real, no solo cosmético — y la causa de fondo del reclamo original del usuario ("todo desordenado"):** la fila flotante de íconos (NO ADS/cofre/▲▼/rueda/logros) está anclada a una posición FIJA de pantalla (`TOP_BAR_HEIGHT+8` a `+54`), pensada para flotar sobre "el rincón vacío de arriba-izquierda de la mina" — pero desde la parte 61, ANTES de la mina vive la franja de superficie, y nadie había ajustado estos íconos para dejarle lugar. Con el sprite de las columnas (punto 1) todavía ahí, el solapamiento quedaba disimulado (ícono sobre personaje, no tan notorio); al sacar el sprite, el título "Ascensorista"/"Recolector" quedó literalmente tapado por esos íconos — se vio clarísimo en una captura real. Se agrega un espaciador de 44px al principio de cada columna para despejar exactamente ese espacio (la cuenta completa, documentada en el código, depende de los offsets de esos íconos — si cambian, hay que revisar este espaciador también).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_surface_section`: sin sprite, con espaciador de despeje; comentario cruzado en la fila de íconos flotantes señalando la dependencia).
+
+**Cómo verificar:**
+1. Abrir el juego: "Ascensorista"/"Recolector" deben leerse completos, sin que ningún ícono de la fila (NO ADS/cofre/▲▼/rueda/logros) los tape.
+2. No debe verse el mismo personaje duplicado (antes aparecía chico en la columna de abajo Y arriba en la escena de superficie).
+3. Automatizar ambos roles: la franja de superficie debe seguir ocultándose entera, como antes (parte 62).
+4. Verificado con Godot + Xvfb (2 capturas reales: manual y automatizado) antes de subir.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Etapa 4 de 6. Quedan: repaso de popups para la nueva proporción (etapa 5) y verificación final jugando de punta a punta (etapa 6).
+
+---
+
 ## [2026-12-05] Fase 7 (parte 64) — Etapa 3 del plan de mejoras visuales: conectar Minero → Ascensorista → Recolector como un solo flujo
 
 **Qué se hizo:**
