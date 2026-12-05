@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 64) — Etapa 3 del plan de mejoras visuales: conectar Minero → Ascensorista → Recolector como un solo flujo
+
+**Qué se hizo:**
+Tercera etapa del plan de 6 puntos (ver parte 62). El Ascensorista REAL (el que sube y baja de verdad los 30 pisos, en `_elevator_pass`) ya se detenía un instante en cada piso automatizado para "recoger" — pero esa pausa era muda, sin ninguna señal visual, y la ÚNICA confirmación de que algo se entregó aparecía arriba del todo (el rebote del envase de la parte 62), lejos del piso que el jugador probablemente está mirando. Ahora el Ascensorista REAL rebota (reutilizando `_pulse_icon`, ya existía para el envase) en el momento exacto de cada parada — en el mismo piso donde el Minero picó, conectando los dos sin inventar ningún mecanismo nuevo.
+
+Además, el riel del pozo del Ascensorista (parte 62, en la franja de superficie) se extiende más hacia abajo (quedaba un hueco de 34px antes del borde) — en la posición de scroll más común (arriba del todo), ahora queda pegado contra el banner de entrada a la mina, leyéndose como el mismo pozo continuando hacia abajo en vez de dos elementos sueltos.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_elevator_pass`: rebote en cada parada real vía `_pulse_icon`; `_build_top_bar`: riel más largo).
+
+**Cómo verificar:**
+1. Automatizar el Ascensorista y al menos un piso: cuando el Ascensorista real (el que viaja por el carril largo de la mina) se detiene en un piso automatizado, su ícono debe rebotar brevemente, igual que ya hacía el envase de arriba al completar la vuelta entera.
+2. Con el scroll arriba del todo (vista por defecto): el riel del pozo de la superficie debe verse más largo, casi tocando el banner de entrada a la mina.
+3. Verificado con Godot + Xvfb (2 capturas reales, con Ascensorista y 2 pisos automatizados) antes de subir — sin errores de script durante varias vueltas del Ascensorista.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Etapa 3 de 6. Quedan: limpieza general del resto de la pantalla (etapa 4), repaso de popups para la nueva proporción (etapa 5). Nota de alcance: no se tocó la cadencia del Ascensorista (sigue visitando los 30 pisos de punta a punta antes del "handoff" de arriba) ni se inventó un vínculo falso entre el dinero y cada viaje puntual del Recolector — la producción sigue siendo continua por diseño (ver parte 62/61), solo se reforzó la lectura visual de lo que ya pasa.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 63) — Etapa 2 del plan de mejoras visuales: pisos más grandes, como una habitación real
 
 **Qué se hizo:**

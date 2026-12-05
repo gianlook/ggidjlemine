@@ -1552,10 +1552,16 @@ func _build_top_bar() -> Control:
 	# pisos, vive en el carril largo de la mina — ver _build_floors_section;
 	# esto es la lectura rápida "acá está, todavía trabajando" en la
 	# superficie, con un rebote en el momento exacto de cada entrega real).
+	# Se extiende casi hasta el borde de abajo de la franja (antes se quedaba
+	# 34px antes, con un hueco notorio) — así, en la posición de scroll más
+	# común (arriba del todo), el riel queda pegado contra el banner de
+	# entrada a la mina (ver _refresh_floors) y se lee como el mismo pozo
+	# continuando hacia abajo, en vez de dos elementos sueltos sin relación
+	# (etapa 3 del plan de mejoras visuales, BITACORA).
 	var shaft_rail := ColorRect.new()
 	shaft_rail.color = Color(0.09, 0.075, 0.06, 0.55)
 	shaft_rail.position = Vector2(28, SURFACE_SCENE_TOP + 6)
-	shaft_rail.size = Vector2(10, TOP_BAR_SKY_HEIGHT - 40)
+	shaft_rail.size = Vector2(10, TOP_BAR_SKY_HEIGHT - 14)
 	top_bar.add_child(shaft_rail)
 
 	elevator_mini_icon = TextureRect.new()
@@ -2541,6 +2547,16 @@ func _elevator_pass(going_down: bool) -> void:
 		tween.tween_property(elevator_sprite, "position:y", target_y, leg_duration)
 		await tween.finished
 		if i < GameManager.floors.size() and GameManager.floors[i].get("automated", false):
+			# Antes esta pausa era muda — se detenía un instante y ya, sin
+			# ninguna señal de que "acá está recogiendo". El único lugar
+			# donde se veía una entrega real era arriba del todo (ver
+			# _pulse_elevator_handoff), lejos del piso que el jugador
+			# probablemente está mirando. Ahora el Ascensorista REAL rebota
+			# en el momento exacto de la parada — en el mismo piso donde el
+			# Minero picó, conectando visualmente los dos sin inventar
+			# ningún mecanismo nuevo (ver etapa 3 del plan de mejoras
+			# visuales, BITACORA).
+			_pulse_icon(elevator_sprite)
 			await get_tree().create_timer(ELEVATOR_STOP_SECONDS).timeout
 
 	# El Ascensorista y el Recolector corren en dos loops separados, a
