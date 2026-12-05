@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 63) — Etapa 2 del plan de mejoras visuales: pisos más grandes, como una habitación real
+
+**Qué se hizo:**
+Segunda etapa del plan de 6 puntos (ver parte 62): "mostrar un solo piso grande a la vez" en vez de la lista scrolleable con 3.5+ pisos chicos a la vez.
+
+`ROW_HEIGHT` sube de 160 a 230 (se probó primero con 340, bastante más grande — pero en una captura real el Minero, anclado cerca del fondo de la fila, quedaba FUERA de la ventana visible en el estado inicial del juego, con la franja de superficie de las partes 61/62 todavía ocupando bastante alto: el piso 1 recién desbloqueado se veía vacío, sin el personaje. 230 es lo más alto que entra completo — Minero y envase incluidos — incluso en ese estado más apretado, verificado con captura, no solo calculado).
+
+Ajuste necesario aparte: la tarjeta de texto/botones de un piso todavía no automatizado (`content`, dentro de `_build_floor_row`) estaba anclada con fracciones del alto de la fila (0.08 a 0.92) — con el alto nuevo eso la estiraba a una caja semitransparente gigante con el texto flotando solo en el medio (se ve mal, "vacía"). Pasa a alto FIJO centrado verticalmente, así se queda compacta alrededor de su contenido real sin importar cuánto mida la fila.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ROW_HEIGHT` 160→230, `ROW_HEIGHT_LOCKED` 56→60, `content` en `_build_floor_row` pasa de anclas fraccionales a alto fijo centrado).
+
+**Cómo verificar:**
+1. Abrir el juego recién empezado (sin automatizar nada): el Piso 1 debe verse con el Minero y el envase visibles, no cortados por el borde de la pantalla ni por la barra de abajo.
+2. Automatizar el Piso 1: debe verse el efecto de brillo, el Minero picando, el envase, el cartel "Piso 1" + tilde verde, y el botón "Nivel 1" — todo dentro de una habitación notoriamente más grande que antes, con lugar de sobra arriba (roca/vigas) en vez de amontonado.
+3. Verificado con Godot + Xvfb (2 capturas reales: estado manual inicial y estado automatizado) antes de subir — la primera corrida (con 340) mostró el bug del Minero recortado, así que se corrigió ANTES de shippear, no después.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Etapa 2 de 6. Quedan: conectar visualmente los 3 tramos (Minero→Ascensorista→Recolector→almacén) en un solo flujo (etapa 3), limpieza general del resto de la pantalla (etapa 4), repaso de popups para la nueva proporción (etapa 5).
+
+---
+
 ## [2026-12-05] Fase 7 (parte 62) — Etapa 1 del plan de mejoras visuales: escena de superficie ordenada (pozo del Ascensorista + Recolector cruzando al almacén)
 
 **Qué se hizo:**

@@ -234,19 +234,26 @@ const MEMORY_GAME_MAX_MISTAKES := 8
 const MEMORY_GAME_REWARD_CRYSTALS := 5.0
 
 # ---------- Animación (Fase 2.5) ----------
-# Antes 210 — a pedido del usuario: con ese alto, en la vista real (420x860,
-# con el HUD de arriba + la barra de abajo restándole espacio) apenas entraban
-# ~2 pisos a la vez en pantalla. Reducido a 160 (alto SOLAMENTE — el ancho
-# sigue ocupando toda la pantalla, sin cambios ahí) para que entren 3.5+ pisos
-# de una sola vista, sin scrollear. El sprite del Minero (MINER_SPRITE_SIZE,
-# más abajo) se achicó en la misma proporción para que no domine una fila más
-# baja.
-const ROW_HEIGHT := 160.0
+# Esto se achicó una vez (de un valor más grande a 160) para que entraran
+# 3.5+ pisos de una sola vista sin scrollear — el usuario después pidió
+# justo lo contrario ("mostrar un solo piso grande a la vez", etapa 2 del
+# plan de mejoras visuales, ver BITACORA parte 63): un piso chico apretado
+# entre otros dos no se lee como "una habitación" real, que es lo que pidió
+# (como en Idle Miner Tycoon: un piso grande, con el siguiente asomando
+# abajo). Sube de 160 a 230 — se probó primero con 340, pero el Minero (su
+# sprite va anclado cerca del fondo de la fila, ver más abajo) quedaba
+# FUERA de la ventana visible en el estado inicial del juego (manual, con la
+# franja de superficie de la parte 61/62 todavía ocupando bastante alto):
+# el piso 1 recién desbloqueado se veía vacío, sin el personaje — se vio
+# directo en una captura real, no era solo una sospecha. 230 es lo más alto
+# que entra completo (Minero y envase incluidos) incluso en ese estado más
+# apretado. El ancho sigue ocupando toda la pantalla, sin cambios ahí.
+const ROW_HEIGHT := 230.0
 # Pisos todavía bloqueados: fila compacta, sin el arte grande (no hay nada
 # animado ahí todavía) — es lo que más recorta el scroll cuando faltan
 # muchos pisos por desbloquear, sin tocar el alto de los pisos activos
 # (ROW_HEIGHT de arriba, ya ajustado antes para que entre todo el contenido).
-const ROW_HEIGHT_LOCKED := 56.0
+const ROW_HEIGHT_LOCKED := 60.0
 # Alto del banner de "entrada a la mina" (ver _refresh_floors) — el arte
 # fuente (entrance_banner.svg) es 800x220, escalado al ancho real de la
 # pantalla (420) da ~115.5; se redondea a 116 para que el acumulador de
@@ -2350,11 +2357,21 @@ func _build_floor_row(i: int) -> Control:
 	# más lejano de picar (base_x 62 + MINER_WALK_DISTANCE 40 + su propio
 	# ancho ~56px), no pasa de ~158px, así que 0.40 (~165px en 412) sigue sin
 	# invadirlo.
+	# Antes (ROW_HEIGHT=160) anchor_top/anchor_bottom en fracciones (0.08/0.92)
+	# alcanzaba para que la tarjeta ocupara casi toda la fila sin verse vacía.
+	# Con ROW_HEIGHT=340 (etapa 2 del plan de mejoras visuales — "un piso
+	# grande", ver BITACORA parte 63) esas mismas fracciones dejaban una
+	# tarjeta semitransparente ENORME con el texto flotando solo en el medio
+	# (`inner.alignment = CENTER`) — se ve mal, como medio vacía. Ahora es alto
+	# FIJO, centrado verticalmente, para que la tarjeta se quede compacta
+	# alrededor de su contenido real sin importar qué tan alta sea la fila.
 	var content := Control.new()
 	content.anchor_left = 0.40
 	content.anchor_right = 1.0
-	content.anchor_top = 0.08
-	content.anchor_bottom = 0.92
+	content.anchor_top = 0.5
+	content.anchor_bottom = 0.5
+	content.offset_top = -58
+	content.offset_bottom = 58
 	content.offset_right = -10
 	row.add_child(content)
 
