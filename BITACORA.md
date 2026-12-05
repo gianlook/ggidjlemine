@@ -15,6 +15,37 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 62) — Etapa 1 del plan de mejoras visuales: escena de superficie ordenada (pozo del Ascensorista + Recolector cruzando al almacén)
+
+**Qué se hizo:**
+El usuario reportó la pantalla "espantosa" y "desordenada" (captura: texto del Ascensorista cortado contra el ícono de "sin automatizar", indicador de piso pegado al borde) y pidió un plan completo de mejoras visuales, incluyendo ver la animación de ida y vuelta del Minero, el Ascensorista subiendo/bajando, y el Recolector entregando en un almacén de izquierda a derecha.
+
+Diagnóstico antes de tocar nada: **las 3 animaciones ya existían** (`_update_miner_bob` para el Minero, `_elevator_pass` para el Ascensorista, `_collector_pass` para el Recolector) — el problema era de presentación: vivían en una franja de solo 84px de alto (`TOP_BAR_SKY_HEIGHT`), amontonadas contra el borde derecho, y el Recolector ni siquiera llegaba hasta donde estaba dibujado el almacén (el recorrido terminaba 80px antes). Se armó un plan de 6 puntos (en el chat) y se avisó que la pantalla se queda vertical (no horizontal) para no arriesgar los popups existentes — esta entrada es la **etapa 1**.
+
+Cambios de esta etapa:
+- `TOP_BAR_SKY_HEIGHT` de 84 a 168px — mucho más aire para separar las 3 zonas.
+- La franja se reorganiza en 3 zonas claras, de izquierda a derecha: (1) un riel vertical con el ícono del Ascensorista, que ahora rebota en el instante exacto de cada entrega real (`_pulse_elevator_handoff`, antes solo animaba el envase); (2) el Recolector cruzando con su envase; (3) el almacén, redibujado bien a la derecha del fondo (`exterior_panel_bg.svg`) y con el recorrido del Recolector (`COLLECTOR_START_X`/`COLLECTOR_TRACK_WIDTH`) ajustado para que ahora SÍ termine ahí (antes se quedaba corto).
+- Indicador "Piso X/30 ↑/↓" acortado (antes "Piso X/30 subiendo ↑" se cortaba a la mitad en el espacio angosto del riel).
+- Textos de "Nivel X/5 — modo manual (toca 'Trabajar')" acortados a "Nivel X/5 — manual" (el botón de abajo ya dice "Trabajar"/"Obtener potenciador" — sobraba y era lo que más empujaba el texto a 3 líneas en las columnas lado a lado de la parte 61).
+- La franja de superficie (parte 61, Ascensorista/Recolector con su "Nivel X/5") ahora se oculta ENTERA (no solo cada columna) una vez que los dos roles están automatizados — antes quedaba una tira vacía con su propio paisaje de fondo, sin nada adentro, entre el HUD y la entrada a la mina.
+
+**Archivos afectados:**
+- `game/assets/panels/exterior_panel_bg.svg` (almacén redibujado más grande y más a la derecha).
+- `game/scripts/Main.gd` (`_build_top_bar`: reorganiza la franja de abajo en 3 zonas; `_pulse_elevator_handoff`: ahora también rebota el ícono del Ascensorista; `_collector_pass`: usa `COLLECTOR_START_X`; `_refresh_single_role_panel`/nueva `_refresh_surface_section_visibility`: ocultan toda la franja de superficie, no columna por columna).
+
+**Cómo verificar:**
+1. Abrir el juego: debajo del HUD debe verse, de izquierda a derecha, el pozo del Ascensorista (con su indicador de piso corto, sin cortarse), el Recolector, y el almacén a la derecha — con aire entre cada uno, no amontonado.
+2. Automatizar Ascensorista: en cada entrega real (cuando sube del todo), el ícono del pozo debe rebotar junto con el envase.
+3. Automatizar Recolector: debe cruzar TODA la franja y el "vendido" debe aparecer cerca del almacén, no a la mitad de camino.
+4. Automatizar los dos: la franja de "Nivel X/5" (parte 61) debe desaparecer entera, sin dejar un hueco vacío con fondo propio.
+5. Verificado con Godot + Xvfb (2 capturas reales: estado manual inicial y estado ya automatizado) antes de subir.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Esto es la etapa 1 de 6 del plan (ver el plan completo en el chat). Quedan: mostrar un solo piso grande a la vez en vez de la lista scrolleable de 30 (etapa 2), conectar visualmente los 3 tramos dentro de una sola escena (etapa 3), limpieza general del resto de la pantalla (etapa 4), repaso de popups para la nueva distribución (etapa 5). Se van a seguir entregando por partes, cada una verificada con captura antes de la siguiente.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 61) — Ascensorista y Recolector lado a lado, como las dos "torres" de Idle Miner Tycoon
 
 **Qué se hizo:**

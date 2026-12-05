@@ -10,10 +10,13 @@
   <rect width="400" height="180" fill="#14100d" opacity="0.35"/>
   <!-- cerros lejanos -->
   <path d="M0 110 Q60 90 130 108 Q200 90 260 108 Q330 92 400 106 L400 180 L0 180 Z" fill="#6b3f3a" opacity="0.6"/>
-  <!-- almacén a lo lejos, donde el Recolector entrega el material -->
-  <rect x="250" y="86" width="70" height="46" fill="#3a2e22"/>
-  <polygon points="245,86 285,60 325,86" fill="#2b241c"/>
-  <rect x="278" y="106" width="16" height="26" fill="#1c1712"/>
+  <!-- almacén bien a la derecha — el Recolector cruza toda la franja de
+  izquierda a derecha y termina su recorrido justo acá (ver COLLECTOR_START_X/
+  COLLECTOR_TRACK_WIDTH en Main.gd) -->
+  <rect x="316" y="70" width="80" height="62" fill="#3a2e22"/>
+  <polygon points="310,70 356,38 400,70" fill="#2b241c"/>
+  <rect x="348" y="96" width="18" height="36" fill="#1c1712"/>
+  <rect x="324" y="82" width="22" height="18" fill="#140f0a" opacity="0.8"/>
   <!-- piso exterior -->
   <rect x="0" y="132" width="400" height="48" fill="#4a3826"/>
   <rect x="0" y="132" width="400" height="6" fill="#5c4830"/>
