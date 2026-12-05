@@ -15,6 +15,32 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-05] Fase 7 (parte 66) — Etapa 5 del plan de mejoras visuales: repaso de popups + un duplicado que quedaba sin arreglar
+
+**Qué se hizo:**
+Quinta etapa del plan de 6 puntos (ver parte 62): repasar los popups (Logros, Almacén, Prestigio, Elegir mina, Ajustes, rueda de bonus, Cambiar potenciador, Nivel de piso, mapa de Continentes) para que no queden angostos/rotos con todo lo que cambió. Se abrió cada uno de verdad (con Godot + Xvfb, captura real) en vez de solo leer el código.
+
+Antes de eso, el usuario reportó que seguía viendo algo "duplicado" después de la parte 65 — se le preguntó específicamente qué, y confirmó: el ÍCONO CHICO del HUD de arriba (el que abre "Cambiar potenciador" del Ascensorista) usaba la misma cara del personaje (`TEX_ASCENSORISTA`) que ya se ve siempre parado en la escena de superficie — dos copias del mismo personaje, una grande y una en miniatura como botón. Se cambia ese ícono a uno genérico (`ICON_SWAP`, el mismo que ya se usa para "Entrar"/"Cambiar potenciador" en otros lugares del juego), mismo criterio que el ícono del Minero (un pico, no su cara).
+
+Repasando los popups de verdad aparecieron 2 bugs reales (no inventados — visibles en la captura), los dos con la misma causa: un botón de solo-estado ("Bloqueada", "Falta") sin `clip_text = true` le pedía al HBox todo el ancho de su texto+ícono sin ceder, y como el texto de al lado SÍ puede ceder (`size_flags_horizontal = EXPAND_FILL`), terminaba envuelto en una columna angosta de una palabra por línea:
+- Popup "Elegir mina": el texto de cada mina bloqueada ("Mina de Cobre (velocidad x1.80) — se desbloquea prestigiando...").
+- Popup "Logros y misiones diarias": el texto de cada misión diaria.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`ascensorista_btn` usa `ICON_SWAP` en vez de `TEX_ASCENSORISTA`; `_fill_mine_popup` y `_fill_achievements_popup` (misiones): `btn.clip_text = true`).
+
+**Cómo verificar:**
+1. El ícono del Ascensorista en el HUD de arriba (junto al dinero) ya no es la cara del personaje — es el mismo ícono de "cambiar"/flechas que se usa en otros lados.
+2. Abrir "Elegir mina": el texto de las minas bloqueadas debe leerse en líneas de varias palabras, no una por línea.
+3. Abrir "Logros y misiones diarias": igual, el texto de cada misión debe leerse normal.
+4. Verificado con Godot + Xvfb: se abrieron los 10 popups principales (Logros, Almacén, Prestigio, Elegir mina, Minero, Ascensorista, Nivel de piso, Ajustes, Rueda, mapa de Continentes) con captura real de cada uno — el resto ya estaba bien, sin cambios.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Etapa 5 de 6. Queda la etapa 6 (verificación final jugando de punta a punta). El popup de PREMIUM, "Quitar anuncios", cofre diario y evento de temporada no se revisaron en esta pasada (no aparecen en el flujo principal temprano) — si el usuario quiere, se pueden sumar a una revisión aparte.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 65) — Etapa 4 del plan de mejoras visuales: limpieza general (personajes duplicados + texto tapado por los íconos flotantes)
 
 **Qué se hizo:**

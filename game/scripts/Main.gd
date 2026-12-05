@@ -1527,7 +1527,15 @@ func _build_top_bar() -> Control:
 	hud_top_row.add_child(minero_btn)
 
 	ascensorista_btn = Button.new()
-	ascensorista_btn.icon = TEX_ASCENSORISTA
+	# Antes usaba TEX_ASCENSORISTA (la cara del personaje) — el usuario lo
+	# reportó como "duplicado" con el Ascensorista real que ya está siempre
+	# visible en la escena de superficie, debajo (ver _build_surface_section
+	# y el pozo de más abajo en esta misma función) — dos copias del mismo
+	# personaje en pantalla. Mismo criterio que minero_btn (pico, no la cara
+	# del Minero) y que "Entrar"/"Cambiar potenciador" en otros popups:
+	# ÍCONO GENÉRICO de la acción, no el personaje (etapa 5 del plan de
+	# mejoras visuales, BITACORA).
+	ascensorista_btn.icon = ICON_SWAP
 	ascensorista_btn.tooltip_text = "Ascensorista — tocar para trabajar (o cambiar potenciador, ya automatizado)"
 	ascensorista_btn.pressed.connect(func(): _on_role_icon_pressed("ascensorista", ascensorista_btn))
 	hud_top_row.add_child(ascensorista_btn)
@@ -3656,6 +3664,12 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		row.add_child(lbl)
 
 		var btn := Button.new()
+		# Sin esto, el botón le pedía a este HBox todo el ancho de su texto
+		# sin achicarse, y como `lbl` de al lado sí puede ceder (EXPAND_FILL),
+		# el texto de la misión terminaba envuelto en una columna angosta de
+		# una palabra por línea — mismo bug y mismo fix que en
+		# _fill_mine_popup (etapa 5 del plan de mejoras visuales, BITACORA).
+		btn.clip_text = true
 		if claimed:
 			btn.text = "Reclamado"
 			btn.disabled = true
@@ -4447,6 +4461,14 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 
 		var btn := Button.new()
+		# Sin esto, un botón deshabilitado como "Bloqueada" (texto + ícono de
+		# candado) le pedía a este HBox TODO el ancho que su texto necesita
+		# sin achicarse — como `lbl` de al lado SÍ puede ceder ancho
+		# (EXPAND_FILL), terminaba quedándose con casi nada y el texto de la
+		# mina se envolvía en una columna angosta de una palabra por línea.
+		# Mismo fix que ya se usa en otros botones al lado de texto largo
+		# (ver level_btn/claim_btn/work_btn en _build_floor_row).
+		btn.clip_text = true
 		var idx := i
 
 		var speed_note := " (velocidad x%.2f)" % float(mine.get("speed", 1.0))
