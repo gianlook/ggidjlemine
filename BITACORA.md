@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 78) — Plan de 100+ mejoras visuales, tanda 3: highlight del envase, pulso del "Obtener", viga de aterrizaje marcada + fix de un bug real de tweens infinitos
+
+**Qué se hizo:**
+Tercera tanda del plan de 100+ mejoras visuales (ver parte 76 para el plan completo).
+
+- **Highlight del envase** al tocar "Trabajar" en un piso manual (antes solo se veía el texto flotante "+N", el envase no reaccionaba).
+- **Pulso continuo en el botón "Obtener potenciador"** mientras está listo para reclamar, para que no se pase por alto entre tantos botones iguales.
+- **Viga de "aterrizaje" marcada:** la viga del pozo correspondiente al piso donde el Ascensorista se detiene a recoger ahora pulsa junto con él (antes solo él rebotaba) — se guarda una referencia por piso (`_shaft_beam_by_floor`) para poder resaltar la viga exacta.
+- **Fix de un bug real** (no solo de esta tanda): los pulsos en loop que agregamos en partes anteriores (brillo parpadeante de los pisos automatizados, y ahora el de "Obtener") usaban `set_loops()` SIN número (loop infinito) en nodos que viven dentro de `floors_container`, que se reconstruye entero en cualquier refresco — Godot tira "Infinite loop detected" la próxima vez que intenta seguir ese loop sobre un nodo ya liberado. Se cambió a `set_loops(500)` (deja de ser "infinito" para el motor, pero a este ritmo son ~15 minutos, mucho más que lo que tarda en reconstruirse de nuevo con un tween nuevo). Los pulsos en nodos que SÍ son permanentes (puntitos de notificación, luz del almacén) se dejaron como estaban, infinitos de verdad, porque esos nunca se destruyen.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_floor_row` con el highlight del envase y el pulso de "Obtener"; `_shaft_beam_by_floor` nuevo, usado en `_rebuild_elevator_shaft_bg`/`_elevator_pass`; `set_loops()` → `set_loops(500)` en los 2 tweens de nodos reconstruibles).
+
+**Cómo verificar:**
+1. Tocar "Trabajar" en un piso manual: el envase también reacciona, no solo el texto flotante.
+2. Un piso con el potenciador listo ("Obtener") pulsa solo, sin tocar nada.
+3. Ver al Ascensorista bajar: al detenerse en un piso automatizado, la viga de ESE piso también pulsa.
+4. Verificado con Godot + Xvfb forzando varios refrescos seguidos (el escenario que antes disparaba "Infinite loop detected") — limpio, sin ese error ni ningún otro.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 93 ítems del plan de 100+ mejoras — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 77) — Plan de 100+ mejoras visuales, tanda 2: puntitos de notificación pulsando, contador de minas e isla activa dorada en el mapa
 
 **Qué se hizo:**

@@ -424,6 +424,12 @@ var elevator_status_label: Label
 # cuadro a cuadro en _process, ya que uno de sus 2 puntos sigue al Ascensorista.
 var shaft_bg_layer: Control
 var elevator_cable: Line2D
+# Viga (Panel) de cada piso, por índice — a pedido del usuario (plan de 100+
+# mejoras, "plataforma de aterrizaje marcada"): se resalta la viga del piso
+# donde el Ascensorista se detiene a recoger (ver _elevator_pass), reusando
+# estas mismas vigas en vez de agregar un marcador aparte. Se repuebla en
+# cada _rebuild_elevator_shaft_bg, igual que el resto del pozo.
+var _shaft_beam_by_floor: Dictionary = {}
 
 # Posición Y (arriba de la fila) de cada piso dentro de floors_stack — hace
 # falta calcularlo a mano porque las filas ya no miden todas lo mismo (los
@@ -2273,15 +2279,18 @@ func _rebuild_elevator_shaft_bg(total_height: float) -> void:
 	# en esta misma franja de x, así que un pozo opaco encima los taparía).
 	# Se corta en el primer piso bloqueado que encuentra.
 	var pit_bottom := PISO_0_HEIGHT + BANNER_HEIGHT
-	var beam_ys: Array = []
+	# Cada entrada: [y, índice de piso] — -1 para la viga del fondo (no
+	# corresponde a ningún piso), ver _shaft_beam_by_floor más abajo.
+	var beam_entries: Array = []
 	for i in range(GameManager.floors.size()):
 		if not GameManager.floors[i]["unlocked"]:
 			break
 		if i < _floor_y_offsets.size():
-			beam_ys.append(_floor_y_offsets[i])
+			beam_entries.append([_floor_y_offsets[i], i])
 			pit_bottom = _floor_y_offsets[i] + _floor_row_height(GameManager.floors[i])
 	pit_bottom = min(pit_bottom, total_height)
-	beam_ys.append(pit_bottom)
+	beam_entries.append([pit_bottom, -1])
+	_shaft_beam_by_floor.clear()
 
 	var pit := Panel.new()
 	var pit_sb := StyleBoxFlat.new()
@@ -2303,7 +2312,9 @@ func _rebuild_elevator_shaft_bg(total_height: float) -> void:
 
 	# Una viga por cada límite de piso ya excavado + una al final del último,
 	# como si fueran los marcos que sostienen cada nivel del pozo real.
-	for beam_y in beam_ys:
+	for entry in beam_entries:
+		var beam_y: float = entry[0]
+		var beam_floor_index: int = entry[1]
 		var beam := Panel.new()
 		var beam_sb := StyleBoxFlat.new()
 		beam_sb.bg_color = Color(0.231, 0.169, 0.122)
@@ -2314,6 +2325,8 @@ func _rebuild_elevator_shaft_bg(total_height: float) -> void:
 		beam.position = Vector2(0, beam_y - 3.0)
 		beam.size = Vector2(ELEVATOR_SHAFT_WIDTH, 6)
 		shaft_bg_layer.add_child(beam)
+		if beam_floor_index >= 0:
+			_shaft_beam_by_floor[beam_floor_index] = beam
 
 
 # Fila compacta para pisos todavía no desbloqueados — no hay nada animado
@@ -2461,7 +2474,15 @@ func _build_floor_row(i: int) -> Control:
 		# trabajo de verdad que como un sticker pegado.
 		fx.modulate.a = randf_range(0.75, 1.0)
 		var fx_tw := create_tween()
-		fx_tw.set_loops()
+		# `set_loops(500)` (no infinito) a propósito: este nodo vive adentro
+		# de floors_container, que se reconstruye entero en cada
+		# _refresh_floors (cualquier acción dispara una) — un tween infinito
+		# (`set_loops()` sin número) atado a un nodo que se destruye así de
+		# seguido tira "Infinite loop detected" la próxima vez que Godot
+		# intenta seguir el loop sobre un nodo ya liberado. 500 vueltas (~15
+		# minutos a este ritmo) alcanza de sobra: mucho antes de agotarlas ya
+		# se reconstruyó la fila de nuevo con un tween nuevo.
+		fx_tw.set_loops(500)
 		fx_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		fx_tw.tween_property(fx, "modulate:a", randf_range(0.6, 0.78), randf_range(1.1, 1.9))
 		fx_tw.tween_property(fx, "modulate:a", randf_range(0.92, 1.0), randf_range(1.1, 1.9))
@@ -2751,6 +2772,18 @@ func _build_floor_row(i: int) -> Control:
 				SoundManager.play_sfx("potenciador")
 		)
 		btn_row.add_child(claim_btn)
+		# Pulso continuo mientras el potenciador está listo para reclamar —
+		# a pedido del usuario (plan de 100+ mejoras, categoría C): antes se
+		# podía pasar por alto fácil entre tantos botones iguales.
+		claim_btn.pivot_offset = claim_btn.size / 2.0
+		var claim_tw := create_tween()
+		# `set_loops(500)`, no infinito — mismo motivo que fx_tw más arriba:
+		# este botón vive adentro de floors_container, reconstruido en cada
+		# _refresh_floors.
+		claim_tw.set_loops(500)
+		claim_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		claim_tw.tween_property(claim_btn, "scale", Vector2(1.08, 1.08), 0.5)
+		claim_tw.tween_property(claim_btn, "scale", Vector2(1.0, 1.0), 0.5)
 	else:
 		var work_btn := Button.new()
 		work_btn.text = "Trabajar"
@@ -2775,6 +2808,14 @@ func _build_floor_row(i: int) -> Control:
 			var has_sprite := is_instance_valid(miner_for_tap)
 			if has_sprite:
 				chip_pos = miner_for_tap.global_position + Vector2(miner_for_tap.size.x * 0.8, miner_for_tap.size.y * 0.4)
+			# Highlight del envase al tocar "Trabajar" — a pedido del usuario
+			# (plan de 100+ mejoras, categoría C). Tiene que dispararse ANTES
+			# de tap_floor() (como con miner_for_tap más arriba): ese llamado
+			# reconstruye toda la fila en el mismo cuadro, así que el
+			# crate_icon de ahora ya no existiría si se intentara pulsar
+			# después.
+			if is_instance_valid(crate_icon):
+				_pulse_icon(crate_icon)
 			var produced: float = GameManager.tap_floor(idx3)
 			SoundManager.play_sfx("tap")
 			if produced > 0.0:
@@ -2868,6 +2909,12 @@ func _elevator_pass(going_down: bool) -> void:
 			# en el mismo piso donde el Minero picó, conectando visualmente
 			# los dos sin inventar ningún mecanismo nuevo.
 			_pulse_icon(elevator_sprite)
+			# Plataforma de aterrizaje marcada — a pedido del usuario (plan de
+			# 100+ mejoras, categoría D): la viga de ESTE piso (ver
+			# _shaft_beam_by_floor) también pulsa, no solo el Ascensorista,
+			# para que se note cuál es el "piso de verdad" donde se detuvo.
+			if _shaft_beam_by_floor.has(i):
+				_pulse_icon(_shaft_beam_by_floor[i])
 			await get_tree().create_timer(ELEVATOR_STOP_SECONDS).timeout
 
 	# El Ascensorista y el Recolector corren en dos loops separados, a
