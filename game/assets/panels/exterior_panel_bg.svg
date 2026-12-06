@@ -8,6 +8,11 @@
   <rect width="400" height="180" fill="url(#skyOut)"/>
   <circle cx="340" cy="40" r="22" fill="#ffd98a" opacity="0.9"/>
   <rect width="400" height="180" fill="#14100d" opacity="0.35"/>
+  <!-- Segunda capa de cerros, más lejana y clara (arte nuevo, plan de 100+
+       mejoras, categoría C) — da sensación de profundidad "en capas" detrás
+       de los cerros ya existentes, sin necesitar scroll propio porque este
+       fondo (Piso 0) nunca se desplaza solo. -->
+  <path d="M0 95 Q70 78 140 92 Q210 76 280 90 Q340 78 400 88 L400 180 L0 180 Z" fill="#8a5a52" opacity="0.4"/>
   <!-- cerros lejanos -->
   <path d="M0 110 Q60 90 130 108 Q200 90 260 108 Q330 92 400 106 L400 180 L0 180 Z" fill="#6b3f3a" opacity="0.6"/>
   <!-- almacén bien a la derecha — el Recolector cruza toda la franja de

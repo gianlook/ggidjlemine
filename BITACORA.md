@@ -15,6 +15,24 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 86) — Plan de 100+ mejoras visuales, tanda 11: segunda capa de cerros (profundidad) en Piso 0
+
+**Qué se hizo:**
+Último ítem pendiente de "fondos con parallax" del plan de 100+ mejoras, adaptado a cómo funciona realmente esta pantalla: el fondo de Piso 0 (`exterior_panel_bg.svg`) es una imagen fija que nunca se desplaza sola (no hay una cámara que se mueva de forma independiente ahí), así que un parallax real por scroll no aplicaría. En cambio se agregó una SEGUNDA capa de cerros, más lejana y más clara, detrás de la que ya existía — el mismo truco visual de "varias capas de profundidad" que usa el parallax, pero como capas estáticas superpuestas.
+
+**Archivos afectados:**
+- `game/assets/panels/exterior_panel_bg.svg` (editado).
+
+**Cómo verificar:**
+1. En Piso 0, por encima de la valla se ven dos siluetas de cerros superpuestas: una más clara y lejana, y la original más oscura y cercana.
+2. Verificado con Godot + Xvfb (captura de pantalla), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto se cierran los ítems de "arte nuevo" identificados hasta ahora en el plan de 100+ mejoras. Si el usuario quiere, se puede seguir con variantes por bioma (más detalle específico por tema de mina) como siguiente tanda.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 85) — Plan de 100+ mejoras visuales, tanda 10: óxido en la jaula + relieve de terreno en las islas del mapa
 
 **Qué se hizo:**
