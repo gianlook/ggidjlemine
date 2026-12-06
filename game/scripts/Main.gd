@@ -297,11 +297,6 @@ const ROW_HEIGHT := 150.0
 # muchos pisos por desbloquear, sin tocar el alto de los pisos activos
 # (ROW_HEIGHT de arriba, ya ajustado antes para que entre todo el contenido).
 const ROW_HEIGHT_LOCKED := 46.0
-# Alto del banner de "entrada a la mina" (ver _refresh_floors) — el arte
-# fuente (entrance_banner.svg) es 800x220, escalado al ancho real de la
-# pantalla (420) da ~115.5; se redondea a 116 para que el acumulador de
-# _floor_y_offsets quede en números enteros.
-const BANNER_HEIGHT := 116.0
 # Piso 0: el Recolector y el almacén, arriba de todo, DENTRO del mismo
 # carril scrolleable que los pisos 1-30 (antes vivían en una franja fija
 # aparte, arriba de la pantalla — el usuario lo marcó como "duplicado": se
@@ -2401,29 +2396,22 @@ func _refresh_floors() -> void:
 	piso0_spacer.custom_minimum_size = Vector2(0, PISO_0_HEIGHT)
 	floors_container.add_child(piso0_spacer)
 
-	# Banner de "entrada a la mina" (arte ya existía por mina, MINE_PALETTES
-	# [...]["banner"], pero no se usaba en ningún lado) — lo primero que se
-	# ve al bajar del Piso 0 (Recolector/almacén) hacia la mina en sí. Se
-	# reconstruye acá, junto con el resto de la lista, porque cambia según
-	# la mina activa (_mine_tex ya resuelve eso solo).
-	var banner := TextureRect.new()
-	banner.texture = _mine_tex("banner")
-	banner.custom_minimum_size = Vector2(0, BANNER_HEIGHT)
-	banner.stretch_mode = TextureRect.STRETCH_SCALE
-	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	floors_container.add_child(banner)
+	# Antes acá iba un banner de "entrada a la mina" (entrance_banner.svg):
+	# a pedido del usuario, se sacó por completo — ocupaba una franja grande
+	# entre el Piso 0 y el Piso 1 sin aportar nada útil, y esa altura ahora
+	# se la queda directamente el Piso 1. El arte (MINE_PALETTES[...]
+	# ["banner"]) queda sin usar, igual que antes de que se agregara esto.
 
 	# Ya no hace falta "ventana" de rendimiento (eran 50 pisos, ahora son 30):
 	# se listan todos siempre, así el carril del Ascensorista coincide 1 a 1
 	# con la posición real de cada piso sin cálculos de scroll aparte. El
-	# acumulador arranca en PISO_0_HEIGHT + BANNER_HEIGHT (no en 0) porque
-	# el espaciador y el banner de arriba empujan el Piso 1 hacia abajo esa
-	# misma distancia dentro de floors_stack — sin este ajuste, el carril
-	# del Ascensorista (rail_layer, que vive en el mismo espacio de
-	# coordenadas que floors_container) quedaría desalineado con los pisos
-	# reales.
+	# acumulador arranca en PISO_0_HEIGHT (no en 0) porque el espaciador de
+	# arriba empuja el Piso 1 hacia abajo esa misma distancia dentro de
+	# floors_stack — sin este ajuste, el carril del Ascensorista (rail_layer,
+	# que vive en el mismo espacio de coordenadas que floors_container)
+	# quedaría desalineado con los pisos reales.
 	_floor_y_offsets.clear()
-	var y := PISO_0_HEIGHT + BANNER_HEIGHT
+	var y := PISO_0_HEIGHT
 	for i in range(GameManager.floors.size()):
 		_floor_y_offsets.append(y)
 		floors_container.add_child(_build_floor_row(i))
@@ -2448,7 +2436,7 @@ func _rebuild_elevator_shaft_bg(total_height: float) -> void:
 	# (y su fila es angosta: su ícono de candado + "Piso N" arrancan justo
 	# en esta misma franja de x, así que un pozo opaco encima los taparía).
 	# Se corta en el primer piso bloqueado que encuentra.
-	var pit_bottom := PISO_0_HEIGHT + BANNER_HEIGHT
+	var pit_bottom := PISO_0_HEIGHT
 	# Cada entrada: [y, índice de piso] — -1 para la viga del fondo (no
 	# corresponde a ningún piso), ver _shaft_beam_by_floor más abajo.
 	var beam_entries: Array = []
@@ -3115,7 +3103,7 @@ func _elevator_pass(going_down: bool) -> void:
 
 	if going_down and is_instance_valid(elevator_sprite):
 		var row_h0: float = _floor_row_height(GameManager.floors[0]) if GameManager.floors.size() > 0 else ROW_HEIGHT
-		var target_y0: float = (_floor_y_offsets[0] if _floor_y_offsets.size() > 0 else PISO_0_HEIGHT + BANNER_HEIGHT) + row_h0 / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
+		var target_y0: float = (_floor_y_offsets[0] if _floor_y_offsets.size() > 0 else PISO_0_HEIGHT) + row_h0 / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0
 		await _tween_elevator_to(target_y0, leg_duration)
 
 	for i in order:

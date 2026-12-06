@@ -15,6 +15,25 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 88) — Sacar el banner de "entrada a la mina" entre Piso 0 y Piso 1
+
+**Qué se hizo:**
+El usuario mandó una captura del juego en vivo señalando "el dibujo de una casa" entre el Piso 0 (Recolector/almacén) y el Piso 1 (primer Minero) — era el banner de "entrada a la mina" (`entrance_banner.svg`: cartel con el nombre de la mina sobre la boca del túnel, con dos vigas de soporte que a ese tamaño se leen como las "patas" de una mesa/casa). Ocupaba 116px fijos de alto sin aportar nada funcional, y el usuario pidió sacarlo para que esa franja pase a ser parte del Piso 1. Se eliminó por completo: ya no se arma ni se reserva ese espacio, así que el Piso 1 arranca justo debajo del Piso 0, sin salto.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (se saca el nodo `banner` de `_refresh_floors`, se elimina la constante `BANNER_HEIGHT` y se ajustan los 3 lugares que sumaban esa altura al acomodar los pisos/el pozo del Ascensorista).
+
+**Cómo verificar:**
+1. Al entrar al juego, el Piso 1 (con el primer Minero) arranca inmediatamente debajo de la fila del Recolector/almacén, sin ninguna franja de cielo/cartel en el medio.
+2. El riel/pozo del Ascensorista y la posición de cada piso siguen alineados (no quedó ningún hueco ni superposición).
+3. Verificado con Godot + Xvfb (captura de pantalla), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El arte (`entrance_banner.svg`, y la clave `"banner"` de cada tema en `MINE_PALETTES`) queda sin usar, igual que antes de que se agregara este banner — no se tocó para no meter un cambio mecánico grande en 26 entradas del diccionario.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 87) — Plan de 100+ mejoras visuales, tanda 12: variantes por bioma (familias de mina)
 
 **Qué se hizo:**
