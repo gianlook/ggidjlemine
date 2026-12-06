@@ -2428,8 +2428,18 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 		if GameManager.money < unlock_cost:
 			_shake_node(unlock_btn_ref)
 			return
+		# La posición se toma ANTES de llamar a unlock_floor() — ese llamado
+		# reconstruye toda la fila en el mismo cuadro (como con crate_icon/
+		# miner_for_tap en otros lados de este mismo archivo), así que
+		# unlock_btn_ref ya no existiría si se leyera DESPUÉS.
+		var confetti_pos: Vector2 = unlock_btn_ref.global_position + unlock_btn_ref.size / 2.0
 		if GameManager.unlock_floor(idx):
 			SoundManager.play_sfx("unlock")
+			# Confetti al desbloquear un piso nuevo — a pedido del usuario
+			# (plan de 100+ mejoras, categoría I): antes solo los hitos de
+			# Nivel festejaban con confetti, desbloquear un piso entero
+			# quedaba sin ningún festejo.
+			_spawn_confetti(confetti_pos)
 	)
 	inner.add_child(unlock_btn)
 

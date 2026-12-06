@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 79) — Plan de 100+ mejoras visuales, tanda 4: confetti al desbloquear un piso
+
+**Qué se hizo:**
+Cuarta tanda del plan de 100+ mejoras visuales (ver parte 76 para el plan completo).
+
+- **Confetti al desbloquear un piso nuevo** — antes solo los hitos de Nivel festejaban con confetti; desbloquear un piso entero (una decisión más grande para el jugador) se quedaba sin ningún festejo visual. Reusa `_spawn_confetti` (la misma función de los hitos de Nivel), capturando la posición del botón ANTES de llamar a `unlock_floor()` (ese llamado reconstruye la fila en el mismo cuadro, como ya pasa en otros lugares de este archivo con `crate_icon`/`miner_for_tap`).
+
+**Se intentó además** una polea girando de verdad en el malacate de arriba del pozo (en vez del rectángulo fijo de la parte 74) — se investigó a fondo un problema donde la marca que debía girar no se veía en ninguna prueba (ni con colores de alto contraste), sin encontrar la causa exacta dentro del tiempo disponible para esta tanda. Se revirtió esa parte puntual al malacate simple y estático de la parte 74 (ya probado, visible) para no dejar nada roto ni a medio terminar; el resto de esta tanda (el confetti) sí quedó confirmado y en pie.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_build_locked_floor_row`: confetti al desbloquear).
+
+**Cómo verificar:**
+1. Desbloquear cualquier piso: aparece un festejo de confetti, no solo el sonido de siempre.
+2. Verificado con Godot + Xvfb (dinero suficiente, piso recién desbloqueado), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 92 ítems del plan de 100+ mejoras (la polea giratoria queda pendiente para retomar con más tiempo si el usuario lo pide) — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 78) — Plan de 100+ mejoras visuales, tanda 3: highlight del envase, pulso del "Obtener", viga de aterrizaje marcada + fix de un bug real de tweens infinitos
 
 **Qué se hizo:**
