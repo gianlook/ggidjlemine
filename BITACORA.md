@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 77) — Plan de 100+ mejoras visuales, tanda 2: puntitos de notificación pulsando, contador de minas e isla activa dorada en el mapa
+
+**Qué se hizo:**
+Segunda tanda del plan de 100+ mejoras visuales (ver parte 76 para el plan completo).
+
+- **Puntitos rojos de notificación pulsando** (cofre diario, logros, rueda, continentes) — antes quedaban estáticos, ahora laten en loop con `_add_notification_pulse`, como una notificación de verdad.
+- **Contador "X/Y minas desbloqueadas"** visible en el overview del Mapa de Continentes.
+- **Isla activa con borde dorado** en el overview — antes ese resalte solo existía en el modo detalle (el nodo de la mina activa), ahora también se nota de un vistazo en el overview, sin tener que entrar al detalle.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_add_notification_pulse` nueva, usada en los 4 puntitos; `_refresh_continent_overview` con el contador nuevo; `_build_overview_island_badge` con el borde dorado condicional).
+
+**Cómo verificar:**
+1. Los puntitos rojos de notificación (cofre, logros, rueda, continentes) laten en vez de quedar quietos.
+2. Abrir el Mapa de Continentes: se ve "X/Y minas desbloqueadas" arriba, y la isla del continente donde está la mina activa tiene borde dorado.
+3. Verificado con Godot + Xvfb, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 96 ítems del plan de 100+ mejoras — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 76) — Plan de 100+ mejoras visuales, tanda 1: animaciones de popup, feedback de "no alcanza", barras de potenciador, luz del almacén, cable con balanceo, brillo parpadeante
 
 **Qué se hizo:**

@@ -960,6 +960,7 @@ func _build_ui() -> void:
 	continents_badge_dot.offset_bottom = 10
 	continents_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	continents_button.add_child(continents_badge_dot)
+	_add_notification_pulse(continents_badge_dot)
 
 	# "Potenciar" (ver anuncio -> x2 ganancia) va justo al medio de la barra,
 	# destacado (verde, más grande, con texto) en vez de un ícono más entre
@@ -1153,6 +1154,7 @@ func _build_ui() -> void:
 	daily_chest_badge_dot.offset_bottom = 10
 	daily_chest_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	daily_chest_btn.add_child(daily_chest_badge_dot)
+	_add_notification_pulse(daily_chest_badge_dot)
 
 	# Navegación rápida entre pisos: antes la única forma de llegar al piso 1
 	# o al piso donde el jugador está progresando de verdad (el primero
@@ -1231,6 +1233,7 @@ func _build_ui() -> void:
 	wheel_badge_dot.offset_bottom = 10
 	wheel_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wheel_btn.add_child(wheel_badge_dot)
+	_add_notification_pulse(wheel_badge_dot)
 
 	# Logros + misiones diarias: último ícono de esta fila flotante (mismo
 	# rincón vacío de arriba-izquierda). El puntito rojo avisa cuando hay
@@ -1271,6 +1274,7 @@ func _build_ui() -> void:
 	achievements_badge_dot.offset_bottom = 10
 	achievements_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	achievements_btn.add_child(achievements_badge_dot)
+	_add_notification_pulse(achievements_badge_dot)
 
 	# Bonificación por anuncio ("¡Veta encontrada!") — ícono del Minero que
 	# aparece solo, en el medio-derecha de la pantalla (encima de la mina,
@@ -2976,6 +2980,19 @@ func _add_ground_shadow(sprite: Control, width_ratio: float = 0.85) -> void:
 # Vibración horizontal corta — a pedido del usuario (plan de 100+ mejoras,
 # categoría I): feedback táctil al tocar un botón de compra sin que alcance
 # el Dinero, en vez de que el botón simplemente no reaccione (`disabled`).
+# Pulso continuo (escala 1.0→1.3→1.0, en loop) para los puntitos rojos de
+# notificación (cofre diario, logros, rueda, continentes) — a pedido del
+# usuario (plan de 100+ mejoras, categoría B): antes quedaban estáticos,
+# ahora laten como una notificación de verdad.
+func _add_notification_pulse(dot: Control) -> void:
+	dot.pivot_offset = dot.size / 2.0
+	var tw := create_tween()
+	tw.set_loops()
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(dot, "scale", Vector2(1.3, 1.3), 0.5)
+	tw.tween_property(dot, "scale", Vector2(1.0, 1.0), 0.5)
+
+
 func _shake_node(node: Control) -> void:
 	if not is_instance_valid(node):
 		return
@@ -4562,6 +4579,26 @@ func _refresh_continent_overview() -> void:
 	hint_lbl.offset_bottom = 24
 	continent_map_overview_container.add_child(hint_lbl)
 
+	# Contador de progreso total ("X/30 minas") — a pedido del usuario (plan
+	# de 100+ mejoras, categoría G), comparando con la captura de referencia.
+	var total_mines: int = GameManager.MINES.size()
+	var unlocked_mines := 0
+	for mine_index in range(total_mines):
+		if GameManager.can_switch_to_mine(mine_index):
+			unlocked_mines += 1
+	var progress_lbl := Label.new()
+	progress_lbl.text = "%d/%d minas desbloqueadas" % [unlocked_mines, total_mines]
+	progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	progress_lbl.add_theme_font_size_override("font_size", 12)
+	progress_lbl.modulate = Color(1.0, 0.82, 0.25, 0.9)
+	progress_lbl.anchor_left = 0.0
+	progress_lbl.anchor_right = 1.0
+	progress_lbl.anchor_top = 0.0
+	progress_lbl.anchor_bottom = 0.0
+	progress_lbl.offset_top = 24
+	progress_lbl.offset_bottom = 42
+	continent_map_overview_container.add_child(progress_lbl)
+
 	for c in range(GameManager.CONTINENTS.size()):
 		continent_map_overview_container.add_child(_build_overview_island_badge(c))
 
@@ -4578,6 +4615,13 @@ func _build_overview_island_badge(c: int) -> Control:
 	var theme: Dictionary = CONTINENT_ISLAND_THEMES[c] if c < CONTINENT_ISLAND_THEMES.size() else CONTINENT_ISLAND_THEMES[0]
 	var bg_color: Color = theme["bg"] if is_unlocked else Color(0.3, 0.31, 0.33, 0.5)
 	var border_color: Color = theme["border"] if is_unlocked else Color(0.2, 0.2, 0.22, 0.6)
+	# Isla activa con borde dorado — a pedido del usuario (plan de 100+
+	# mejoras, categoría G), igual que el borde dorado del nodo de mina
+	# activa en el modo detalle (ver _build_mine_map_node), replicado acá
+	# para que se note cuál es sin tener que entrar al detalle.
+	var is_active_continent: bool = c == _continent_index_for_mine(GameManager.current_mine)
+	if is_active_continent:
+		border_color = Color(1.0, 0.82, 0.25, 0.95)
 	var frac: Vector2 = CONTINENT_OVERVIEW_POS[c] if c < CONTINENT_OVERVIEW_POS.size() else Vector2(0.5, 0.5)
 	var badge_size := CONTINENT_OVERVIEW_BADGE_SIZE
 
