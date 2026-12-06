@@ -502,6 +502,16 @@ var _elevator_going_down: bool = true
 # con su propio reloj, no uno compartido entre todos).
 var _active_miner_sprites: Array = []
 
+# Enfriamiento del sonido de picar (ver _update_miner_bob) — a pedido del
+# usuario ("que cada minero que cave tenga un sonidito"). Con hasta 6
+# Mineros por piso y hasta 30 pisos, dejar que CADA picazo de CADA Minero
+# sonara por separado sería un ruido constante e imposible de distinguir
+# (y robaría todas las voces del pool de SoundManager, cortando sonidos más
+# importantes como monedas/subir de nivel). Este enfriamiento global cap
+# la frecuencia real de reproducción a un ritmo parecido al de UN solo
+# Minero picando, sin importar cuántos haya activos a la vez.
+var _pickaxe_sfx_cooldown: float = 0.0
+
 # Popup modal (almacén / cambiar potenciador). Se abre encima de todo lo demás
 # cuando el jugador toca un potenciador instalado, o el ícono del almacén.
 var popup_layer: Control
@@ -738,6 +748,7 @@ func _build_tutorial_step(icon: Texture2D, text: String) -> Control:
 
 func _process(delta: float) -> void:
 	_refresh_labels()
+	_pickaxe_sfx_cooldown = max(0.0, _pickaxe_sfx_cooldown - delta)
 	_update_miner_bob()
 	_update_elevator_cable()
 	_structure_refresh_accum += delta
@@ -783,6 +794,13 @@ func _update_miner_bob() -> void:
 			if hit_index != int(entry.get("last_pick_hit_index", -1)):
 				entry["last_pick_hit_index"] = hit_index
 				_spawn_coal_chips(sprite.global_position + Vector2(sprite.size.x * 0.8, sprite.size.y * 0.4))
+				# Sonido de picar — a pedido del usuario. Con el enfriamiento
+				# global (_pickaxe_sfx_cooldown) de más arriba, no importa
+				# cuántos Mineros golpeen justo en este cuadro: como mucho
+				# suena uno, al ritmo de un solo Minero picando.
+				if _pickaxe_sfx_cooldown <= 0.0:
+					SoundManager.play_sfx("pickaxe")
+					_pickaxe_sfx_cooldown = 0.09
 		else:
 			entry["last_pick_hit_index"] = -1
 			cycle -= MINER_WORK_SECONDS

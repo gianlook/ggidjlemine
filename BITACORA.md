@@ -39,6 +39,29 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 94) — Sonido de picar del Minero (tercera parte del pedido grande)
+
+**Qué se hizo:**
+El usuario pidió que cada Minero picando tenga su propio sonidito, para que se sienta más inmersivo. Se generó un nuevo efecto corto ("clink" metal-contra-roca, por síntesis, mismo método que el resto de los sonidos del juego — sin bancos de sonido de internet) y se conecta justo en el mismo instante en que ya salían los pedacitos de carbón volando (`_update_miner_bob`, un "picazo" por medio ciclo del temblor del pico).
+
+Como puede haber hasta 6 Mineros por piso y hasta 30 pisos (180 picazos posibles a la vez), dejar que cada uno sonara por separado iba a ser puro ruido imposible de distinguir, y además iba a robarle todas las "voces" al pool de sonidos (cortando sonidos más importantes como monedas o subir de Nivel). Se agregó un enfriamiento global: como mucho suena un "clink" cada ~0.09 segundos, sin importar cuántos Mineros estén picando a la vez — se escucha igual de activo, pero no se superpone.
+
+**Archivos afectados:**
+- `game/assets/sfx/pickaxe.wav` (nuevo).
+- `game/scripts/SoundManager.gd` (`"pickaxe"` agregado a `SFX`).
+- `game/scripts/Main.gd` (`_pickaxe_sfx_cooldown` nuevo; se descuenta en `_process`; se dispara en `_update_miner_bob` en el mismo punto donde ya salían los pedacitos de carbón).
+
+**Cómo verificar:**
+1. Con un piso automatizado, se escucha un sonido corto de picar cada vez que el Minero golpea.
+2. Con varios pisos automatizados y muchos Mineros a la vez (probado con 6 pisos a Nivel 200 = 6 Mineros c/u), el sonido sigue sonando parejo, sin superponerse ni saturar — probado contando: 185 golpes reales en 2 segundos, pero solo 21 sonidos de verdad reproducidos (el enfriamiento funcionando).
+3. Verificado con Godot + Xvfb (prints de los conteos), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 2 partes del pedido grande: (2) skins de pago, (4) selector de idioma.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 93) — Tutorial de bienvenida (segunda parte del pedido grande)
 
 **Qué se hizo:**

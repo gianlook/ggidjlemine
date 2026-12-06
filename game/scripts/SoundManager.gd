@@ -8,6 +8,7 @@ extends Node
 
 const SFX := {
 	"tap": preload("res://assets/sfx/tap.wav"),
+	"pickaxe": preload("res://assets/sfx/pickaxe.wav"),
 	"coin": preload("res://assets/sfx/coin.wav"),
 	"level_up": preload("res://assets/sfx/level_up.wav"),
 	"unlock": preload("res://assets/sfx/unlock.wav"),
