@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 7 (parte 75) — Mineros desincronizados + variados, botón de desbloquear rediseñado, viñeta de profundidad
+
+**Qué se hizo:**
+El usuario pidió revisar de nuevo la captura de referencia y armar/ejecutar un plan corto de mejoras de realismo. Revisando los pisos con varios Mineros (nivel 10+, ver `GameManager.floor_miner_count`), se notó que todos picaban/caminaban exactamente sincronizados — se veían como un solo clon repetido, no un grupo real. Se hicieron 4 ajustes:
+
+- **Mineros desincronizados:** cada Minero ahora anima con su propio reloj (una fase calculada por piso+puesto), no uno solo compartido para todos — `_update_miner_bob()` se reescribió para calcular ciclo/picazo/saco por cada entrada en vez de una sola vez para todos.
+- **Variación de tinte por Minero:** un tinte sutil distinto por puesto (`MINER_SLOT_TINTS`) para que un piso con varios no se vea como el mismo clon repetido — sin arte nuevo.
+- **Botón de "Desbloquear piso" rediseñado:** placa grande resaltante (verde si alcanza el Dinero, gris apagado si no) en vez del botón de texto plano de siempre, comparando con el "New Shaft $X" de la referencia.
+- **Viñeta de profundidad por piso:** un degradé oscuro-claro-oscuro (arriba/abajo) por encima del fondo pero detrás de los Mineros, da sensación de túnel/pozo real — un solo `GradientTexture2D` generado y cacheado una vez, reusado en los 30 pisos (sin tocar ninguno de los 26 `floor_empty.svg`).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_update_miner_bob` reescrito con fase por Minero; `MINER_SLOT_TINTS` nueva; `_build_locked_floor_row` con el botón rediseñado; `_floor_depth_vignette_tex()`/`_floor_depth_vignette_cache` nuevos, usados en `_build_floor_row`).
+
+**Cómo verificar:**
+1. Subir un piso automatizado a nivel 10+ (2+ Mineros): se ven con tintes levemente distintos y NO se mueven en espejo (cada uno pica/camina en un momento distinto).
+2. Un piso bloqueado muestra su botón de desbloquear en verde si el Dinero alcanza, gris si no.
+3. Cada piso desbloqueado se ve con un degradé sutil más oscuro arriba/abajo.
+4. Verificado con Godot + Xvfb (2 capturas con 0.9s de diferencia, confirmando la desincronización), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Ninguna de las pedidas esta sesión — quedan abiertas, como posibles ideas a futuro si el usuario quiere seguir profundizando el realismo: un timer visible por piso (como el de la referencia) y una re-skin de la lista de minerales/biomas con más detalle de roca, ninguna pedida todavía.
+
+---
+
 ## [2026-12-06] Fase 7 (parte 74) — Ascensor más realista: pozo con vigas + jaula con cable
 
 **Qué se hizo:**

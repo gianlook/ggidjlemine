@@ -357,6 +357,19 @@ const MINER_DEPOSIT_SECONDS := 0.6         # pausa en la entrada, "depositando" 
 const MINER_PICK_AMPLITUDE := 4.0          # temblor del picazo mientras trabaja
 const MINER_PICK_SPEED := 9.0              # radianes/seg del temblor
 const MINER_CYCLE_SECONDS := MINER_WORK_SECONDS + MINER_WALK_SECONDS + MINER_DEPOSIT_SECONDS + MINER_WALK_SECONDS
+# Variación de tinte por Minero — a pedido del usuario, comparando con la
+# captura de referencia: un piso con varios Mineros (nivel 10+, ver
+# GameManager.floor_miner_count) se veía como el mismo clon repetido. No hay
+# arte nuevo por minero, solo un tinte sutil distinto por puesto (el primero
+# siempre neutro/sin tinte, el sprite "principal" del piso).
+const MINER_SLOT_TINTS := [
+	Color(1.0, 1.0, 1.0),
+	Color(0.82, 0.92, 1.08),
+	Color(1.08, 0.92, 0.82),
+	Color(0.9, 1.05, 0.88),
+	Color(1.05, 0.88, 1.0),
+	Color(1.05, 1.02, 0.78),
+]
 const MINER_BOB_AMPLITUDE := 5.0           # rebote de "pisada" al caminar, en píxeles hacia arriba
 const MINER_BOB_STEPS := 2.0               # cuántas pisadas entran en cada tramo caminado
 const MINER_IDLE_BOB_AMPLITUDE := 1.5      # rebote chico mientras pica o deposita (para que no se vea congelado)
@@ -426,12 +439,11 @@ var _elevator_display_floor: int = 1
 var _elevator_going_down: bool = true
 
 # Mineros con animación de "trabajando" activa en este momento (se reconstruye
-# cada vez que se reconstruyen los pisos). Cada ítem: {"sprite": ..., "base_x": ...}
+# cada vez que se reconstruyen los pisos). Cada ítem: {"sprite": ..., "base_x": ...,
+# "base_y": ..., "sack": ..., "phase": ..., "last_pick_hit_index": ...} — "phase"
+# y "last_pick_hit_index" son de _update_miner_bob, ver ahí (cada Minero anima
+# con su propio reloj, no uno compartido entre todos).
 var _active_miner_sprites: Array = []
-
-# Último "picazo" (medio ciclo del temblor del pico) en el que ya se
-# dispararon los pedacitos de carbón — ver _update_miner_bob().
-var _last_pick_hit_index: int = -1
 
 # Popup modal (almacén / cambiar potenciador). Se abre encima de todo lo demás
 # cuando el jugador toca un potenciador instalado, o el ícono del almacén.
@@ -604,70 +616,75 @@ func _process(delta: float) -> void:
 # fórmula, sin guardar "en qué paso va" cada minero) — así, si la fila se
 # reconstruye (pasa hasta 1 vez por segundo), el nuevo sprite retoma la
 # animación en la fase exacta que le toca, sin saltos ni reinicios.
+# Cada Minero tiene su PROPIA fase (ver "phase" en _build_floor_row) en vez
+# de un solo reloj compartido para todos — a pedido del usuario, comparando
+# con la captura de referencia: con un solo ciclo global, los 2-6 Mineros de
+# un piso con varios picaban/caminaban exactamente en espejo, se veía
+# "robótico"/sincronizado en vez de un grupo de verdad trabajando cada uno a
+# su ritmo.
 func _update_miner_bob() -> void:
 	if _active_miner_sprites.is_empty():
 		return
 	var t := Time.get_ticks_msec() / 1000.0
-	var cycle := fmod(t, MINER_CYCLE_SECONDS)
-	var offset := 0.0
-	var bob := 0.0
-	var flip := false
-	if cycle < MINER_WORK_SECONDS:
-		# Picando en el fondo del túnel: mira hacia la roca (a la derecha).
-		offset = MINER_WALK_DISTANCE + sin(cycle * MINER_PICK_SPEED) * MINER_PICK_AMPLITUDE
-		bob = -absf(sin(cycle * MINER_PICK_SPEED)) * MINER_IDLE_BOB_AMPLITUDE
-		flip = false
-		# Cada medio ciclo del temblor del pico es un "picazo" — ahí salen los
-		# pedacitos de carbón. _last_pick_hit_index evita repetir el mismo
-		# picazo en cuadros seguidos (esto corre una vez por frame).
-		var hit_index := int(cycle * MINER_PICK_SPEED / PI)
-		if hit_index != _last_pick_hit_index:
-			_last_pick_hit_index = hit_index
-			for entry in _active_miner_sprites:
-				var s: TextureRect = entry["sprite"]
-				if is_instance_valid(s):
-					_spawn_coal_chips(s.global_position + Vector2(s.size.x * 0.8, s.size.y * 0.4))
-	else:
-		_last_pick_hit_index = -1
-		cycle -= MINER_WORK_SECONDS
-		if cycle < MINER_WALK_SECONDS:
-			# Camina de vuelta hacia la entrada (a la izquierda). Antes solo
-			# se movía en línea recta (deslizaba); ahora suma un rebote de
-			# "pisadas" (sube y baja un par de veces en el tramo) para que
-			# se lea como una caminata y no como un patinaje.
-			var p := cycle / MINER_WALK_SECONDS
-			offset = MINER_WALK_DISTANCE * (1.0 - p)
-			bob = -absf(sin(p * PI * MINER_BOB_STEPS)) * MINER_BOB_AMPLITUDE
-			flip = true
-		else:
-			cycle -= MINER_WALK_SECONDS
-			if cycle < MINER_DEPOSIT_SECONDS:
-				# Pausa en la entrada, depositando el carbón — un rebote chico
-				# para que no se vea congelado en el instante de la pausa.
-				offset = 0.0
-				bob = -absf(sin((cycle / MINER_DEPOSIT_SECONDS) * PI)) * MINER_IDLE_BOB_AMPLITUDE
-				flip = true
-			else:
-				cycle -= MINER_DEPOSIT_SECONDS
-				# Camina de nuevo hacia el fondo (a la derecha).
-				var p := cycle / MINER_WALK_SECONDS
-				offset = MINER_WALK_DISTANCE * p
-				bob = -absf(sin(p * PI * MINER_BOB_STEPS)) * MINER_BOB_AMPLITUDE
-				flip = false
 	for entry in _active_miner_sprites:
 		var sprite: TextureRect = entry["sprite"]
-		if is_instance_valid(sprite):
-			sprite.position.x = entry["base_x"] + offset
-			sprite.position.y = entry["base_y"] + bob
-			sprite.flip_h = flip
-			# El saco se muestra mientras "flip" es true — son justo las 2 fases
-			# en las que el Minero ya picó y está volviendo con material
-			# (caminando de vuelta + depositando, ver el bloque de arriba); se
-			# oculta de nuevo en la fase final (volviendo a picar, con las
-			# manos vacías).
-			var sack: TextureRect = entry.get("sack")
-			if is_instance_valid(sack):
-				sack.visible = flip
+		if not is_instance_valid(sprite):
+			continue
+		var cycle := fmod(t + float(entry.get("phase", 0.0)), MINER_CYCLE_SECONDS)
+		var offset := 0.0
+		var bob := 0.0
+		var flip := false
+		if cycle < MINER_WORK_SECONDS:
+			# Picando en el fondo del túnel: mira hacia la roca (a la derecha).
+			offset = MINER_WALK_DISTANCE + sin(cycle * MINER_PICK_SPEED) * MINER_PICK_AMPLITUDE
+			bob = -absf(sin(cycle * MINER_PICK_SPEED)) * MINER_IDLE_BOB_AMPLITUDE
+			flip = false
+			# Cada medio ciclo del temblor del pico es un "picazo" — ahí salen
+			# los pedacitos de carbón, uno por Minero (cada uno con su propio
+			# "last_pick_hit_index" guardado en su propia entrada, ya que cada
+			# uno pica en un instante distinto ahora).
+			var hit_index := int(cycle * MINER_PICK_SPEED / PI)
+			if hit_index != int(entry.get("last_pick_hit_index", -1)):
+				entry["last_pick_hit_index"] = hit_index
+				_spawn_coal_chips(sprite.global_position + Vector2(sprite.size.x * 0.8, sprite.size.y * 0.4))
+		else:
+			entry["last_pick_hit_index"] = -1
+			cycle -= MINER_WORK_SECONDS
+			if cycle < MINER_WALK_SECONDS:
+				# Camina de vuelta hacia la entrada (a la izquierda). Antes solo
+				# se movía en línea recta (deslizaba); ahora suma un rebote de
+				# "pisadas" (sube y baja un par de veces en el tramo) para que
+				# se lea como una caminata y no como un patinaje.
+				var p := cycle / MINER_WALK_SECONDS
+				offset = MINER_WALK_DISTANCE * (1.0 - p)
+				bob = -absf(sin(p * PI * MINER_BOB_STEPS)) * MINER_BOB_AMPLITUDE
+				flip = true
+			else:
+				cycle -= MINER_WALK_SECONDS
+				if cycle < MINER_DEPOSIT_SECONDS:
+					# Pausa en la entrada, depositando el carbón — un rebote chico
+					# para que no se vea congelado en el instante de la pausa.
+					offset = 0.0
+					bob = -absf(sin((cycle / MINER_DEPOSIT_SECONDS) * PI)) * MINER_IDLE_BOB_AMPLITUDE
+					flip = true
+				else:
+					cycle -= MINER_DEPOSIT_SECONDS
+					# Camina de nuevo hacia el fondo (a la derecha).
+					var p := cycle / MINER_WALK_SECONDS
+					offset = MINER_WALK_DISTANCE * p
+					bob = -absf(sin(p * PI * MINER_BOB_STEPS)) * MINER_BOB_AMPLITUDE
+					flip = false
+		sprite.position.x = entry["base_x"] + offset
+		sprite.position.y = entry["base_y"] + bob
+		sprite.flip_h = flip
+		# El saco se muestra mientras "flip" es true — son justo las 2 fases
+		# en las que el Minero ya picó y está volviendo con material
+		# (caminando de vuelta + depositando, ver el bloque de arriba); se
+		# oculta de nuevo en la fase final (volviendo a picar, con las
+		# manos vacías).
+		var sack: TextureRect = entry.get("sack")
+		if is_instance_valid(sack):
+			sack.visible = flip
 
 
 # Cable de la jaula del Ascensorista: un extremo fijo en el malacate de
@@ -2021,6 +2038,33 @@ func _mine_tex(key: String) -> Texture2D:
 	return MINE_PALETTES[_current_mine_id()][key]
 
 
+# Degradé de "viñeta de profundidad" (oscuro-claro-oscuro de arriba a abajo)
+# reusado en los 30 pisos — generado una sola vez (son todos idénticos, solo
+# cambia el stretch al alto real de la fila) y cacheado, en vez de crear un
+# GradientTexture2D nuevo por piso en cada _refresh_floors.
+var _floor_depth_vignette_cache: GradientTexture2D = null
+func _floor_depth_vignette_tex() -> GradientTexture2D:
+	if _floor_depth_vignette_cache != null:
+		return _floor_depth_vignette_cache
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([
+		Color(0, 0, 0, 0.42),
+		Color(0, 0, 0, 0.0),
+		Color(0, 0, 0, 0.0),
+		Color(0, 0, 0, 0.5),
+	])
+	gradient.offsets = PackedFloat32Array([0.0, 0.22, 0.78, 1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.fill = GradientTexture2D.FILL_LINEAR
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	tex.width = 4
+	tex.height = 220
+	_floor_depth_vignette_cache = tex
+	return tex
+
+
 func _make_icon(tex: Texture2D) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.texture = tex
@@ -2299,11 +2343,36 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 	# dibujado como una placa vacía sin ningún número — sin `clip_text` el
 	# botón vuelve a pedir el ancho real de su texto, que entra sobrado en el
 	# espacio horizontal de la fila (lo que faltaba era alto, no ancho).
+	# Rediseñado como una placa grande resaltante (verde si alcanza, gris
+	# apagado si no) en vez del botón de texto plano de siempre — a pedido
+	# del usuario, comparando con una captura de referencia ("New Shaft $X").
 	var unlock_btn := Button.new()
 	var unlock_cost: float = f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
+	var can_unlock: bool = GameManager.money >= unlock_cost
 	unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(unlock_cost)
+	unlock_btn.icon = ICON_LOCK
 	unlock_btn.add_theme_font_size_override("font_size", 12)
-	unlock_btn.disabled = GameManager.money < unlock_cost
+	unlock_btn.add_theme_constant_override("icon_max_width", 15)
+	var unlock_sb := StyleBoxFlat.new()
+	unlock_sb.corner_radius_top_left = 10
+	unlock_sb.corner_radius_top_right = 10
+	unlock_sb.corner_radius_bottom_left = 10
+	unlock_sb.corner_radius_bottom_right = 10
+	unlock_sb.border_width_bottom = 3
+	unlock_sb.content_margin_left = 10
+	unlock_sb.content_margin_right = 10
+	if can_unlock:
+		unlock_sb.bg_color = Color(0.286, 0.608, 0.286)
+		unlock_sb.border_color = Color(0.184, 0.408, 0.184)
+	else:
+		unlock_sb.bg_color = Color(0.22, 0.2, 0.17)
+		unlock_sb.border_color = Color(0.14, 0.13, 0.11)
+	unlock_btn.add_theme_stylebox_override("normal", unlock_sb)
+	unlock_btn.add_theme_stylebox_override("hover", unlock_sb)
+	unlock_btn.add_theme_stylebox_override("pressed", unlock_sb)
+	unlock_btn.add_theme_stylebox_override("focus", unlock_sb)
+	unlock_btn.add_theme_stylebox_override("disabled", unlock_sb)
+	unlock_btn.disabled = not can_unlock
 	var idx := i
 	unlock_btn.pressed.connect(func():
 		if GameManager.unlock_floor(idx):
@@ -2346,6 +2415,20 @@ func _build_floor_row(i: int) -> Control:
 		fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		row.add_child(fx)
 
+	# Viñeta de profundidad (más oscuro arriba/abajo, claro al medio) — a
+	# pedido del usuario, comparando con la captura de referencia: da
+	# sensación de túnel/pozo real en vez de una franja plana, sin tocar
+	# ninguno de los 26 fondos de piso (floor_empty.svg por tema). Un solo
+	# degradé compartido entre los 30 pisos (ver _floor_depth_vignette_tex),
+	# por encima del fondo/brillo pero por debajo de los Mineros.
+	var vignette := TextureRect.new()
+	vignette.texture = _floor_depth_vignette_tex()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(vignette)
+
 	# Cuántos Mineros picando a la vez le tocan a este piso, según su Nivel
 	# (ver GameManager.floor_miner_count) — solo aplica a pisos automatizados:
 	# los que se trabajan a mano solo tienen la mitad izquierda del piso libre
@@ -2385,6 +2468,7 @@ func _build_floor_row(i: int) -> Control:
 		slot_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		slot_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		slot_sprite.position = Vector2(slot_x, ROW_HEIGHT - MINER_SPRITE_SIZE.y - 9.0)
+		slot_sprite.modulate = MINER_SLOT_TINTS[slot % MINER_SLOT_TINTS.size()]
 		row.add_child(slot_sprite)
 		_add_ground_shadow(slot_sprite, 0.75)
 		if is_automated:
@@ -2400,7 +2484,10 @@ func _build_floor_row(i: int) -> Control:
 			sack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			sack.visible = false
 			slot_sprite.add_child(sack)
-			_active_miner_sprites.append({"sprite": slot_sprite, "base_x": slot_x, "base_y": slot_sprite.position.y, "sack": sack})
+			# Fase propia por Minero (piso + puesto) para que no se muevan
+			# todos en espejo — ver _update_miner_bob.
+			var phase: float = fmod(float(i) * 1.7 + float(slot) * 0.9, MINER_CYCLE_SECONDS)
+			_active_miner_sprites.append({"sprite": slot_sprite, "base_x": slot_x, "base_y": slot_sprite.position.y, "sack": sack, "phase": phase})
 		else:
 			manual_miner_sprite = slot_sprite
 
