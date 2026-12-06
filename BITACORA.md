@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 89) — Pantalla completa de verdad (sin franjas negras a los costados)
+
+**Qué se hizo:**
+El usuario mandó una captura desde un navegador de escritorio con la ventana ancha: el juego se veía como una columna angosta en el medio, con franjas negras a los costados (y el menú superior/inferior sin llegar a los bordes reales de la ventana) — comportamiento normal de Godot cuando el modo de ajuste de pantalla es `"keep"` (mantiene la proporción 420:860 fija y rellena el resto con barras negras). Se cambió a `"expand"`: el juego ahora usa TODO el ancho/alto disponible de la ventana (sin barras negras), con el menú superior y el inferior extendiéndose de punta a punta. En el celular (donde el ancho real ya es parecido a los 420px de diseño) se ve prácticamente igual que antes — el cambio solo se nota en pantallas más anchas que una proporción de celular.
+
+**Archivos afectados:**
+- `game/project.godot` (`window/stretch/aspect`: `"keep"` → `"expand"`).
+
+**Cómo verificar:**
+1. Abrir el juego en una ventana de escritorio ancha: ya no hay franjas negras a los costados: el fondo de la mina, el menú superior y la barra inferior llegan hasta los bordes reales de la ventana.
+2. En una ventana angosta (celular), se ve prácticamente igual que antes.
+3. Probado en Godot + Xvfb en dos resoluciones (1600x900 escritorio ancho y 390x844 celular), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- En ventanas MUY anchas, el fondo del Piso 0 (Recolector/almacén) queda con un hueco de pasto/tierra vacío entre el Recolector y el almacén, porque esos dos elementos usan posiciones fijas en píxeles pensadas para el ancho de celular — no se ve roto, pero sí un poco vacío. Arreglarlo del todo (que ese fondo también "respire" con el ancho real) implicaría tocar bastante código de posicionamiento; se dejó para una tanda aparte si el usuario lo pide.
+- Si el usuario además quiere que el navegador entre en modo pantalla completa de verdad (sin la barra de direcciones/pestañas), hace falta un botón que dispare la Fullscreen API del navegador (F11 ya lo hace manualmente) — no incluido en esta tanda, a confirmar si se quiere.
+- Quedó pendiente de conversación con el usuario el pedido de "nivel máximo de piso = 1000": revisando el código, NO hay ningún tope duro en 115 (ni en ningún otro número) — el Nivel puede subir sin límite, lo que pasa es que el COSTO de cada nivel sube 15% por nivel (`FLOOR_LEVEL_COST_GROWTH`), así que en los niveles altos cuesta cada vez más Dinero/Cristales subir uno más (diseño típico de idle game). Falta preguntarle al usuario si quiere: (a) un tope duro real en 1000, (b) rebalancear el costo para que llegar a 1000 sea razonable en una partida normal, o (c) ambas cosas — se le va a consultar antes de tocar la economía del juego.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 88) — Sacar el banner de "entrada a la mina" entre Piso 0 y Piso 1
 
 **Qué se hizo:**
