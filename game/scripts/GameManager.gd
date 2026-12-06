@@ -459,6 +459,12 @@ var premium_active: bool = false
 var sfx_muted: bool = false
 var music_muted: bool = false
 
+# Idioma (ver Localization.gd) — guardado acá junto con el resto de las
+# preferencias, mismo motivo que sfx_muted/music_muted de arriba. "es"
+# (default) o "en" por ahora, a pedido del usuario ("solo español + inglés
+# por ahora" — alemán/francés/chino quedan para una tanda futura).
+var language: String = "es"
+
 # Skins de temporada ganadas (quedan para siempre, aunque termine el
 # evento) y cuál está puesta ahora mismo ("" = ninguna, aspecto normal).
 var unlocked_skins: Array = []
@@ -1590,6 +1596,14 @@ func mark_tutorial_seen() -> void:
 	save_game()
 
 
+func set_language(lang: String) -> void:
+	if lang != "es" and lang != "en":
+		return
+	language = lang
+	emit_signal("state_changed")
+	save_game()
+
+
 # Botón "Restablecer partida" del popup de Ajustes — vuelve todo el progreso
 # de juego a cero (dinero, cristales, minas, pisos, roles, inventario, skins)
 # y borra el archivo de guardado. Las compras (ads_removed/premium_active) NO
@@ -1888,6 +1902,7 @@ func save_game() -> void:
 		"premium_active": premium_active,
 		"sfx_muted": sfx_muted,
 		"music_muted": music_muted,
+		"language": language,
 		"daily_chest_last_claim": daily_chest_last_claim,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
@@ -1937,6 +1952,7 @@ func load_game() -> void:
 	premium_active = parsed.get("premium_active", false)
 	sfx_muted = parsed.get("sfx_muted", false)
 	music_muted = parsed.get("music_muted", false)
+	language = parsed.get("language", "es")
 	daily_chest_last_claim = parsed.get("daily_chest_last_claim", 0.0)
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)

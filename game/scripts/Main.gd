@@ -660,7 +660,7 @@ func _show_splash_screen() -> void:
 		splash.add_child(offline_lbl)
 
 	var play_btn := Button.new()
-	play_btn.text = "Jugar"
+	play_btn.text = Localization.t("splash_play")
 	play_btn.icon = ICON_PICKAXE
 	play_btn.anchor_left = 0.5
 	play_btn.anchor_right = 0.5
@@ -2118,9 +2118,9 @@ func _refresh_labels() -> void:
 
 	if GameManager.is_fully_automatic():
 		var rate: float = GameManager.estimated_rate_per_second()
-		rate_label.text = "%s/seg (automático)" % GameManager.format_number(rate)
+		rate_label.text = Localization.t("topbar_rate_auto") % GameManager.format_number(rate)
 	else:
-		rate_label.text = "toca cada trabajador para producir"
+		rate_label.text = Localization.t("topbar_rate_manual")
 
 	# Con "sin anuncios" comprado (o PREMIUM activo, que ya lo incluye) no
 	# tiene sentido seguir ofreciendo ver un anuncio — se saca el botón
@@ -2667,7 +2667,7 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 	inner.add_child(_make_icon(ICON_LOCK))
 
 	var label := Label.new()
-	label.text = "Piso %d" % (i + 1)
+	label.text = Localization.t("floor_locked") % (i + 1)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inner.add_child(label)
 
@@ -2685,7 +2685,7 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 	var unlock_btn := Button.new()
 	var unlock_cost: float = f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
 	var can_unlock: bool = GameManager.money >= unlock_cost
-	unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(unlock_cost)
+	unlock_btn.text = Localization.t("floor_unlock") % GameManager.format_number(unlock_cost)
 	unlock_btn.icon = ICON_LOCK
 	unlock_btn.add_theme_font_size_override("font_size", 12)
 	unlock_btn.add_theme_constant_override("icon_max_width", 15)
@@ -3080,7 +3080,7 @@ func _build_floor_row(i: int) -> Control:
 	# "potenciador" para no confundirlo con el Nivel de verdad (infinito, ver
 	# el botón de abajo / _open_floor_level_popup), que sí sigue subiendo la
 	# producción mientras el jugador quiera seguir pagándolo.
-	label.text = "Piso %d — produce %s/seg" % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f))]
+	label.text = Localization.t("floor_produce") % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f))]
 	inner.add_child(label)
 	# Barra visual del progreso hacia el potenciador — a pedido del usuario
 	# (plan de 100+ mejoras, categoría C/F): antes solo el número "X/5", que
@@ -3100,7 +3100,7 @@ func _build_floor_row(i: int) -> Control:
 	level_btn.add_theme_font_size_override("font_size", 13)
 	level_btn.add_theme_constant_override("icon_max_width", 15)
 	var idx1 := i
-	level_btn.text = "Nivel %d" % int(f.get("level", 1))
+	level_btn.text = Localization.t("floor_level_btn") % int(f.get("level", 1))
 	level_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	level_btn.clip_text = true
 	level_btn.pressed.connect(func(): _open_floor_level_popup(idx1))
@@ -3108,8 +3108,8 @@ func _build_floor_row(i: int) -> Control:
 
 	if tap_level >= threshold:
 		var claim_btn := Button.new()
-		claim_btn.text = "Obtener"
-		claim_btn.tooltip_text = "Obtener potenciador"
+		claim_btn.text = Localization.t("claim")
+		claim_btn.tooltip_text = Localization.t("get_booster")
 		claim_btn.icon = ICON_GIFT
 		claim_btn.add_theme_font_size_override("font_size", 13)
 		claim_btn.add_theme_constant_override("icon_max_width", 15)
@@ -3135,7 +3135,7 @@ func _build_floor_row(i: int) -> Control:
 		claim_tw.tween_property(claim_btn, "scale", Vector2(1.0, 1.0), 0.5)
 	else:
 		var work_btn := Button.new()
-		work_btn.text = "Trabajar"
+		work_btn.text = Localization.t("work")
 		work_btn.icon = ICON_PICKAXE
 		work_btn.add_theme_font_size_override("font_size", 13)
 		work_btn.add_theme_constant_override("icon_max_width", 15)
@@ -3634,7 +3634,7 @@ func _render_popup(title: String, builder: Callable, tint: Color = Color(0, 0, 0
 
 	popup_content.add_child(HSeparator.new())
 	var close_btn := Button.new()
-	close_btn.text = "Cerrar"
+	close_btn.text = Localization.t("close")
 	close_btn.pressed.connect(_close_popup)
 	popup_content.add_child(close_btn)
 
@@ -3819,7 +3819,7 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 		maxed_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		maxed_box.add_child(maxed_icon)
 		var maxed_lbl := Label.new()
-		maxed_lbl.text = "Nivel máximo (%d)" % GameManager.FLOOR_MAX_LEVEL
+		maxed_lbl.text = Localization.t("floor_level_maxed") % GameManager.FLOOR_MAX_LEVEL
 		maxed_lbl.add_theme_font_size_override("font_size", 16)
 		maxed_lbl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
 		maxed_box.add_child(maxed_lbl)
@@ -3853,9 +3853,9 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 	# de 100+ mejoras, categoría I), el botón queda siempre tocable: si no
 	# alcanza, vibra en vez de no responder.
 	if can_afford:
-		up_btn.text = "Subir x%d — %s" % [qty, GameManager.format_number(cost)]
+		up_btn.text = Localization.t("level_up_buy") % [qty, GameManager.format_number(cost)]
 	else:
-		up_btn.text = "Te faltan %s" % GameManager.format_number(cost - GameManager.money)
+		up_btn.text = Localization.t("level_up_short") % GameManager.format_number(cost - GameManager.money)
 	var idx := floor_index
 	var qty_to_buy := qty
 	var up_btn_ref := up_btn
@@ -4037,7 +4037,7 @@ func _fill_role_level_popup(container: VBoxContainer, role_name: String) -> void
 		maxed_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		maxed_box.add_child(maxed_icon)
 		var maxed_lbl := Label.new()
-		maxed_lbl.text = "Nivel máximo (%d)" % GameManager.FLOOR_MAX_LEVEL
+		maxed_lbl.text = Localization.t("floor_level_maxed") % GameManager.FLOOR_MAX_LEVEL
 		maxed_lbl.add_theme_font_size_override("font_size", 16)
 		maxed_lbl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
 		maxed_box.add_child(maxed_lbl)
@@ -4067,9 +4067,9 @@ func _fill_role_level_popup(container: VBoxContainer, role_name: String) -> void
 	up_btn.add_theme_font_size_override("font_size", 16)
 	up_btn.icon = ICON_SPARKLE
 	if can_afford:
-		up_btn.text = "Subir x%d — %s" % [qty, GameManager.format_number(cost)]
+		up_btn.text = Localization.t("level_up_buy") % [qty, GameManager.format_number(cost)]
 	else:
-		up_btn.text = "Te faltan %s" % GameManager.format_number(cost - GameManager.money)
+		up_btn.text = Localization.t("level_up_short") % GameManager.format_number(cost - GameManager.money)
 	var role_name_fixed := role_name
 	var qty_to_buy := qty
 	var up_btn_ref := up_btn
@@ -4540,6 +4540,40 @@ func _fill_settings_popup(container: VBoxContainer) -> void:
 		_refresh_open_popup()
 	)
 	container.add_child(music_btn)
+
+	container.add_child(HSeparator.new())
+
+	# Selector de idioma — a pedido del usuario ("solo español + inglés por
+	# ahora"). Por ahora solo cubre una primera tanda de textos (pantalla de
+	# inicio, tutorial, barra superior, pisos) — el resto del juego sigue en
+	# español directo y se va traduciendo en tandas siguientes.
+	var lang_lbl := Label.new()
+	lang_lbl.text = "%s:" % Localization.t("settings_language")
+	container.add_child(lang_lbl)
+	var lang_row := HBoxContainer.new()
+	lang_row.add_theme_constant_override("separation", 8)
+	for lang_opt in [["es", "Español"], ["en", "English"]]:
+		var lang_code: String = lang_opt[0]
+		var lang_btn := Button.new()
+		lang_btn.text = lang_opt[1]
+		lang_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var is_current: bool = GameManager.language == lang_code
+		var lang_sb := StyleBoxFlat.new()
+		lang_sb.bg_color = Color(0.231, 0.447, 0.722) if is_current else Color(0.169, 0.141, 0.114)
+		lang_sb.corner_radius_top_left = 8
+		lang_sb.corner_radius_top_right = 8
+		lang_sb.corner_radius_bottom_left = 8
+		lang_sb.corner_radius_bottom_right = 8
+		lang_btn.add_theme_stylebox_override("normal", lang_sb)
+		lang_btn.add_theme_stylebox_override("hover", lang_sb)
+		lang_btn.add_theme_stylebox_override("pressed", lang_sb)
+		lang_btn.add_theme_stylebox_override("focus", lang_sb)
+		lang_btn.pressed.connect(func():
+			GameManager.set_language(lang_code)
+			_refresh_open_popup()
+		)
+		lang_row.add_child(lang_btn)
+	container.add_child(lang_row)
 
 	container.add_child(HSeparator.new())
 
@@ -5298,7 +5332,7 @@ func _build_continent_map_layer() -> void:
 	header.add_child(continent_map_zoom_in_btn)
 
 	var close_btn := Button.new()
-	close_btn.text = "Cerrar"
+	close_btn.text = Localization.t("close")
 	close_btn.pressed.connect(_close_continent_map)
 	header.add_child(close_btn)
 
@@ -6251,7 +6285,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	if role_name != "minero":
 		var role_level: int = int(GameManager.roles[role_name].get("level", 1))
 		var level_btn := Button.new()
-		level_btn.text = "Nivel %d" % role_level
+		level_btn.text = Localization.t("floor_level_btn") % role_level
 		level_btn.icon = ICON_SPARKLE
 		var role_name_for_level := role_name
 		level_btn.pressed.connect(func(): _open_role_level_popup(role_name_for_level))
@@ -6271,7 +6305,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 		container.add_child(_build_progress_bar(float(tap_level) / float(threshold), Color(1.0, 0.82, 0.25)))
 		var role_action_btn := Button.new()
 		if tap_level >= threshold:
-			role_action_btn.text = "Obtener potenciador"
+			role_action_btn.text = Localization.t("get_booster")
 			role_action_btn.icon = ICON_GIFT
 			role_action_btn.pressed.connect(func():
 				if GameManager.claim_role_potenciador(role_name):
@@ -6279,7 +6313,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 				_refresh_open_popup()
 			)
 		else:
-			role_action_btn.text = "Trabajar"
+			role_action_btn.text = Localization.t("work")
 			role_action_btn.icon = ICON_PICKAXE
 			role_action_btn.pressed.connect(func():
 				var spawn_pos: Vector2 = role_action_btn.global_position + role_action_btn.size / 2.0

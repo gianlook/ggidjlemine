@@ -39,6 +39,29 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 96) — Primera tanda de idiomas: español + inglés (quinta y última parte del pedido grande)
+
+**Qué se hizo:**
+El usuario pidió idiomas español/inglés/alemán/francés/chino. Como el juego tiene cientos de textos escritos directo en código (sin sistema de traducción central), se le preguntó cómo priorizar y eligió "solo español + inglés por ahora". Se armó la infraestructura de traducción (nuevo autoload `Localization.gd`, con un diccionario clave→{es, en} y `Localization.t("clave")` que devuelve el texto según `GameManager.language`) y un selector de idioma nuevo en Ajustes. Esta primera tanda cubre lo que un jugador nuevo ve más: pantalla de inicio ("Jugar"), el tutorial completo (parte 93), la barra superior ("toca cada trabajador para producir" / "X/seg (automático)"), y toda la fila de piso (título, "Desbloquear", "Trabajar", "Obtener", "Nivel N", "Nivel máximo", "Subir x.../Te faltan..."). El resto del texto del juego (la mayoría de los popups: Logros, Prestigio, Mapa de Continentes, Skins, etc.) todavía está solo en español — queda para tandas futuras, agregando claves nuevas al mismo diccionario sin tocar lo que ya funciona.
+
+**Archivos afectados:**
+- `game/scripts/Localization.gd` (nuevo, autoload).
+- `game/project.godot` (`Localization` agregado a `[autoload]`).
+- `game/scripts/GameManager.gd` (`language: String` nuevo, guardado/cargado; `set_language()` nuevo).
+- `game/scripts/Main.gd` (textos migrados a `Localization.t(...)` en splash/tutorial/barra superior/fila de piso; selector de idioma nuevo en Ajustes).
+
+**Cómo verificar:**
+1. En Ajustes aparecen dos botones "Español"/"English"; tocando "English" cambia el idioma al toque (sin recargar).
+2. Con inglés puesto: la pantalla de inicio dice "Play", la barra superior dice "tap each worker to produce", y los pisos muestran "Floor 1 — produces X/sec", "Unlock (...)", "Work", "Level N", etc.
+3. El idioma elegido queda guardado entre sesiones.
+4. Verificado con Godot + Xvfb (capturas de pantalla en los dos idiomas + prints), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto se cierran las 5 partes del pedido grande del usuario (Nivel de roles, skins, tutorial, sonido de picar, idiomas) — las 4 primeras completas, esta última con cobertura PARCIAL (lo más visible para un jugador nuevo) y alemán/francés/chino todavía sin empezar. Para completar el resto del juego en español/inglés, y agregar los otros 3 idiomas, hacen falta más tandas (agregando claves nuevas a `Localization.STRINGS` y migrando el texto correspondiente, popup por popup).
+
+---
+
 ## [2026-12-06] Fase 8 (parte 95) — Skins de personaje, con compra simulada y efecto de velocidad (cuarta parte del pedido grande)
 
 **Qué se hizo:**
