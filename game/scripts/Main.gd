@@ -30,6 +30,10 @@ const TEX_GROUND_SHADOW := preload("res://assets/characters/ground_shadow.svg")
 # _build_floor_row) y su visibilidad se alterna en _update_miner_bob, igual
 # que el resto de ese ciclo de animación.
 const TEX_ORE_SACK := preload("res://assets/characters/ore_sack.svg")
+# Jaula del Ascensorista — propuesta de realismo que eligió el usuario ("pozo
+# con vigas + jaula completa"). Hija del propio elevator_sprite (igual que la
+# sombra/el saco) para seguir su Tween de posición sin animación propia.
+const TEX_ELEVATOR_CAGE := preload("res://assets/characters/elevator_cage.svg")
 
 # Paleta de fondo/ambiente por mina (Fase 4 — sistema de minas múltiples).
 # El arte de los personajes (Minero/Ascensorista/Recolector) es el mismo en
@@ -280,6 +284,12 @@ const ELEVATOR_SPRITE_SIZE := Vector2(58, 63)
 # Posición de reposo del Ascensorista real: en el Piso 0, junto al
 # Recolector — "home" antes/después de cada bajada (ver _elevator_pass).
 const ELEVATOR_HOME_POSITION := Vector2(4, PISO_0_HEIGHT / 2.0 - ELEVATOR_SPRITE_SIZE.y / 2.0)
+# Ancho de la franja del riel/pozo (coincide con ascensorista_tap, ver
+# _build_floors_section) — a pedido del usuario ("propuesta para que el
+# ascensor se vea más realista"), ahí va el pozo con vigas + la jaula del
+# Ascensorista con su cable (ver _rebuild_elevator_shaft_bg/
+# _update_elevator_cable).
+const ELEVATOR_SHAFT_WIDTH := 70.0
 const ELEVATOR_BASE_PASS_SECONDS := 6.0    # duración de un tramo (ida) a capacidad base
 const ELEVATOR_MIN_PASS_SECONDS := 1.5
 const ELEVATOR_MAX_PASS_SECONDS := 10.0
@@ -392,6 +402,14 @@ var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
 var top_bar_crate_icon: TextureRect
 var elevator_status_label: Label
+# Pozo + jaula del Ascensorista (propuesta de realismo, ver
+# ELEVATOR_SHAFT_WIDTH/_rebuild_elevator_shaft_bg/_update_elevator_cable).
+# `shaft_bg_layer` se reconstruye en cada _refresh_floors (sigue las alturas
+# reales de los pisos, que cambian según bloqueado/desbloqueado); el cable es
+# persistente (vive en rail_layer, igual que elevator_sprite) y se recalcula
+# cuadro a cuadro en _process, ya que uno de sus 2 puntos sigue al Ascensorista.
+var shaft_bg_layer: Control
+var elevator_cable: Line2D
 
 # Posición Y (arriba de la fila) de cada piso dentro de floors_stack — hace
 # falta calcularlo a mano porque las filas ya no miden todas lo mismo (los
@@ -573,6 +591,7 @@ func _show_splash_screen() -> void:
 func _process(delta: float) -> void:
 	_refresh_labels()
 	_update_miner_bob()
+	_update_elevator_cable()
 	_structure_refresh_accum += delta
 	if _structure_refresh_accum >= STRUCTURE_REFRESH_INTERVAL:
 		_structure_refresh_accum = 0.0
@@ -649,6 +668,18 @@ func _update_miner_bob() -> void:
 			var sack: TextureRect = entry.get("sack")
 			if is_instance_valid(sack):
 				sack.visible = flip
+
+
+# Cable de la jaula del Ascensorista: un extremo fijo en el malacate de
+# arriba del pozo, el otro sigue la posición Y real de elevator_sprite cuadro
+# a cuadro — así se estira/encoge solo, sin tweens propios, seguro siempre en
+# sync con el Tween de posición que ya mueve a elevator_sprite (_elevator_pass).
+func _update_elevator_cable() -> void:
+	if not is_instance_valid(elevator_cable) or not is_instance_valid(elevator_sprite):
+		return
+	var top_point := Vector2(ELEVATOR_SHAFT_WIDTH / 2.0, 4.0)
+	var cage_top := elevator_sprite.position + Vector2(ELEVATOR_SPRITE_SIZE.x / 2.0, 6.0)
+	elevator_cable.points = PackedVector2Array([top_point, cage_top])
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -1661,6 +1692,40 @@ func _build_floors_section() -> ScrollContainer:
 	rail_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	floors_stack.add_child(rail_layer)
 
+	# Pozo con vigas, detrás de todo lo demás del riel — se reconstruye en
+	# cada _refresh_floors (ver _rebuild_elevator_shaft_bg), así que empieza
+	# vacío acá y no en _build_floor_row-time.
+	shaft_bg_layer = Control.new()
+	shaft_bg_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rail_layer.add_child(shaft_bg_layer)
+
+	# Cable de la jaula: un extremo fijo arriba del pozo (el malacate/polea en
+	# la superficie), el otro sigue al Ascensorista cuadro a cuadro (ver
+	# _update_elevator_cable, llamado desde _process) — por eso vive acá,
+	# persistente, y no se reconstruye con el resto de la fila.
+	elevator_cable = Line2D.new()
+	elevator_cable.width = 3.0
+	elevator_cable.default_color = Color(0.2, 0.17, 0.14, 0.9)
+	elevator_cable.points = PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
+	rail_layer.add_child(elevator_cable)
+
+	var winch := Panel.new()
+	var winch_sb := StyleBoxFlat.new()
+	winch_sb.bg_color = Color(0.165, 0.137, 0.106)
+	winch_sb.corner_radius_top_left = 7
+	winch_sb.corner_radius_top_right = 7
+	winch_sb.corner_radius_bottom_left = 7
+	winch_sb.corner_radius_bottom_right = 7
+	winch_sb.border_width_left = 2
+	winch_sb.border_width_right = 2
+	winch_sb.border_width_top = 2
+	winch_sb.border_width_bottom = 2
+	winch_sb.border_color = Color(0.08, 0.07, 0.05)
+	winch.add_theme_stylebox_override("panel", winch_sb)
+	winch.position = Vector2(ELEVATOR_SHAFT_WIDTH / 2.0 - 14.0, -4.0)
+	winch.size = Vector2(28, 16)
+	rail_layer.add_child(winch)
+
 	elevator_sprite = TextureRect.new()
 	elevator_sprite.texture = TEX_ASCENSORISTA
 	elevator_sprite.custom_minimum_size = ELEVATOR_SPRITE_SIZE
@@ -1669,6 +1734,17 @@ func _build_floors_section() -> ScrollContainer:
 	elevator_sprite.position = ELEVATOR_HOME_POSITION
 	rail_layer.add_child(elevator_sprite)
 	_add_ground_shadow(elevator_sprite, 0.7)
+
+	# Jaula alrededor del Ascensorista — hija del sprite (ver TEX_ELEVATOR_CAGE),
+	# centrada con un margen por fuera de su tamaño real.
+	var cage := TextureRect.new()
+	cage.texture = TEX_ELEVATOR_CAGE
+	cage.custom_minimum_size = Vector2(74, 86)
+	cage.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cage.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cage.position = Vector2((ELEVATOR_SPRITE_SIZE.x - 74.0) / 2.0, (ELEVATOR_SPRITE_SIZE.y - 86.0) / 2.0)
+	cage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elevator_sprite.add_child(cage)
 
 	return scroll
 
@@ -2101,6 +2177,67 @@ func _refresh_floors() -> void:
 		floors_container.add_child(_build_floor_row(i))
 		y += _floor_row_height(GameManager.floors[i])
 	floors_stack.custom_minimum_size = Vector2(0, y)
+	_rebuild_elevator_shaft_bg(y)
+
+
+# Pozo con vigas detrás del riel del Ascensorista — propuesta de realismo
+# que eligió el usuario ("pozo con vigas + jaula completa"). Se reconstruye
+# acá (no una sola vez al crear la escena) porque sus vigas tienen que
+# coincidir con la altura REAL de cada piso (_floor_y_offsets), que cambia
+# según cuáles están bloqueados/desbloqueados. No toca `elevator_sprite` ni
+# su Tween — vive en un contenedor hermano (shaft_bg_layer) dentro del mismo
+# rail_layer persistente.
+func _rebuild_elevator_shaft_bg(total_height: float) -> void:
+	for child in shaft_bg_layer.get_children():
+		child.queue_free()
+
+	# El pozo (fondo oscuro opaco) solo baja hasta donde la mina YA está
+	# excavada — los pisos todavía bloqueados no tienen nada que mostrar ahí
+	# (y su fila es angosta: su ícono de candado + "Piso N" arrancan justo
+	# en esta misma franja de x, así que un pozo opaco encima los taparía).
+	# Se corta en el primer piso bloqueado que encuentra.
+	var pit_bottom := PISO_0_HEIGHT + BANNER_HEIGHT
+	var beam_ys: Array = []
+	for i in range(GameManager.floors.size()):
+		if not GameManager.floors[i]["unlocked"]:
+			break
+		if i < _floor_y_offsets.size():
+			beam_ys.append(_floor_y_offsets[i])
+			pit_bottom = _floor_y_offsets[i] + _floor_row_height(GameManager.floors[i])
+	pit_bottom = min(pit_bottom, total_height)
+	beam_ys.append(pit_bottom)
+
+	var pit := Panel.new()
+	var pit_sb := StyleBoxFlat.new()
+	pit_sb.bg_color = Color(0.067, 0.055, 0.043, 0.92)
+	pit.add_theme_stylebox_override("panel", pit_sb)
+	pit.position = Vector2(0, PISO_0_HEIGHT)
+	pit.size = Vector2(ELEVATOR_SHAFT_WIDTH, max(0.0, pit_bottom - PISO_0_HEIGHT))
+	shaft_bg_layer.add_child(pit)
+
+	# Rieles laterales (2 líneas verticales finas, más claras) donde "corre"
+	# la jaula — puramente decorativo, da sensación de carril de verdad.
+	for rail_x in [10.0, ELEVATOR_SHAFT_WIDTH - 10.0]:
+		var side_rail := ColorRect.new()
+		side_rail.color = Color(0.35, 0.29, 0.22, 0.6)
+		side_rail.position = Vector2(rail_x - 1.5, PISO_0_HEIGHT)
+		side_rail.size = Vector2(3, max(0.0, pit_bottom - PISO_0_HEIGHT))
+		side_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shaft_bg_layer.add_child(side_rail)
+
+	# Una viga por cada límite de piso ya excavado + una al final del último,
+	# como si fueran los marcos que sostienen cada nivel del pozo real.
+	for beam_y in beam_ys:
+		var beam := Panel.new()
+		var beam_sb := StyleBoxFlat.new()
+		beam_sb.bg_color = Color(0.231, 0.169, 0.122)
+		beam_sb.border_width_top = 1
+		beam_sb.border_width_bottom = 1
+		beam_sb.border_color = Color(0.1, 0.08, 0.06)
+		beam.add_theme_stylebox_override("panel", beam_sb)
+		beam.position = Vector2(0, beam_y - 3.0)
+		beam.size = Vector2(ELEVATOR_SHAFT_WIDTH, 6)
+		shaft_bg_layer.add_child(beam)
 
 
 # Fila compacta para pisos todavía no desbloqueados — no hay nada animado

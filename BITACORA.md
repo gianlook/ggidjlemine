@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 7 (parte 74) — Ascensor más realista: pozo con vigas + jaula con cable
+
+**Qué se hizo:**
+El usuario pidió "una propuesta para el ascensor del Ascensorista para que se vea más realista". Se le ofrecieron 4 opciones (de "solo vigas simples" a "pozo con vigas + jaula completa") y eligió la más completa:
+
+- **Pozo con vigas:** una franja oscura detrás del riel del Ascensorista (mismo ancho que `ascensorista_tap`, 70px), con rieles laterales decorativos y una viga de madera en cada límite de piso — se reconstruye en cada `_refresh_floors()` (no una sola vez) para que las vigas coincidan siempre con la altura real de cada piso. Importante: el pozo **solo llega hasta el último piso ya desbloqueado** — al probarlo con todo el pozo dibujado de punta a punta se tapaba el candado + "Piso N" de los pisos todavía bloqueados (un fondo opaco encima de ese texto), así que se corta ahí.
+- **Jaula con cable:** el Ascensorista ahora viaja dentro de una jaula de metal (`elevator_cage.svg`, nuevo — barrotes solo en los bordes, no le tapan la cara) con un cable que sale de un malacate fijo arriba del pozo y se estira/encoge en tiempo real siguiendo su posición Y (recalculado cuadro a cuadro en `_process`, sin tween propio — se mantiene en sync solo con el Tween que ya mueve a `elevator_sprite`).
+
+**Archivos afectados:**
+- `game/assets/characters/elevator_cage.svg` (nuevo).
+- `game/scripts/Main.gd` (`ELEVATOR_SHAFT_WIDTH`, `TEX_ELEVATOR_CAGE`; `shaft_bg_layer`/`elevator_cable` nuevos en `_build_floors_section`; `_rebuild_elevator_shaft_bg()` nueva, llamada al final de `_refresh_floors()`; `_update_elevator_cable()` nueva, llamada desde `_process`).
+
+**Cómo verificar:**
+1. El Ascensorista en su posición de reposo (Piso 0) se ve DENTRO de una jaula de metal, con un cable arriba conectado a un malacate.
+2. Al bajar/subir, el cable se estira o encoge siguiendo su posición real, sin desfasarse.
+3. El pozo con vigas solo se ve detrás de los pisos ya desbloqueados — los bloqueados siguen mostrando su candado + "Piso N" sin taparse.
+4. Verificado con Godot + Xvfb (reposo + durante el recorrido), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Ninguna — con esto se cierran los 4 pedidos del usuario de esta sesión: costo de desbloqueo visible (parte 73), check verde quitado (parte 73), saco al hombro del Minero (parte 73) y esta propuesta de ascensor más realista.
+
+---
+
 ## [2026-12-06] Fase 7 (parte 73) — Popup de Nivel rediseñado, costo de desbloqueo visible, sin check verde, saco al hombro del Minero
 
 **Qué se hizo:**
