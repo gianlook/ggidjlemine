@@ -103,6 +103,24 @@ const POTENCIADOR_LEVELS := {
 # Costo en Dinero para comprar un potenciador al azar desde el almacén.
 const POTENCIADOR_BUY_COST := 200.0       # placeholder
 
+# ---------- Skins de personaje (Minero/Ascensorista/Recolector) ----------
+# A pedido del usuario: pensadas para venderse por menos de $1 (y alguna un
+# poco más cara con un efecto), como otra forma de monetización aparte de
+# PREMIUM/quitar anuncios. El cobro real todavía no se puede procesar (mismo
+# caso que ads_removed/premium_active — falta la pasarela de pago real), así
+# que por ahora la compra queda simulada (ver buy_skin_simulated()). Las
+# texturas de cada skin NO viven acá (GameManager no importa recursos
+# visuales) — están en Main.gd, CHARACTER_SKIN_TEXTURES, usando estas mismas
+# claves.
+const SKINS := {
+	"minero_plata": {"role": "minero", "name": "Minero Plateado", "price_usd": 0.99},
+	"minero_esmeralda": {"role": "minero", "name": "Minero Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0},
+	"ascensorista_plata": {"role": "ascensorista", "name": "Ascensorista Plateado", "price_usd": 0.99},
+	"ascensorista_esmeralda": {"role": "ascensorista", "name": "Ascensorista Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0},
+	"recolector_plata": {"role": "recolector", "name": "Recolector Plateado", "price_usd": 0.99},
+	"recolector_esmeralda": {"role": "recolector", "name": "Recolector Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0},
+}
+
 # ---------- Anuncio recompensado (simulado en esta fase) ----------
 const AD_BOOST_MULTIPLIER := 2.0
 const AD_BOOST_DURATION := 30.0 * 60.0    # 30 minutos
@@ -376,6 +394,11 @@ var roles: Dictionary = {
 # Almacén de potenciadores ganados (en pisos/roles) o comprados/conseguidos por anuncio,
 # todavía sin usar. Cada ítem: {"type": "descuento"|"velocidad"|"efecto", "level": 1-5, "role": String o ""}
 var inventory: Array = []
+
+# Skins de personaje compradas (ver SKINS más arriba) y cuál está puesta en
+# cada rol ahora mismo ("" = ninguna, usa el look de siempre).
+var skins_owned: Array = []
+var equipped_skin: Dictionary = {"minero": "", "ascensorista": "", "recolector": ""}
 
 # Buffs activos en este momento. Claves: "descuento", "velocidad",
 # "efecto_minero", "efecto_ascensorista", "efecto_recolector".
@@ -1139,6 +1162,61 @@ func use_potenciador(inventory_index: int) -> bool:
 	return true
 
 
+# ---------- Skins de personaje (ver SKINS más arriba) ----------
+
+func skin_owned(skin_id: String) -> bool:
+	return skins_owned.has(skin_id)
+
+
+# Compra simulada — mismo caso que activate_premium_simulated()/ads_removed:
+# el cobro real todavía no se puede procesar (falta la pasarela de pago),
+# así que por ahora esto queda "cableado" pero solo se puede activar de
+# forma simulada, para probar el resto del sistema. Cuando haya pasarela
+# real, esta misma función es la que hay que llamar al confirmarse el pago.
+func buy_skin_simulated(skin_id: String) -> bool:
+	if not SKINS.has(skin_id) or skin_owned(skin_id):
+		return false
+	skins_owned.append(skin_id)
+	emit_signal("state_changed")
+	save_game()
+	return true
+
+
+func equip_skin(skin_id: String) -> bool:
+	if not SKINS.has(skin_id) or not skin_owned(skin_id):
+		return false
+	var role: String = SKINS[skin_id]["role"]
+	equipped_skin[role] = skin_id
+	emit_signal("state_changed")
+	return true
+
+
+func unequip_skin(role_name: String) -> void:
+	if not equipped_skin.has(role_name):
+		return
+	equipped_skin[role_name] = ""
+	emit_signal("state_changed")
+
+
+# Activa el bono de velocidad temporal de una skin comprada que tenga uno
+# (ver SKINS[...]["effect_pct"]/["effect_minutes"]) — reusa el mismo
+# active_buffs["efecto_<rol>"] que ya usan los potenciadores de Efecto, en
+# vez de armar un sistema de buffs aparte solo para esto.
+func activate_skin_effect(skin_id: String) -> bool:
+	if not SKINS.has(skin_id) or not skin_owned(skin_id):
+		return false
+	var skin: Dictionary = SKINS[skin_id]
+	if not skin.has("effect_pct"):
+		return false
+	var role: String = skin["role"]
+	var key := "efecto_" + role
+	if not active_buffs.has(key):
+		return false
+	active_buffs[key] = {"active": true, "pct": skin["effect_pct"], "seconds_left": skin["effect_minutes"] * 60.0}
+	emit_signal("state_changed")
+	return true
+
+
 # Reemplaza el potenciador instalado en un piso por uno del almacén (el que
 # tenía antes se pierde). Solo potenciadores de tipo "efecto" del Minero
 # aplican acá — son los únicos con un bono permanente atado a un piso.
@@ -1805,6 +1883,8 @@ func save_game() -> void:
 		"active_buffs": active_buffs,
 		"ads_removed": ads_removed,
 		"tutorial_seen": tutorial_seen,
+		"skins_owned": skins_owned,
+		"equipped_skin": equipped_skin,
 		"premium_active": premium_active,
 		"sfx_muted": sfx_muted,
 		"music_muted": music_muted,
@@ -1852,6 +1932,8 @@ func load_game() -> void:
 	# se agregara el tutorial), no hay que mostrárselo a alguien que ya venía
 	# jugando — se infiere "ya visto" si hay plata ganada en total.
 	tutorial_seen = parsed.get("tutorial_seen", parsed.get("total_money_earned", 0.0) > 0.0)
+	skins_owned = parsed.get("skins_owned", [])
+	equipped_skin = parsed.get("equipped_skin", {"minero": "", "ascensorista": "", "recolector": ""})
 	premium_active = parsed.get("premium_active", false)
 	sfx_muted = parsed.get("sfx_muted", false)
 	music_muted = parsed.get("music_muted", false)

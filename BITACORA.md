@@ -39,6 +39,33 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 95) — Skins de personaje, con compra simulada y efecto de velocidad (cuarta parte del pedido grande)
+
+**Qué se hizo:**
+Nueva sección "Skins" (ícono de remera nuevo, junto al de PREMIUM en la barra inferior, como pidió el usuario) para cambiar el traje de Minero/Ascensorista/Recolector. Por ahora hay 2 skins por personaje (6 en total), cada una un recoloreado del traje original (mismo personaje, mismo dibujo, otra paleta — igual técnica ya usada para las variantes de mina):
+- **Plateada** ($0.99): solo cosmética.
+- **Esmeralda** ($1.99): además da un botón "Activar efecto" que otorga +20% de velocidad a ese rol por 15 minutos (reusa el mismo sistema de buffs que ya usan los potenciadores de Efecto, no uno aparte).
+
+Como con PREMIUM/quitar anuncios, el cobro real en dinero todavía no se puede procesar (falta la pasarela de pago) — la compra queda simulada (`buy_skin_simulated`), lista para conectarse al cobro de verdad el día que haya cuenta de pagos.
+
+**Archivos afectados:**
+- `game/assets/characters/skins/{minero,ascensorista,recolector}_{plata,esmeralda}.svg` (6 nuevos, recoloreados de los 3 personajes base).
+- `game/assets/icons/shirt.svg` (nuevo, ícono de la sección).
+- `game/scripts/GameManager.gd`: `SKINS` (catálogo), `skins_owned`/`equipped_skin` (guardados), `skin_owned()`/`buy_skin_simulated()`/`equip_skin()`/`unequip_skin()`/`activate_skin_effect()`.
+- `game/scripts/Main.gd`: `CHARACTER_SKIN_TEXTURES`, `_current_role_texture()` (resuelve la skin equipada o el look de siempre), `_refresh_equipped_skins()` (actualiza collector_sprite/elevator_sprite, que viven en capas persistentes y no se reconstruyen solos); botón "Skins" nuevo en la barra inferior; `_open_skins_popup()`/`_fill_skins_popup()`/`_build_skin_card()` nuevos.
+
+**Cómo verificar:**
+1. Tocando el ícono de remera en la barra inferior, se abre "Skins" con las 3 secciones (Minero/Ascensorista/Recolector), cada una con su look de siempre + 2 skins.
+2. Comprando y equipando una skin, el personaje correspondiente (en Piso 0 o en los pisos automatizados) cambia de verdad al nuevo traje — probado comparando la textura real del sprite contra la de la skin.
+3. Activando el efecto de una skin Esmeralda, aparece el buff "Efecto <rol> +20%" igual que con un potenciador de verdad.
+4. Verificado con Godot + Xvfb (capturas de pantalla + prints), sin errores de script.
+
+**Costo:** $0 (las compras son simuladas, sin cobro real todavía).
+
+**Pendientes / notas:** Queda 1 parte del pedido grande del usuario: selector de idioma (español/inglés/alemán/francés/chino). Dado que prácticamente todo el texto del juego está escrito directo en código (sin un sistema de traducción central), cubrir el juego COMPLETO en 5 idiomas es un trabajo grande aparte, para varias tandas — se va a avisar el plan concreto antes de arrancar.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 94) — Sonido de picar del Minero (tercera parte del pedido grande)
 
 **Qué se hizo:**

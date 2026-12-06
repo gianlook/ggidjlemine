@@ -213,6 +213,19 @@ const ROLE_TEXTURES := {
 	"recolector": TEX_RECOLECTOR,
 }
 
+# Texturas de las skins de personaje (ver GameManager.SKINS/equipped_skin) —
+# "CHARACTER_" en el nombre a propósito, para no confundirse con
+# SKIN_PALETTES de más abajo (que es la skin de TEMPORADA de la mina entera,
+# un concepto totalmente distinto que ya existía con ese nombre).
+const CHARACTER_SKIN_TEXTURES := {
+	"minero_plata": preload("res://assets/characters/skins/minero_plata.svg"),
+	"minero_esmeralda": preload("res://assets/characters/skins/minero_esmeralda.svg"),
+	"ascensorista_plata": preload("res://assets/characters/skins/ascensorista_plata.svg"),
+	"ascensorista_esmeralda": preload("res://assets/characters/skins/ascensorista_esmeralda.svg"),
+	"recolector_plata": preload("res://assets/characters/skins/recolector_plata.svg"),
+	"recolector_esmeralda": preload("res://assets/characters/skins/recolector_esmeralda.svg"),
+}
+
 # Skins de temporada (Fase 6) — mismo formato que MINE_PALETTES, pero se
 # desbloquean en un evento en vez de venir con cada mina. Mientras haya una
 # puesta, reemplaza a la paleta normal de la mina activa (ver _mine_tex()).
@@ -252,6 +265,7 @@ const TEX_CONTINENT_SHAPE_A := preload("res://assets/map/continent_shape_a.svg")
 const TEX_CONTINENT_SHAPE_B := preload("res://assets/map/continent_shape_b.svg")
 const ICON_CROWN := preload("res://assets/icons/crown.svg")
 const ICON_CHEST := preload("res://assets/icons/chest.svg")
+const ICON_SHIRT := preload("res://assets/icons/shirt.svg")
 const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
 const ICON_ARROW_DOWN := preload("res://assets/icons/arrow_down.svg")
 const ICON_WHEEL := preload("res://assets/icons/wheel.svg")
@@ -1233,6 +1247,17 @@ func _build_ui() -> void:
 	_style_util_btn.call(premium_btn)
 	utility_row.add_child(premium_btn)
 
+	# Skins de personaje — a pedido del usuario, junto al ícono de PREMIUM
+	# ("de repente puede ser en donde está la corona... ese iconito ahí").
+	var skins_btn := Button.new()
+	skins_btn.icon = ICON_SHIRT
+	skins_btn.tooltip_text = "Skins"
+	skins_btn.custom_minimum_size = UTILITY_ICON_SIZE
+	skins_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skins_btn.pressed.connect(func(): _open_skins_popup())
+	_style_util_btn.call(skins_btn)
+	utility_row.add_child(skins_btn)
+
 	settings_btn = Button.new()
 	settings_btn.icon = ICON_GEAR
 	settings_btn.tooltip_text = "Ajustes"
@@ -2194,7 +2219,21 @@ func _refresh_labels() -> void:
 func _refresh_ui() -> void:
 	_refresh_labels()
 	_refresh_role_badges()
+	_refresh_equipped_skins()
 	_refresh_floors()
+
+
+# collector_sprite/elevator_sprite viven en piso0_layer/rail_layer, que son
+# PERSISTENTES (no se reconstruyen en cada _refresh_floors, a propósito,
+# para no cortar sus Tweens en curso) — así que un cambio de skin no les
+# llega solo con que _build_floor_row los vuelva a crear (eso sí pasa
+# automático para los Mineros, que si viven adentro de floors_container).
+# Esta función los actualiza directo, sin reconstruir nada más.
+func _refresh_equipped_skins() -> void:
+	if is_instance_valid(collector_sprite):
+		collector_sprite.texture = _current_role_texture("recolector")
+	if is_instance_valid(elevator_sprite):
+		elevator_sprite.texture = _current_role_texture("ascensorista")
 
 
 func _active_buffs_summary() -> String:
@@ -2320,6 +2359,13 @@ func _format_offline_duration(seconds: float) -> String:
 
 func _current_mine_id() -> String:
 	return GameManager.MINES[GameManager.current_mine]["id"]
+
+
+func _current_role_texture(role_name: String) -> Texture2D:
+	var equipped: String = GameManager.equipped_skin.get(role_name, "")
+	if equipped != "" and CHARACTER_SKIN_TEXTURES.has(equipped):
+		return CHARACTER_SKIN_TEXTURES[equipped]
+	return ROLE_TEXTURES[role_name]
 
 
 func _mine_tex(key: String) -> Texture2D:
@@ -2818,7 +2864,7 @@ func _build_floor_row(i: int) -> Control:
 	for slot in range(miner_count):
 		var slot_x := miner_base_x + slot * miner_spacing
 		var slot_sprite := TextureRect.new()
-		slot_sprite.texture = TEX_MINERO
+		slot_sprite.texture = _current_role_texture("minero")
 		slot_sprite.custom_minimum_size = MINER_SPRITE_SIZE
 		slot_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		slot_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -3697,7 +3743,7 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 	container.add_child(header)
 
 	var portrait := TextureRect.new()
-	portrait.texture = TEX_MINERO
+	portrait.texture = _current_role_texture("minero")
 	portrait.custom_minimum_size = Vector2(56, 62)
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -3939,7 +3985,7 @@ func _fill_role_level_popup(container: VBoxContainer, role_name: String) -> void
 	container.add_child(header)
 
 	var portrait := TextureRect.new()
-	portrait.texture = ROLE_TEXTURES[role_name]
+	portrait.texture = _current_role_texture(role_name)
 	portrait.custom_minimum_size = Vector2(56, 62)
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -4090,7 +4136,7 @@ func _fill_minero_overview_popup(container: VBoxContainer) -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	var header_icon := TextureRect.new()
-	header_icon.texture = ROLE_TEXTURES["minero"]
+	header_icon.texture = _current_role_texture("minero")
 	header_icon.custom_minimum_size = Vector2(40, 44)
 	header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -4244,6 +4290,142 @@ func _fill_remove_ads_popup(container: VBoxContainer) -> void:
 		_refresh_open_popup()
 	)
 	container.add_child(buy_btn)
+
+
+# Skins de personaje — a pedido del usuario: cambiar el traje de Minero/
+# Ascensorista/Recolector, con costo (simulado, ver GameManager.
+# buy_skin_simulated — mismo caso que PREMIUM/quitar anuncios, todavía sin
+# pasarela de pago real) y, en algunas, un efecto de velocidad temporal
+# activable (reusa active_buffs["efecto_<rol>"], igual que un potenciador).
+func _open_skins_popup() -> void:
+	_open_popup("Skins", func(container):
+		_fill_skins_popup(container)
+	, Color(0.55, 0.35, 0.75))
+
+
+func _fill_skins_popup(container: VBoxContainer) -> void:
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = "Cambiá el traje de cada personaje — algunas skins también dan un envión de velocidad por un rato."
+	container.add_child(intro)
+
+	for role_name in _single_role_order_with_minero():
+		container.add_child(HSeparator.new())
+		var role_title := Label.new()
+		role_title.text = ROLE_NAMES[role_name]
+		role_title.add_theme_font_size_override("font_size", 16)
+		container.add_child(role_title)
+		container.add_child(_build_skin_card(role_name, ""))
+		for skin_id in GameManager.SKINS.keys():
+			if GameManager.SKINS[skin_id]["role"] == role_name:
+				container.add_child(_build_skin_card(role_name, skin_id))
+
+
+# SINGLE_ROLE_ORDER (ver más abajo) solo trae Ascensorista/Recolector (los
+# dos roles "sin pisos") — acá hace falta también Minero, así que es una
+# función aparte en vez de reusar esa constante.
+func _single_role_order_with_minero() -> Array:
+	return ["minero", "ascensorista", "recolector"]
+
+
+# Una "carta" del popup de Skins: retrato + nombre + precio/estado + botón de
+# acción. `skin_id == ""` es la opción "look de siempre" (gratis, sin
+# efecto) para poder volver atrás después de equipar una skin de pago.
+func _build_skin_card(role_name: String, skin_id: String) -> Control:
+	var is_default: bool = skin_id == ""
+	var equipped: String = GameManager.equipped_skin.get(role_name, "")
+	var is_equipped: bool = equipped == skin_id
+	var owned: bool = is_default or GameManager.skin_owned(skin_id)
+
+	var card := PanelContainer.new()
+	var card_sb := StyleBoxFlat.new()
+	card_sb.bg_color = Color(1.0, 0.85, 0.3, 0.12) if is_equipped else Color(1, 1, 1, 0.04)
+	card_sb.corner_radius_top_left = 10
+	card_sb.corner_radius_top_right = 10
+	card_sb.corner_radius_bottom_left = 10
+	card_sb.corner_radius_bottom_right = 10
+	card_sb.content_margin_left = 8
+	card_sb.content_margin_right = 8
+	card_sb.content_margin_top = 6
+	card_sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", card_sb)
+
+	var card_box := VBoxContainer.new()
+	card_box.add_theme_constant_override("separation", 6)
+	card.add_child(card_box)
+
+	# Fila de arriba: retrato + nombre/estado — el/los botón/es van ABAJO, en
+	# su propia fila a todo el ancho (la tarjeta es angosta, ~320px de popup,
+	# y "Comprar $X.XX" + "Activar efecto" no entraban al lado del retrato
+	# sin recortarse).
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 10)
+	card_box.add_child(top_row)
+
+	var portrait := TextureRect.new()
+	portrait.texture = ROLE_TEXTURES[role_name] if is_default else CHARACTER_SKIN_TEXTURES[skin_id]
+	portrait.custom_minimum_size = Vector2(44, 48)
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_row.add_child(portrait)
+
+	var info_box := VBoxContainer.new()
+	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_box.add_theme_constant_override("separation", 2)
+	top_row.add_child(info_box)
+
+	var name_lbl := Label.new()
+	name_lbl.text = "Look de siempre" if is_default else String(GameManager.SKINS[skin_id]["name"])
+	if is_equipped:
+		name_lbl.text += " ✓"
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	info_box.add_child(name_lbl)
+
+	if not is_default:
+		var skin: Dictionary = GameManager.SKINS[skin_id]
+		var sub_lbl := Label.new()
+		sub_lbl.add_theme_font_size_override("font_size", 12)
+		sub_lbl.modulate = Color(1, 1, 1, 0.75)
+		sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		if skin.has("effect_pct"):
+			sub_lbl.text = "+%d%% velocidad por %d min (activable)" % [int(skin["effect_pct"]), int(skin["effect_minutes"])]
+		else:
+			sub_lbl.text = "Solo cosmética"
+		info_box.add_child(sub_lbl)
+
+	if not owned:
+		var skin: Dictionary = GameManager.SKINS[skin_id]
+		var buy_btn := Button.new()
+		buy_btn.text = "Comprar $%.2f" % float(skin["price_usd"])
+		buy_btn.pressed.connect(func():
+			GameManager.buy_skin_simulated(skin_id)
+			_refresh_open_popup()
+		)
+		card_box.add_child(buy_btn)
+	else:
+		if not is_equipped:
+			var equip_btn := Button.new()
+			equip_btn.text = "Equipar"
+			equip_btn.pressed.connect(func():
+				if is_default:
+					GameManager.unequip_skin(role_name)
+				else:
+					GameManager.equip_skin(skin_id)
+				_refresh_open_popup()
+			)
+			card_box.add_child(equip_btn)
+		if not is_default and GameManager.SKINS[skin_id].has("effect_pct"):
+			var buff: Dictionary = GameManager.active_buffs.get("efecto_" + role_name, {"active": false})
+			var effect_btn := Button.new()
+			effect_btn.text = "Efecto activo" if buff.get("active", false) else "Activar efecto"
+			effect_btn.disabled = buff.get("active", false)
+			effect_btn.pressed.connect(func():
+				GameManager.activate_skin_effect(skin_id)
+				_refresh_open_popup()
+			)
+			card_box.add_child(effect_btn)
+
+	return card
 
 
 func _open_premium_popup() -> void:
@@ -6039,7 +6221,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	var role_header := HBoxContainer.new()
 	role_header.add_theme_constant_override("separation", 10)
 	var role_header_icon := TextureRect.new()
-	role_header_icon.texture = ROLE_TEXTURES[role_name]
+	role_header_icon.texture = _current_role_texture(role_name)
 	role_header_icon.custom_minimum_size = Vector2(40, 44)
 	role_header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	role_header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
