@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 83) — Plan de 100+ mejoras visuales, tanda 8: primera tanda CON arte nuevo (grietas de roca, farol en la jaula, vagoneta)
+
+**Qué se hizo:**
+El usuario pidió seguir también con los ítems del plan que necesitan arte nuevo (hasta ahora todas las tandas habían sido solo código). Se armaron 3 piezas de arte nuevas, en el mismo estilo plano/vectorial del resto del juego:
+
+- **Grietas/vetas de roca compartidas entre los 26 temas de mina** (`floor_cracks_overlay.svg`): en vez de editar cada `floor_empty.svg` por separado (26 archivos), un solo overlay semitransparente y neutro que se estira sobre CUALQUIER piso, agregando textura de roca sin tocar ninguno de los fondos existentes.
+- **Farol colgado en la jaula del Ascensorista** (`cage_lantern.svg`), con un brillo cálido pulsando — cuelga del techo de la jaula, se mueve solo con el Tween que ya mueve al Ascensorista (no necesita animación propia).
+- **Vagoneta de mineral decorativa** (`ore_cart.svg`) en pisos automatizados de Nivel 10+ (mismo umbral que el primer salto de Mineros) — arriba a la derecha de la fila, lejos del cartel de piso y del botón de Nivel.
+
+**Archivos afectados:**
+- `game/assets/mine/floor_cracks_overlay.svg` (nuevo).
+- `game/assets/characters/cage_lantern.svg` (nuevo).
+- `game/assets/mine/ore_cart.svg` (nuevo).
+- `game/scripts/Main.gd` (`TEX_FLOOR_CRACKS`/`TEX_CAGE_LANTERN`/`TEX_ORE_CART` nuevos; `_build_floor_row` con las grietas y la vagoneta; farol agregado como hijo de `cage` en `_build_floors_section`).
+
+**Cómo verificar:**
+1. Cualquier piso desbloqueado (de cualquier mina/tema) muestra grietas/vetas sutiles en la roca.
+2. El Ascensorista tiene un farol colgado en su jaula, con un brillo cálido que pulsa despacio.
+3. Un piso automatizado de Nivel 10 o más muestra una vagoneta chica arriba a la derecha.
+4. Verificado con Godot + Xvfb, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan más ítems del plan que requieren arte nuevo (fondos con parallax, variantes por bioma, más detalle en el almacén) — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 82) — Plan de 100+ mejoras visuales, tanda 7: polvo al desbloquear un piso
 
 **Qué se hizo:**

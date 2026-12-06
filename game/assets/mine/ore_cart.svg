@@ -1,0 +1,16 @@
+<svg viewBox="0 0 60 44" xmlns="http://www.w3.org/2000/svg">
+  <!-- Vagoneta de mineral decorativa para pisos de Nivel alto — arte nuevo,
+       plan de 100+ mejoras, categoría C. -->
+  <rect x="4" y="30" width="52" height="4" fill="#3a2e22"/>
+  <circle cx="14" cy="36" r="6" fill="#1c1712" stroke="#0d0b09" stroke-width="1.5"/>
+  <circle cx="46" cy="36" r="6" fill="#1c1712" stroke="#0d0b09" stroke-width="1.5"/>
+  <circle cx="14" cy="36" r="2" fill="#4a4550"/>
+  <circle cx="46" cy="36" r="2" fill="#4a4550"/>
+  <path d="M6 14 L54 14 L50 30 L10 30 Z" fill="#4a3826" stroke="#1c1712" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M10 16 L50 16 L47 20 L13 20 Z" fill="#241c0c" opacity="0.6"/>
+  <polygon points="16,14 24,2 30,14" fill="#0d0b09"/>
+  <polygon points="28,14 36,4 42,14" fill="#0d0b09"/>
+  <ellipse cx="24" cy="7" rx="5" ry="3" fill="#4a4550" opacity="0.5"/>
+  <circle cx="20" cy="10" r="2" fill="#f2a63d" opacity="0.8"/>
+  <circle cx="36" cy="9" r="2.2" fill="#f2a63d" opacity="0.8"/>
+</svg>

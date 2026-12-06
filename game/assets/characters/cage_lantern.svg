@@ -1,0 +1,11 @@
+<svg viewBox="0 0 20 28" xmlns="http://www.w3.org/2000/svg">
+  <!-- Farol colgado en la jaula del Ascensorista — arte nuevo, plan de 100+
+       mejoras, categoría D. Vidrio cálido al centro + marco oscuro. -->
+  <line x1="10" y1="0" x2="10" y2="5" stroke="#2b2420" stroke-width="2"/>
+  <rect x="4" y="5" width="12" height="3" rx="1" fill="#2b2420"/>
+  <rect x="5" y="8" width="10" height="14" fill="#3a2e22" stroke="#14110d" stroke-width="1.5"/>
+  <rect x="6.5" y="9.5" width="7" height="11" fill="#ffd98a" opacity="0.85"/>
+  <circle cx="10" cy="15" r="3" fill="#fff0c0" opacity="0.9"/>
+  <rect x="4" y="22" width="12" height="3" rx="1" fill="#2b2420"/>
+  <line x1="10" y1="25" x2="10" y2="27" stroke="#2b2420" stroke-width="1.5"/>
+</svg>

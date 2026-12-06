@@ -1,0 +1,21 @@
+<svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg">
+  <!-- Grietas/vetas de roca compartidas entre los 26 temas de mina — a pedido
+       del usuario (plan de 100+ mejoras, categoría C). En vez de editar cada
+       floor_empty.svg por separado, un solo overlay semitransparente
+       (oscuro, neutro) que se estira sobre CUALQUIER piso, agregando textura
+       de roca sin tocar ninguno de los fondos existentes. -->
+  <path d="M40 10 L58 34 L48 58 L66 82" stroke="#000000" stroke-width="2" fill="none" opacity="0.28" stroke-linecap="round"/>
+  <path d="M180 8 L170 30 L188 50" stroke="#000000" stroke-width="2" fill="none" opacity="0.24" stroke-linecap="round"/>
+  <path d="M300 18 L320 40 L310 66 L330 90 L318 112" stroke="#000000" stroke-width="2" fill="none" opacity="0.3" stroke-linecap="round"/>
+  <path d="M460 12 L445 36 L462 58" stroke="#000000" stroke-width="2" fill="none" opacity="0.24" stroke-linecap="round"/>
+  <path d="M560 20 L580 44 L568 68" stroke="#000000" stroke-width="2" fill="none" opacity="0.26" stroke-linecap="round"/>
+  <path d="M700 14 L686 38 L702 60 L690 84" stroke="#000000" stroke-width="2" fill="none" opacity="0.28" stroke-linecap="round"/>
+  <path d="M110 150 L128 172 L116 196" stroke="#000000" stroke-width="2" fill="none" opacity="0.26" stroke-linecap="round"/>
+  <path d="M400 155 L384 178 L400 200" stroke="#000000" stroke-width="2" fill="none" opacity="0.26" stroke-linecap="round"/>
+  <path d="M620 148 L640 170 L628 194" stroke="#000000" stroke-width="2" fill="none" opacity="0.26" stroke-linecap="round"/>
+  <!-- Vetas claras finas, el "mineral" entre las grietas -->
+  <path d="M60 36 L64 46" stroke="#ffffff" stroke-width="1.5" opacity="0.1" stroke-linecap="round"/>
+  <path d="M312 68 L320 78" stroke="#ffffff" stroke-width="1.5" opacity="0.1" stroke-linecap="round"/>
+  <path d="M582 46 L588 56" stroke="#ffffff" stroke-width="1.5" opacity="0.1" stroke-linecap="round"/>
+  <path d="M130 174 L136 184" stroke="#ffffff" stroke-width="1.5" opacity="0.1" stroke-linecap="round"/>
+</svg>

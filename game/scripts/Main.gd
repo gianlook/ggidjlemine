@@ -18,6 +18,13 @@ const TEX_MINERO := preload("res://assets/characters/minero.svg")
 const TEX_ASCENSORISTA := preload("res://assets/characters/ascensorista.svg")
 const TEX_RECOLECTOR := preload("res://assets/characters/recolector.svg")
 const TEX_SPLASH := preload("res://assets/mine/splash_art.svg")
+# Grietas/vetas de roca compartidas entre los 26 temas de mina — plan de
+# 100+ mejoras, categoría C (con arte nuevo). Un solo overlay en vez de
+# editar cada floor_empty.svg por separado, ver _build_floor_row.
+const TEX_FLOOR_CRACKS := preload("res://assets/mine/floor_cracks_overlay.svg")
+# Vagoneta decorativa para pisos de Nivel alto — plan de 100+ mejoras,
+# categoría C (con arte nuevo), ver _build_floor_row.
+const TEX_ORE_CART := preload("res://assets/mine/ore_cart.svg")
 # Sombra ovalada a los pies de Minero/Ascensorista/Recolector — a pedido del
 # usuario de que la mina se vea "más realista": sin esto los personajes
 # flotaban sobre el piso sin apoyo visual. Se agrega como hijo del propio
@@ -34,6 +41,7 @@ const TEX_ORE_SACK := preload("res://assets/characters/ore_sack.svg")
 # con vigas + jaula completa"). Hija del propio elevator_sprite (igual que la
 # sombra/el saco) para seguir su Tween de posición sin animación propia.
 const TEX_ELEVATOR_CAGE := preload("res://assets/characters/elevator_cage.svg")
+const TEX_CAGE_LANTERN := preload("res://assets/characters/cage_lantern.svg")
 
 # Paleta de fondo/ambiente por mina (Fase 4 — sistema de minas múltiples).
 # El arte de los personajes (Minero/Ascensorista/Recolector) es el mismo en
@@ -1897,6 +1905,28 @@ func _build_floors_section() -> ScrollContainer:
 	cage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	elevator_sprite.add_child(cage)
 
+	# Farol colgado adentro de la jaula — arte nuevo (plan de 100+ mejoras,
+	# categoría D), hijo de `cage` para colgar siempre del mismo punto del
+	# techo sin importar cómo se mueva el Ascensorista. Pulso de brillo
+	# infinito de verdad: `cage` es parte de `elevator_sprite`, que es
+	# persistente (nunca se libera durante una partida), a diferencia de los
+	# nodos reconstruibles de floors_container (ver fx_tw/claim_tw y
+	# BITACORA parte 78 para el motivo de por qué esos SÍ necesitan
+	# set_loops(500) en vez de infinito).
+	var lantern := TextureRect.new()
+	lantern.texture = TEX_CAGE_LANTERN
+	lantern.custom_minimum_size = Vector2(16, 22)
+	lantern.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lantern.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lantern.position = Vector2(29, 9)
+	lantern.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cage.add_child(lantern)
+	var lantern_tw := create_tween()
+	lantern_tw.set_loops()
+	lantern_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	lantern_tw.tween_property(lantern, "modulate", Color(1.3, 1.1, 0.75), 0.9)
+	lantern_tw.tween_property(lantern, "modulate", Color(1.0, 1.0, 1.0), 0.9)
+
 	return scroll
 
 
@@ -2594,6 +2624,18 @@ func _build_floor_row(i: int) -> Control:
 		fx_tw.tween_property(fx, "modulate:a", randf_range(0.6, 0.78), randf_range(1.1, 1.9))
 		fx_tw.tween_property(fx, "modulate:a", randf_range(0.92, 1.0), randf_range(1.1, 1.9))
 
+	# Grietas/vetas de roca — arte nuevo compartido entre los 26 temas de
+	# mina (ver TEX_FLOOR_CRACKS), por encima del fondo/brillo pero por
+	# debajo de la viñeta y los Mineros, para que se note la roca real del
+	# piso sin tener que editar cada floor_empty.svg por separado.
+	var cracks := TextureRect.new()
+	cracks.texture = TEX_FLOOR_CRACKS
+	cracks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cracks.stretch_mode = TextureRect.STRETCH_SCALE
+	cracks.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cracks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(cracks)
+
 	# Viñeta de profundidad (más oscuro arriba/abajo, claro al medio) — a
 	# pedido del usuario, comparando con la captura de referencia: da
 	# sensación de túnel/pozo real en vez de una franja plana, sin tocar
@@ -2681,6 +2723,26 @@ func _build_floor_row(i: int) -> Control:
 	crate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crate_icon.position = Vector2(32, ROW_HEIGHT - 32.0)
 	row.add_child(crate_icon)
+
+	# Vagoneta de mineral decorativa — arte nuevo (plan de 100+ mejoras,
+	# categoría C), solo en pisos automatizados de Nivel alto (mismo umbral
+	# que el primer salto de GameManager.floor_miner_count): a esa altura ya
+	# no alcanza con un solo envase, así que se "nota" con una vagoneta
+	# propia arriba a la derecha (lejos del cartel de piso y del botón de
+	# Nivel, los otros 2 elementos fijos de esa esquina).
+	if is_automated and int(f.get("level", 1)) >= 10:
+		var cart := TextureRect.new()
+		cart.texture = TEX_ORE_CART
+		cart.custom_minimum_size = Vector2(42, 31)
+		cart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		cart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cart.anchor_left = 1.0
+		cart.anchor_right = 1.0
+		cart.offset_left = -50.0
+		cart.offset_right = -8.0
+		cart.offset_top = 8.0
+		cart.offset_bottom = 39.0
+		row.add_child(cart)
 
 	if is_automated:
 		# Un piso automatizado ya no muestra texto ni el botón "Cambiar
