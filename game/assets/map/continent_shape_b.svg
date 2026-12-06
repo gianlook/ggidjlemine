@@ -1,3 +1,22 @@
 <svg viewBox="0 0 520 600" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="islandClipB">
+      <path d="M 502.4 300.0 C 506.0 351.9 485.2 420.8 457.1 464.7 C 429.1 508.6 377.4 554.6 334.4 563.3 C 291.3 571.9 241.5 535.1 198.8 516.6 C 156.1 498.0 103.9 488.1 78.1 452.0 C 52.3 415.9 43.6 350.3 44.0 300.0 C 44.5 249.7 55.1 186.8 80.7 150.2 C 106.4 113.7 157.7 92.9 198.0 80.7 C 238.4 68.6 283.4 65.1 323.0 77.2 C 362.6 89.3 405.7 116.1 435.6 153.3 C 465.5 190.4 498.8 248.1 502.4 300.0 Z"/>
+    </clipPath>
+  </defs>
   <path d="M 502.4 300.0 C 506.0 351.9 485.2 420.8 457.1 464.7 C 429.1 508.6 377.4 554.6 334.4 563.3 C 291.3 571.9 241.5 535.1 198.8 516.6 C 156.1 498.0 103.9 488.1 78.1 452.0 C 52.3 415.9 43.6 350.3 44.0 300.0 C 44.5 249.7 55.1 186.8 80.7 150.2 C 106.4 113.7 157.7 92.9 198.0 80.7 C 238.4 68.6 283.4 65.1 323.0 77.2 C 362.6 89.3 405.7 116.1 435.6 153.3 C 465.5 190.4 498.8 248.1 502.4 300.0 Z" fill="#ffffff"/>
+  <!-- Textura de terreno (montañas/vegetación) — plan de 100+ mejoras,
+       categoría C (con arte nuevo). Ver continent_shape_a.svg para la
+       explicación del clip-path. -->
+  <g clip-path="url(#islandClipB)" opacity="0.8">
+    <ellipse cx="220" cy="170" rx="50" ry="38" fill="#000000" opacity="0.13"/>
+    <ellipse cx="300" cy="140" rx="45" ry="32" fill="#000000" opacity="0.1"/>
+    <ellipse cx="370" cy="220" rx="55" ry="42" fill="#000000" opacity="0.15"/>
+    <ellipse cx="170" cy="300" rx="48" ry="62" fill="#000000" opacity="0.12"/>
+    <ellipse cx="290" cy="410" rx="65" ry="48" fill="#000000" opacity="0.1"/>
+    <ellipse cx="370" cy="400" rx="42" ry="34" fill="#000000" opacity="0.14"/>
+    <ellipse cx="230" cy="460" rx="38" ry="26" fill="#000000" opacity="0.1"/>
+    <path d="M190 210 L215 170 L235 215 Z" fill="#000000" opacity="0.17"/>
+    <path d="M310 190 L335 150 L355 195 Z" fill="#000000" opacity="0.16"/>
+  </g>
 </svg>

@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 85) — Plan de 100+ mejoras visuales, tanda 10: óxido en la jaula + relieve de terreno en las islas del mapa
+
+**Qué se hizo:**
+- **Óxido/desgaste en la jaula del Ascensorista** (`elevator_cage.svg`, editado): chorreados y manchas de óxido bajando de los rieles horizontales, más un par de rasguños en los montantes laterales.
+- **Relieve de terreno (montañas/vegetación) en las islas del mapa de continentes** (`continent_shape_a.svg`/`continent_shape_b.svg`, editados): manchas oscuras de baja opacidad que simulan sombras de relieve. Como estas siluetas se pintan con `modulate` (tinte) distinto por continente/tema en `Main.gd`, las manchas son recortadas EXACTO al contorno real de la isla con `clip-path` (probado antes en un SVG descartable para confirmar que Godot 4.2.2 lo soporta), así ninguna mancha se escapa del borde sea cual sea el tamaño/zoom con que se dibuje la isla (mapa general y vista de detalle usan la misma textura).
+
+**Archivos afectados:**
+- `game/assets/characters/elevator_cage.svg` (editado).
+- `game/assets/map/continent_shape_a.svg` (editado).
+- `game/assets/map/continent_shape_b.svg` (editado).
+
+**Cómo verificar:**
+1. En Piso 0, la jaula del Ascensorista muestra manchas/chorreados de óxido en los montantes.
+2. En el Mapa de Continentes, cada isla (desbloqueada o bloqueada) muestra manchas oscuras de relieve dentro de su silueta, sin salirse del borde.
+3. Verificado con Godot + Xvfb (capturas de pantalla con zoom), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan más ítems del plan que requieren arte nuevo (fondos con parallax) — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 84) — Plan de 100+ mejoras visuales, tanda 9: más detalle en el almacén + valla de superficie
 
 **Qué se hizo:**

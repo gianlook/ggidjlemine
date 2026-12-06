@@ -17,4 +17,15 @@
   <path d="M0 75 L8 66" stroke="#14110d" stroke-width="2" opacity="0.7"/>
   <path d="M74 75 L66 66" stroke="#14110d" stroke-width="2" opacity="0.7"/>
   <circle cx="37" cy="6" r="5" fill="none" stroke="#14110d" stroke-width="2.5"/>
+  <!-- Óxido/desgaste — plan de 100+ mejoras, categoría C (con arte nuevo):
+       manchas y chorreados de óxido bajando de los rieles horizontales,
+       más un par de rasguños en los montantes laterales. -->
+  <path d="M4 11 C3 20, 6 26, 4 34" fill="none" stroke="#8a4a24" stroke-width="2" opacity="0.45"/>
+  <path d="M70 11 C71 18, 68 24, 70 30" fill="none" stroke="#8a4a24" stroke-width="2" opacity="0.4"/>
+  <path d="M6 75 C5 68, 7 63, 5 56" fill="none" stroke="#8a4a24" stroke-width="2" opacity="0.4"/>
+  <ellipse cx="4" cy="12" rx="3.5" ry="2" fill="#7a4420" opacity="0.5"/>
+  <ellipse cx="70" cy="12" rx="3" ry="1.8" fill="#7a4420" opacity="0.45"/>
+  <ellipse cx="5" cy="75" rx="3" ry="1.8" fill="#7a4420" opacity="0.45"/>
+  <path d="M2 30 L6 34" stroke="#1c1712" stroke-width="1" opacity="0.6"/>
+  <path d="M68 48 L72 51" stroke="#1c1712" stroke-width="1" opacity="0.5"/>
 </svg>
