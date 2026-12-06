@@ -39,6 +39,26 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 93) — Tutorial de bienvenida (segunda parte del pedido grande)
+
+**Qué se hizo:**
+El usuario notó que un jugador nuevo no entiende bien por dónde empezar (nada está automatizado al principio, no hay ningún cartel que diga qué tocar). Se agregó un popup de bienvenida, solo texto (como pidió el usuario), que aparece UNA sola vez por partida justo después de cerrar la pantalla de inicio ("Jugar"), explicando en 3 pasos: tocar "Trabajar" en el Piso 1 (o directamente al Minero) para arrancar; que hay que seguir tocando a mano hasta conseguir el primer potenciador (ahí ese piso se automatiza solo); y que con el Dinero ganado se puede subir el Nivel de los pisos y del Ascensorista/Recolector (enlaza con la parte 92) para producir más rápido.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`tutorial_seen: bool` nuevo, guardado/cargado; `mark_tutorial_seen()` nuevo. Si una partida vieja no tiene este campo guardado, se infiere "ya visto" si esa partida ya tiene plata ganada, para no mostrárselo a alguien que ya venía jugando).
+- `game/scripts/Main.gd` (`_maybe_show_tutorial()`/`_fill_tutorial_popup()`/`_build_tutorial_step()` nuevos; se llama justo después de que se cierra la pantalla de inicio).
+
+**Cómo verificar:**
+1. Con una partida nueva (sin guardado previo), al tocar "Jugar" en la pantalla de inicio aparece el popup "¡Bienvenido a la mina!" con los 3 pasos.
+2. Al tocar "¡Entendido!", se cierra y no vuelve a aparecer (ni recargando la página).
+3. Verificado con Godot + Xvfb (borrando el guardado antes para simular una partida nueva), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 3 partes del pedido grande: (2) skins de pago, (4) selector de idioma, (5) sonido de picar del Minero.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 92) — Nivel 1-1000 para Ascensorista y Recolector (primera parte de un pedido grande)
 
 **Qué se hizo:**

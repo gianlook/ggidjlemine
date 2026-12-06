@@ -680,7 +680,60 @@ func _show_splash_screen() -> void:
 		tween.tween_property(splash, "scale", Vector2(1.08, 1.08), 0.35)
 		await tween.finished
 		splash.queue_free()
+		_maybe_show_tutorial()
 	)
+
+
+# Tutorial de bienvenida (texto) — a pedido del usuario: un jugador nuevo no
+# entendía bien por dónde empezar (nada está automatizado todavía, no hay
+# ningún cartel que diga qué tocar). Se muestra UNA sola vez por partida
+# (ver GameManager.tutorial_seen/mark_tutorial_seen), justo después de la
+# pantalla de inicio.
+func _maybe_show_tutorial() -> void:
+	if GameManager.tutorial_seen:
+		return
+	_open_popup("¡Bienvenido a la mina!", func(container):
+		_fill_tutorial_popup(container)
+	, Color(0.25, 0.5, 0.8))
+
+
+func _fill_tutorial_popup(container: VBoxContainer) -> void:
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = "Tu mina todavía no produce sola — así la ponés a andar:"
+	container.add_child(intro)
+	container.add_child(HSeparator.new())
+	container.add_child(_build_tutorial_step(ICON_PICKAXE, "Tocá \"Trabajar\" en el Piso 1 (más abajo, en la lista) para que el Minero empiece a picar — también podés tocar directamente al personaje."))
+	container.add_child(_build_tutorial_step(ICON_GIFT, "Mientras ese piso no tenga un potenciador instalado, vas a tener que ir tocando cada tanto para que no pare. Al juntar suficientes toques vas a poder \"Obtener potenciador\" — desde ahí ese piso trabaja solo, para siempre."))
+	container.add_child(_build_tutorial_step(ICON_SPARKLE, "Con el Dinero que ganes, subí el Nivel de cada piso (y el del Ascensorista/Recolector, tocando sus íconos arriba) para producir más rápido y en mayor cantidad."))
+	var ok_btn := Button.new()
+	ok_btn.text = "¡Entendido!"
+	ok_btn.custom_minimum_size = Vector2(0, 48)
+	ok_btn.pressed.connect(func():
+		GameManager.mark_tutorial_seen()
+		_close_popup()
+	)
+	container.add_child(ok_btn)
+
+
+# Una fila ícono + texto del tutorial de arriba — mismo tipo de fila chica
+# que ya se usa en otros popups (ícono a la izquierda, texto con autowrap a
+# la derecha), hecha función aparte para no repetir el HBox 3 veces.
+func _build_tutorial_step(icon: Texture2D, text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var icon_rect := TextureRect.new()
+	icon_rect.texture = icon
+	icon_rect.custom_minimum_size = Vector2(28, 28)
+	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	row.add_child(icon_rect)
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lbl)
+	return row
 
 
 func _process(delta: float) -> void:

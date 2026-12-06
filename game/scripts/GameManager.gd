@@ -410,6 +410,13 @@ var daily_chest_last_claim: float = 0.0
 var wheel_last_free_spin: float = 0.0
 var wheel_last_ad_spin: float = 0.0
 
+# Tutorial de bienvenida (texto, ver Main.gd _maybe_show_tutorial) — a pedido
+# del usuario: un jugador nuevo no entendía bien por dónde empezar (no hay
+# potenciador instalado todavía, hay que tocar "Trabajar"/al Minero a mano).
+# Se muestra UNA sola vez por partida; esta bandera queda guardada para que
+# no vuelva a aparecer en partidas ya empezadas ni en la próxima sesión.
+var tutorial_seen: bool = false
+
 # Compra única real ("quitar anuncios", $20 USD) — el cobro real todavía no
 # se puede procesar (falta el export a Android + la cuenta de Google Play
 # con Billing configurado), así que por ahora esto queda "cableado" pero
@@ -1500,6 +1507,11 @@ func debug_reset_premium() -> void:
 	emit_signal("state_changed")
 
 
+func mark_tutorial_seen() -> void:
+	tutorial_seen = true
+	save_game()
+
+
 # Botón "Restablecer partida" del popup de Ajustes — vuelve todo el progreso
 # de juego a cero (dinero, cristales, minas, pisos, roles, inventario, skins)
 # y borra el archivo de guardado. Las compras (ads_removed/premium_active) NO
@@ -1792,6 +1804,7 @@ func save_game() -> void:
 		"inventory": inventory,
 		"active_buffs": active_buffs,
 		"ads_removed": ads_removed,
+		"tutorial_seen": tutorial_seen,
 		"premium_active": premium_active,
 		"sfx_muted": sfx_muted,
 		"music_muted": music_muted,
@@ -1835,6 +1848,10 @@ func load_game() -> void:
 	crystals = parsed.get("crystals", 0.0)
 	inventory = parsed.get("inventory", [])
 	ads_removed = parsed.get("ads_removed", false)
+	# Si el campo no existía todavía en el guardado (partida de antes de que
+	# se agregara el tutorial), no hay que mostrárselo a alguien que ya venía
+	# jugando — se infiere "ya visto" si hay plata ganada en total.
+	tutorial_seen = parsed.get("tutorial_seen", parsed.get("total_money_earned", 0.0) > 0.0)
 	premium_active = parsed.get("premium_active", false)
 	sfx_muted = parsed.get("sfx_muted", false)
 	music_muted = parsed.get("music_muted", false)
