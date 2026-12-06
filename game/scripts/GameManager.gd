@@ -809,6 +809,68 @@ func level_up_floor(index: int) -> bool:
 	return true
 
 
+# Costo total de comprar `count` niveles SEGUIDOS a partir del nivel actual
+# del piso (para el selector x1/x10/x50/Max del popup de Nivel) — suma de la
+# serie geométrica de floor_level_up_cost (razón FLOOR_LEVEL_COST_GROWTH),
+# en vez de sumar un bucle de `count` potencias cada vez que se pinta el
+# popup (con Max pudiendo ser miles de niveles de golpe).
+func floor_bulk_level_cost(index: int, count: int) -> float:
+	if count <= 0:
+		return 0.0
+	var first_cost := floor_level_up_cost(index)
+	if is_equal_approx(FLOOR_LEVEL_COST_GROWTH, 1.0):
+		return first_cost * count
+	return first_cost * (pow(FLOOR_LEVEL_COST_GROWTH, count) - 1.0) / (FLOOR_LEVEL_COST_GROWTH - 1.0)
+
+
+# Cuántos niveles seguidos alcanza a comprar con `budget` (el Dinero actual
+# si no se pasa nada) — usado tanto por "Max" como para saber cuántos entran
+# con el Dinero de ahora al elegir x10/x50 (si no alcanzan los `count`
+# pedidos, se compran los que sí entran, ver level_up_floor_multi).
+func floor_max_affordable_levels(index: int, budget: float = -1.0) -> int:
+	if index < 0 or index >= floors.size():
+		return 0
+	var f: Dictionary = floors[index]
+	if not f["unlocked"]:
+		return 0
+	var cash: float = budget if budget >= 0.0 else money
+	var first_cost := floor_level_up_cost(index)
+	if first_cost <= 0.0 or cash < first_cost:
+		return 0
+	# Despeja "n" de cash >= first_cost * (growth^n - 1) / (growth - 1) con
+	# logaritmos (en vez de ir sumando de a uno, que con saldos enormes podría
+	# ser un bucle larguísimo) y después ajusta +-1 por el redondeo de floats.
+	var ratio: float = cash * (FLOOR_LEVEL_COST_GROWTH - 1.0) / first_cost + 1.0
+	var n := int(floor(log(ratio) / log(FLOOR_LEVEL_COST_GROWTH)))
+	n = max(n, 1)
+	while n > 0 and floor_bulk_level_cost(index, n) > cash:
+		n -= 1
+	while floor_bulk_level_cost(index, n + 1) <= cash:
+		n += 1
+	return n
+
+
+# Sube de nivel varias veces de una — si el Dinero no alcanza para los
+# `count` pedidos, compra los que sí entran (igual que "Max"). Devuelve
+# cuántos niveles se compraron de verdad (0 si no alcanzó ni para uno).
+func level_up_floor_multi(index: int, count: int) -> int:
+	if index < 0 or index >= floors.size() or count <= 0:
+		return 0
+	var f: Dictionary = floors[index]
+	if not f["unlocked"]:
+		return 0
+	var actual: int = min(count, floor_max_affordable_levels(index))
+	if actual <= 0:
+		return 0
+	money -= floor_bulk_level_cost(index, actual)
+	f["level"] = int(f.get("level", 1)) + actual
+	max_floor_level_ever = max(max_floor_level_ever, int(f["level"]))
+	_register_daily_mission_progress("level_ups", actual)
+	_check_achievements()
+	emit_signal("state_changed")
+	return actual
+
+
 # Cuántos Mineros trabajando a la vez le corresponden a un piso, según su
 # Nivel — a pedido del usuario: arranca con 1 solo, y se van sumando más a
 # medida que el piso sube de Nivel, hasta un máximo de 6 en nivel 200 (no hay

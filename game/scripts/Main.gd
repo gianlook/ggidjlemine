@@ -24,6 +24,12 @@ const TEX_SPLASH := preload("res://assets/mine/splash_art.svg")
 # sprite (no un nodo hermano aparte) para que siga el Tween de posición de su
 # padre automáticamente, sin tener que animarla por separado.
 const TEX_GROUND_SHADOW := preload("res://assets/characters/ground_shadow.svg")
+# Saco de mineral al hombro del Minero — a pedido del usuario, para que se
+# note cuándo ya recolectó material y lo está llevando de vuelta (no solo
+# picando). Se agrega como hijo del propio sprite del Minero (ver
+# _build_floor_row) y su visibilidad se alterna en _update_miner_bob, igual
+# que el resto de ese ciclo de animación.
+const TEX_ORE_SACK := preload("res://assets/characters/ore_sack.svg")
 
 # Paleta de fondo/ambiente por mina (Fase 4 — sistema de minas múltiples).
 # El arte de los personajes (Minero/Ascensorista/Recolector) es el mismo en
@@ -419,6 +425,12 @@ var popup_panel: PanelContainer
 var popup_base_panel_sb: StyleBoxFlat
 var popup_content: VBoxContainer
 var _current_popup_open: Callable = Callable()
+# Selector de cantidad (x1/x10/x50/Max) del popup de Nivel de piso — a pedido
+# del usuario, comparando con una captura de referencia de otro juego idle
+# (Elevator Level, con ese mismo selector). -1 significa "Max". Es un solo
+# valor compartido entre pisos (no por piso) porque el popup se cierra al
+# cambiar de piso, así que no hace falta más que esto.
+var _floor_level_buy_qty: int = 1
 
 # Capa para los números "+N" flotantes al tocar (ver _build_fx_layer()).
 var fx_layer: Control
@@ -629,6 +641,14 @@ func _update_miner_bob() -> void:
 			sprite.position.x = entry["base_x"] + offset
 			sprite.position.y = entry["base_y"] + bob
 			sprite.flip_h = flip
+			# El saco se muestra mientras "flip" es true — son justo las 2 fases
+			# en las que el Minero ya picó y está volviendo con material
+			# (caminando de vuelta + depositando, ver el bloque de arriba); se
+			# oculta de nuevo en la fase final (volviendo a picar, con las
+			# manos vacías).
+			var sack: TextureRect = entry.get("sack")
+			if is_instance_valid(sack):
+				sack.visible = flip
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -2134,10 +2154,19 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inner.add_child(label)
 
+	# El costo de desbloquear tiene que leerse siempre — a pedido del usuario
+	# ("para abrir los demás pisos debe estar visible la cantidad de dinero
+	# que necesitamos"). Antes `clip_text = true` hacía que Godot calculara el
+	# ancho mínimo del botón CASI EN CERO (ignora el texto al medir), así que
+	# con la fila ya compacta (ROW_HEIGHT_LOCKED, parte 70) el botón terminaba
+	# dibujado como una placa vacía sin ningún número — sin `clip_text` el
+	# botón vuelve a pedir el ancho real de su texto, que entra sobrado en el
+	# espacio horizontal de la fila (lo que faltaba era alto, no ancho).
 	var unlock_btn := Button.new()
-	unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier())
-	unlock_btn.clip_text = true
-	unlock_btn.disabled = GameManager.money < f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
+	var unlock_cost: float = f["unlock_cost"] * GameManager.floor_unlock_discount_multiplier()
+	unlock_btn.text = "Desbloquear (%s)" % GameManager.format_number(unlock_cost)
+	unlock_btn.add_theme_font_size_override("font_size", 12)
+	unlock_btn.disabled = GameManager.money < unlock_cost
 	var idx := i
 	unlock_btn.pressed.connect(func():
 		if GameManager.unlock_floor(idx):
@@ -2222,7 +2251,19 @@ func _build_floor_row(i: int) -> Control:
 		row.add_child(slot_sprite)
 		_add_ground_shadow(slot_sprite, 0.75)
 		if is_automated:
-			_active_miner_sprites.append({"sprite": slot_sprite, "base_x": slot_x, "base_y": slot_sprite.position.y})
+			# Saco al hombro, oculto por defecto — _update_miner_bob lo muestra
+			# solo mientras el Minero está "flip_h" (volviendo con material /
+			# depositando), ver ese mismo método para la lógica completa del
+			# ciclo. Hijo del sprite para no necesitar posición/flip propios.
+			var sack := TextureRect.new()
+			sack.texture = TEX_ORE_SACK
+			sack.custom_minimum_size = Vector2(22, 22)
+			sack.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			sack.position = Vector2(MINER_SPRITE_SIZE.x * 0.52, -6)
+			sack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sack.visible = false
+			slot_sprite.add_child(sack)
+			_active_miner_sprites.append({"sprite": slot_sprite, "base_x": slot_x, "base_y": slot_sprite.position.y, "sack": sack})
 		else:
 			manual_miner_sprite = slot_sprite
 
@@ -2882,52 +2923,216 @@ func _open_floor_popup(floor_index: int) -> void:
 # Nivel de piso (infinito, aparte de los potenciadores) — ver GameManager
 # floor_effective_production()/floor_level_up_cost()/level_up_floor().
 func _open_floor_level_popup(floor_index: int) -> void:
-	_open_popup("Piso %d — Nivel" % (floor_index + 1), func(container):
+	var level: int = int(GameManager.floors[floor_index].get("level", 1))
+	_floor_level_buy_qty = 1
+	_open_popup("Piso %d — Nivel %d" % [floor_index + 1, level], func(container):
 		_fill_floor_level_popup(container, floor_index)
 	)
 
 
+# Rediseñado a pedido del usuario, comparando con una captura de referencia
+# de otro juego idle (popup "Elevator Level N"): retrato + flecha verde con
+# el total de niveles a comprar + barra de progreso hacia el próximo
+# aumento de Mineros, una lista de estadísticas (producción, Mineros) con su
+# delta en verde, y un selector de cantidad (x1/x10/x50/Max) + costo total +
+# botón grande "Subir" abajo — en vez de las 2 líneas de texto + 1 botón de
+# antes.
 func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void:
 	var f: Dictionary = GameManager.floors[floor_index]
 	var level: int = int(f.get("level", 1))
 
-	var intro := Label.new()
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-	intro.text = "Subir de nivel un piso cuesta Dinero y sube su producción para siempre — no tiene techo, siempre hay un nivel más."
-	container.add_child(intro)
+	# Cantidad a comprar según el selector (ver _build_floor_qty_selector_row) —
+	# "Max" (-1) se resuelve acá mismo a cuántos niveles alcanzan con el
+	# Dinero actual; si no alcanza ni para 1 (de cualquier modo, incluido
+	# Max), se deja en 1 para poder seguir mostrando su costo/falta de plata.
+	var qty: int = _floor_level_buy_qty
+	if qty < 0:
+		qty = max(1, GameManager.floor_max_affordable_levels(floor_index))
+	var cost: float = GameManager.floor_bulk_level_cost(floor_index, qty)
+	var can_afford: bool = GameManager.money >= cost
+
+	var next_level: int = level + qty
+	var current_production: float = GameManager.floor_effective_production(f)
+	var next_production: float = f["production"] * pow(GameManager.FLOOR_LEVEL_PRODUCTION_GROWTH, next_level - 1)
+	var current_miners: int = GameManager.floor_miner_count(level)
+	var next_miners: int = GameManager.floor_miner_count(next_level)
+
+	# ---------- Encabezado: retrato + flecha "+N" + barra hacia el próximo
+	# aumento de Mineros ----------
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	container.add_child(header)
+
+	var portrait := TextureRect.new()
+	portrait.texture = TEX_MINERO
+	portrait.custom_minimum_size = Vector2(56, 62)
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header.add_child(portrait)
+
+	var arrow_box := VBoxContainer.new()
+	arrow_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	arrow_box.add_theme_constant_override("separation", 0)
+	var arrow_icon := TextureRect.new()
+	arrow_icon.texture = ICON_ARROW_UP
+	arrow_icon.custom_minimum_size = Vector2(34, 34)
+	arrow_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	arrow_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	arrow_icon.modulate = Color(0.4, 0.85, 0.35)
+	arrow_box.add_child(arrow_icon)
+	var arrow_lbl := Label.new()
+	arrow_lbl.text = "+%d" % qty
+	arrow_lbl.add_theme_font_size_override("font_size", 14)
+	arrow_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 0.35))
+	arrow_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	arrow_box.add_child(arrow_lbl)
+	header.add_child(arrow_box)
+
+	var progress_box := VBoxContainer.new()
+	progress_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress_box.add_theme_constant_override("separation", 4)
+	header.add_child(progress_box)
+
+	var milestone_prev := 1
+	var milestone_next := -1
+	for m in FLOOR_LEVEL_MILESTONES:
+		if m <= level:
+			milestone_prev = m
+		elif milestone_next < 0:
+			milestone_next = m
+	var hint_lbl := Label.new()
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	if milestone_next < 0:
+		hint_lbl.text = "Mineros al máximo (%d)" % current_miners
+		progress_box.add_child(hint_lbl)
+		progress_box.add_child(_build_progress_bar(1.0, Color(0.4, 0.85, 0.35)))
+	else:
+		hint_lbl.text = "Próximo aumento de Mineros en el nivel %d" % milestone_next
+		progress_box.add_child(hint_lbl)
+		var span: float = float(milestone_next - milestone_prev)
+		var into: float = float(min(level, milestone_next) - milestone_prev)
+		progress_box.add_child(_build_progress_bar(into / span if span > 0.0 else 1.0, Color(0.4, 0.85, 0.35)))
+
 	container.add_child(HSeparator.new())
 
-	var now_lbl := Label.new()
-	now_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	now_lbl.text = "Nivel %d — produce %s/seg ahora mismo." % [level, GameManager.format_number(GameManager.floor_effective_production(f))]
-	container.add_child(now_lbl)
-
-	var cost := GameManager.floor_level_up_cost(floor_index)
-	var next_production: float = f["production"] * pow(GameManager.FLOOR_LEVEL_PRODUCTION_GROWTH, level)
-	var next_lbl := Label.new()
-	next_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	next_lbl.text = "Nivel %d — produciría %s/seg." % [level + 1, GameManager.format_number(next_production)]
-	container.add_child(next_lbl)
+	# ---------- Estadísticas: valor actual + delta en verde ----------
+	container.add_child(_build_floor_level_stat_row(ICON_SPARKLE, "Producción", "%s/seg" % GameManager.format_number(current_production), "+%s/seg" % GameManager.format_number(next_production - current_production)))
+	if next_miners > current_miners:
+		container.add_child(_build_floor_level_stat_row(ICON_PICKAXE, "Mineros picando", "%d" % current_miners, "+%d" % (next_miners - current_miners)))
+	else:
+		container.add_child(_build_floor_level_stat_row(ICON_PICKAXE, "Mineros picando", "%d" % current_miners, ""))
 
 	container.add_child(HSeparator.new())
+
+	# ---------- Selector de cantidad + costo + botón "Subir" ----------
+	container.add_child(_build_floor_qty_selector_row(floor_index))
 
 	var up_btn := Button.new()
-	up_btn.icon = ICON_SPARKLE
-	if GameManager.money < cost:
-		up_btn.text = "Te faltan %s" % GameManager.format_number(cost - GameManager.money)
-		up_btn.disabled = true
+	up_btn.custom_minimum_size = Vector2(0, 52)
+	var up_sb := StyleBoxFlat.new()
+	up_sb.corner_radius_top_left = 12
+	up_sb.corner_radius_top_right = 12
+	up_sb.corner_radius_bottom_left = 12
+	up_sb.corner_radius_bottom_right = 12
+	up_sb.border_width_bottom = 4
+	if can_afford:
+		up_sb.bg_color = Color(0.286, 0.608, 0.286)
+		up_sb.border_color = Color(0.184, 0.408, 0.184)
 	else:
-		up_btn.text = "Subir a nivel %d (%s)" % [level + 1, GameManager.format_number(cost)]
+		up_sb.bg_color = Color(0.3, 0.27, 0.22)
+		up_sb.border_color = Color(0.2, 0.18, 0.15)
+	up_btn.add_theme_stylebox_override("normal", up_sb)
+	up_btn.add_theme_stylebox_override("hover", up_sb)
+	up_btn.add_theme_stylebox_override("pressed", up_sb)
+	up_btn.add_theme_stylebox_override("focus", up_sb)
+	up_btn.add_theme_font_size_override("font_size", 16)
+	up_btn.icon = ICON_SPARKLE
+	if can_afford:
+		up_btn.text = "Subir x%d — %s" % [qty, GameManager.format_number(cost)]
 		var idx := floor_index
+		var qty_to_buy := qty
 		up_btn.pressed.connect(func():
-			if GameManager.level_up_floor(idx):
+			var old_level: int = int(GameManager.floors[idx].get("level", 1))
+			var bought := GameManager.level_up_floor_multi(idx, qty_to_buy)
+			if bought > 0:
 				SoundManager.play_sfx("level_up")
-				var new_level: int = int(GameManager.floors[idx].get("level", 1))
-				if FLOOR_LEVEL_MILESTONES.has(new_level) and is_instance_valid(popup_panel):
+				var new_level: int = old_level + bought
+				var hit_milestone := false
+				for m in FLOOR_LEVEL_MILESTONES:
+					if m > old_level and m <= new_level:
+						hit_milestone = true
+						break
+				if hit_milestone and is_instance_valid(popup_panel):
 					_spawn_confetti(popup_panel.global_position + popup_panel.size / 2.0)
 			_refresh_open_popup()
 		)
+	else:
+		up_btn.text = "Te faltan %s" % GameManager.format_number(cost - GameManager.money)
+		up_btn.disabled = true
 	container.add_child(up_btn)
+
+
+# Una fila de estadística del popup de Nivel: ícono + etiqueta a la
+# izquierda, valor actual + delta en verde a la derecha (delta vacío si
+# comprar `qty` no cambia ese valor, p. ej. los Mineros entre dos hitos).
+func _build_floor_level_stat_row(icon: Texture2D, label_text: String, value_text: String, delta_text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+
+	var icon_rect := TextureRect.new()
+	icon_rect.texture = icon
+	icon_rect.custom_minimum_size = Vector2(20, 20)
+	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	row.add_child(icon_rect)
+
+	var label := Label.new()
+	label.text = label_text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+
+	var value_lbl := Label.new()
+	value_lbl.text = value_text
+	row.add_child(value_lbl)
+
+	if not delta_text.is_empty():
+		var delta_lbl := Label.new()
+		delta_lbl.text = delta_text
+		delta_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 0.35))
+		row.add_child(delta_lbl)
+
+	return row
+
+
+# Selector x1/x10/x50/Max — el botón de la cantidad elegida queda resaltado.
+# Tocar uno solo vuelve a pintar el popup (_refresh_open_popup), no compra
+# nada todavía (eso lo hace el botón "Subir" de más abajo, con esa cantidad).
+func _build_floor_qty_selector_row(floor_index: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var options := [[1, "x1"], [10, "x10"], [50, "x50"], [-1, "Max"]]
+	for opt in options:
+		var qty_value: int = opt[0]
+		var btn := Button.new()
+		btn.text = opt[1]
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var selected: bool = qty_value == _floor_level_buy_qty
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.231, 0.447, 0.722) if selected else Color(0.169, 0.141, 0.114)
+		sb.corner_radius_top_left = 8
+		sb.corner_radius_top_right = 8
+		sb.corner_radius_bottom_left = 8
+		sb.corner_radius_bottom_right = 8
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", sb)
+		btn.add_theme_stylebox_override("pressed", sb)
+		btn.add_theme_stylebox_override("focus", sb)
+		btn.pressed.connect(func():
+			_floor_level_buy_qty = qty_value
+			_refresh_open_popup()
+		)
+		row.add_child(btn)
+	return row
 
 
 # Se abre con el ícono del Minero en el HUD de arriba (ver _build_top_bar).
@@ -4093,6 +4298,7 @@ func _build_overview_island_badge(c: int) -> Control:
 		lock_icon.texture = ICON_LOCK
 		lock_icon.custom_minimum_size = Vector2(18, 18)
 		lock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		lock_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		lock_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(lock_icon)

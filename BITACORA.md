@@ -15,6 +15,36 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 7 (parte 73) — Popup de Nivel rediseñado, costo de desbloqueo visible, sin check verde, saco al hombro del Minero
+
+**Qué se hizo:**
+El usuario mandó una captura de otro juego idle ("Elevator Level 70": retrato + flecha verde con el total a subir + barra hacia el próximo aumento + lista de estadísticas con delta en verde + selector de cantidad x1/x10/x50/Max + costo total + botón grande "Upgrade") y pidió que el popup de Nivel de piso quedara así. Además, de un vistazo a la mina pidió 3 ajustes más:
+
+- **Popup de Nivel de piso rediseñado** (antes 2 líneas de texto + 1 botón): retrato del Minero + flecha verde con "+N" (niveles a comprar) + barra de progreso hacia el próximo aumento de Mineros picando (los hitos de siempre: 10/25/50/100/200) + estadísticas (Producción con su delta en verde, Mineros picando con su delta) + selector de cantidad **x1/x10/x50/Max** + botón "Subir xN — costo total". Para "Max"/bulk se agregaron `floor_bulk_level_cost`/`floor_max_affordable_levels`/`level_up_floor_multi` en GameManager (suma geométrica cerrada de `floor_level_up_cost`, no un bucle de a uno — importante para que "Max" no cuelgue con saldos enormes).
+- **Costo de desbloquear un piso, visible de nuevo:** con la fila compacta de la parte 70 (`ROW_HEIGHT_LOCKED`), el botón "Desbloquear (X)" tenía `clip_text = true`, que hace que Godot calcule su ancho mínimo casi en cero (ignora el texto al medir) — el botón terminaba dibujado como una placa vacía, sin ningún número. Se sacó `clip_text` (sobraba ancho horizontal, lo que faltaba era alto) y el costo vuelve a leerse.
+- **Check verde quitado:** estaba baked DENTRO del arte `floor_auto_fx.svg` de cada piso automatizado (un círculo oscuro + círculo verde + tilde blanca en la esquina superior derecha), repetido en las 26 variantes de mina (`floor_auto_fx.svg` + una por cada tema: copper/silver/gold/diamond/esmeralda/etc.) — se quitó de las 26 con un script.
+- **Saco al hombro del Minero:** nuevo sprite `ore_sack.svg`, hijo del propio sprite del Minero automatizado, que se muestra solo durante las 2 fases del ciclo en las que "ya recolectó" (caminando de vuelta + depositando) y se oculta en las otras 2 (picando / volviendo a picar con las manos vacías) — coincide exactamente con la bandera `flip_h` que ya usaba ese ciclo, así que no hizo falta estado nuevo.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd` (`floor_bulk_level_cost`/`floor_max_affordable_levels`/`level_up_floor_multi` nuevas).
+- `game/scripts/Main.gd` (`_fill_floor_level_popup` rediseñado + helpers `_build_floor_level_stat_row`/`_build_floor_qty_selector_row`; `_build_locked_floor_row` sin `clip_text`; `_build_floor_row` con el saco nuevo; `TEX_ORE_SACK` nueva).
+- `game/assets/characters/ore_sack.svg` (nuevo).
+- `game/assets/mine/floor_auto_fx.svg` + las 25 variantes por tema (check verde quitado de las 26).
+
+**Cómo verificar:**
+1. Tocar el botón de Nivel de un piso automatizado (o "Nivel" en uno manual): se abre el popup nuevo con retrato + flecha "+N" + barra + estadísticas + selector x1/x10/x50/Max + botón "Subir".
+2. Elegir x10/x50/Max: el costo total, la producción futura y el conteo de Mineros se recalculan para esa cantidad.
+3. Un piso bloqueado muestra su costo de desbloqueo completo y legible (antes aparecía como una placa vacía).
+4. Ningún piso automatizado muestra ya el círculo con el tilde verde en la esquina.
+5. Un Minero automatizado muestra un saco marrón al hombro mientras camina de vuelta/deposita, y lo pierde al volver a picar.
+6. Verificado con Godot + Xvfb (mina con pisos bloqueados, ciclo completo del Minero, popup en x1 y x50), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El usuario además pidió "una propuesta" (no ejecución todavía) para que el riel/ascensor del Ascensorista se vea más realista — se le va a responder con opciones en el chat para que elija antes de implementar.
+
+---
+
 ## [2026-12-05] Fase 7 (parte 72) — Plan de 50+ mejoras (E): Mapa de Continentes como mapa del mundo en una sola pantalla
 
 **Qué se hizo:**
