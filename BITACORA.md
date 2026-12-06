@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 87) — Plan de 100+ mejoras visuales, tanda 12: variantes por bioma (familias de mina)
+
+**Qué se hizo:**
+El usuario pidió seguir con las "variantes por bioma" que habían quedado pendientes. Los 25 `floor_empty.svg` de `MINE_PALETTES` comparten exactamente la misma geometría (mismo montículo, mismas vetas) y solo cambian de paleta de color — rehacer cada uno a mano para que tenga una forma realmente distinta era demasiado trabajo/riesgo para una sola tanda. En cambio, se agrupó a las 25 minas en 4 FAMILIAS temáticas y se creó un overlay nuevo por familia (mismo truco ya probado de "un arte compartido para muchos fondos" que grietas/relieve de terreno):
+
+- **Metal** (cobre, plata, oro, platino, titanio, paladio, mercurio): lingotes/nódulos de metal con brillo.
+- **Gema** (esmeralda, rubí, zafiro, amatista, topacio, cuarzo, ópalo, jade, turquesa): esquirlas facetadas.
+- **Rara** (diamante, obsidiana, uranio): grietas de energía brillante + chispas.
+- **Cósmico** (meteorito, estrella, nebulosa, cometa, supernova): estrellitas/chispas de 4 puntas.
+
+Carbón queda como está (ya tiene su propio look base). El overlay se omite si hay una skin de temporada activa (halloween, etc.), que ya tiene identidad visual propia.
+
+**Archivos afectados:**
+- `game/assets/mine/biome_metal_overlay.svg` (nuevo).
+- `game/assets/mine/biome_gem_overlay.svg` (nuevo).
+- `game/assets/mine/biome_rare_overlay.svg` (nuevo).
+- `game/assets/mine/biome_cosmic_overlay.svg` (nuevo).
+- `game/scripts/Main.gd` (`TEX_BIOME_*`, `BIOME_OVERLAY_BY_FAMILY`, `BIOME_FAMILY_BY_MINE_ID` nuevos; overlay agregado en `_build_floor_row` después de las grietas de roca).
+
+**Cómo verificar:**
+1. Probado cambiando `GameManager.current_mine` a una mina de cada familia (cobre/esmeralda/diamante/meteorito) y comparando el Piso 1: cada una muestra su overlay distinto (lingotes, esquirlas, grietas de energía, estrellitas) por encima del fondo de color ya existente.
+2. Verificado con Godot + Xvfb (4 capturas de pantalla), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Si el usuario quiere más adelante, se podría ir más lejos (silueta/geometría distinta por familia en vez de solo un overlay), pero eso sí implica editar varios de los 25 fondos uno por uno.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 86) — Plan de 100+ mejoras visuales, tanda 11: segunda capa de cerros (profundidad) en Piso 0
 
 **Qué se hizo:**

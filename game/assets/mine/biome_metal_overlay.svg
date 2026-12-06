@@ -1,0 +1,19 @@
+<svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg">
+  <!-- Variante de bioma "metal" (cobre/plata/oro/platino/titanio/paladio/
+       mercurio) — plan de 100+ mejoras, categoría F (variantes por bioma).
+       Lingotes/nódulos de metal en bruto con un brillo encima, para que se
+       lea distinto de los pisos "gema"/"cósmico" sin tener que tocar los
+       7 floor_empty.svg de este grupo por separado. -->
+  <g opacity="0.85">
+    <rect x="95" y="160" width="34" height="16" rx="3" fill="#dcd6c8" opacity="0.5"/>
+    <rect x="98" y="162" width="28" height="4" rx="2" fill="#ffffff" opacity="0.55"/>
+    <rect x="345" y="155" width="30" height="15" rx="3" fill="#dcd6c8" opacity="0.45"/>
+    <rect x="348" y="157" width="24" height="4" rx="2" fill="#ffffff" opacity="0.5"/>
+    <rect x="590" y="162" width="32" height="15" rx="3" fill="#dcd6c8" opacity="0.5"/>
+    <rect x="593" y="164" width="26" height="4" rx="2" fill="#ffffff" opacity="0.55"/>
+    <rect x="255" y="40" width="26" height="13" rx="2" fill="#dcd6c8" opacity="0.4"/>
+    <rect x="257" y="42" width="21" height="3" rx="1.5" fill="#ffffff" opacity="0.5"/>
+    <rect x="495" y="35" width="28" height="13" rx="2" fill="#dcd6c8" opacity="0.4"/>
+    <rect x="497" y="37" width="23" height="3" rx="1.5" fill="#ffffff" opacity="0.5"/>
+  </g>
+</svg>

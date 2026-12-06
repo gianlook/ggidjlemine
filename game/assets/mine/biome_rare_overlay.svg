@@ -1,0 +1,19 @@
+<svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg">
+  <!-- Variante de bioma "rara" (diamante/obsidiana/uranio) — plan de 100+
+       mejoras, categoría F. Grietas de energía brillante + chispas, para
+       que se sienta distinto/especial frente a los metales y gemas. -->
+  <g opacity="0.75" fill="none" stroke-linecap="round">
+    <path d="M100 170 L112 150 L104 130 L118 112" stroke="#aef0ff" stroke-width="2" opacity="0.6"/>
+    <path d="M355 165 L368 145 L360 124 L374 104" stroke="#aef0ff" stroke-width="2" opacity="0.55"/>
+    <path d="M605 172 L618 152 L610 131 L624 112" stroke="#aef0ff" stroke-width="2" opacity="0.6"/>
+  </g>
+  <g fill="#d6faff" opacity="0.8">
+    <circle cx="112" cy="150" r="2.4"/>
+    <circle cx="104" cy="130" r="2"/>
+    <circle cx="368" cy="145" r="2.4"/>
+    <circle cx="618" cy="152" r="2.4"/>
+    <circle cx="624" cy="112" r="2"/>
+    <circle cx="280" cy="40" r="2"/>
+    <circle cx="520" cy="36" r="2"/>
+  </g>
+</svg>

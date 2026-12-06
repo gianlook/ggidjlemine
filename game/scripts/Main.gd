@@ -28,6 +28,32 @@ const TEX_ORE_CART := preload("res://assets/mine/ore_cart.svg")
 # Valla de superficie junto al camino del Recolector — plan de 100+ mejoras,
 # categoría C (con arte nuevo), ver _build_floors_section/piso0_layer.
 const TEX_SURFACE_FENCE := preload("res://assets/panels/surface_fence.svg")
+# Variantes por bioma — plan de 100+ mejoras, categoría F. Los 25
+# floor_empty.svg de MINE_PALETTES comparten la misma geometría y solo
+# cambian de paleta de color; para que se note una diferencia real entre
+# "familias" de mina (sin tener que rehacer cada uno de los 25 fondos a
+# mano) se agrega UN overlay compartido por familia, elegido según el tema
+# activo (ver BIOME_FAMILY_BY_MINE_ID/BIOME_OVERLAY_BY_FAMILY, _build_floor_row).
+const TEX_BIOME_METAL := preload("res://assets/mine/biome_metal_overlay.svg")
+const TEX_BIOME_GEM := preload("res://assets/mine/biome_gem_overlay.svg")
+const TEX_BIOME_RARE := preload("res://assets/mine/biome_rare_overlay.svg")
+const TEX_BIOME_COSMIC := preload("res://assets/mine/biome_cosmic_overlay.svg")
+const BIOME_OVERLAY_BY_FAMILY := {
+	"metal": TEX_BIOME_METAL,
+	"gema": TEX_BIOME_GEM,
+	"rara": TEX_BIOME_RARE,
+	"cosmico": TEX_BIOME_COSMIC,
+}
+const BIOME_FAMILY_BY_MINE_ID := {
+	"cobre": "metal", "plata": "metal", "oro": "metal", "platino": "metal",
+	"titanio": "metal", "paladio": "metal", "mercurio": "metal",
+	"esmeralda": "gema", "rubi": "gema", "zafiro": "gema", "amatista": "gema",
+	"topacio": "gema", "cuarzo": "gema", "opalo": "gema", "jade": "gema",
+	"turquesa": "gema",
+	"diamante": "rara", "obsidiana": "rara", "uranio": "rara",
+	"meteorito": "cosmico", "estrella": "cosmico", "nebulosa": "cosmico",
+	"cometa": "cosmico", "supernova": "cosmico",
+}
 # Sombra ovalada a los pies de Minero/Ascensorista/Recolector — a pedido del
 # usuario de que la mina se vea "más realista": sin esto los personajes
 # flotaban sobre el piso sin apoyo visual. Se agrega como hijo del propio
@@ -2653,6 +2679,21 @@ func _build_floor_row(i: int) -> Control:
 	cracks.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cracks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(cracks)
+
+	# Variante por bioma — arte nuevo compartido por FAMILIA de mina (ver
+	# BIOME_FAMILY_BY_MINE_ID), no por los 25 temas uno por uno. Se omite con
+	# una skin de temporada activa (halloween, etc.), que ya tiene su propia
+	# identidad visual completa.
+	if GameManager.active_skin == "":
+		var biome_family: String = BIOME_FAMILY_BY_MINE_ID.get(_current_mine_id(), "")
+		if BIOME_OVERLAY_BY_FAMILY.has(biome_family):
+			var biome := TextureRect.new()
+			biome.texture = BIOME_OVERLAY_BY_FAMILY[biome_family]
+			biome.set_anchors_preset(Control.PRESET_FULL_RECT)
+			biome.stretch_mode = TextureRect.STRETCH_SCALE
+			biome.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			biome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(biome)
 
 	# Viñeta de profundidad (más oscuro arriba/abajo, claro al medio) — a
 	# pedido del usuario, comparando con la captura de referencia: da

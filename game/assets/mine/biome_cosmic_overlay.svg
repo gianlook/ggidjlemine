@@ -1,0 +1,18 @@
+<svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg">
+  <!-- Variante de bioma "cósmico" (meteorito/estrella/nebulosa/cometa/
+       supernova) — plan de 100+ mejoras, categoría F. Estrellitas/chispas
+       de 4 puntas y una voluta suave, para distinguirlo de los grupos
+       metal/gema/rara. -->
+  <g fill="#ffffff" opacity="0.8">
+    <path d="M90 60 L93 68 L101 71 L93 74 L90 82 L87 74 L79 71 L87 68 Z" opacity="0.7"/>
+    <path d="M330 100 L332 106 L338 108 L332 110 L330 116 L328 110 L322 108 L328 106 Z" opacity="0.6"/>
+    <path d="M580 55 L583 63 L591 66 L583 69 L580 77 L577 69 L569 66 L577 63 Z" opacity="0.7"/>
+    <path d="M250 150 L252 155 L257 157 L252 159 L250 164 L248 159 L243 157 L248 155 Z" opacity="0.5"/>
+    <path d="M480 140 L483 148 L491 151 L483 154 L480 162 L477 154 L469 151 L477 148 Z" opacity="0.65"/>
+    <circle cx="150" cy="130" r="1.6" opacity="0.6"/>
+    <circle cx="420" cy="55" r="1.6" opacity="0.55"/>
+    <circle cx="660" cy="130" r="1.8" opacity="0.6"/>
+    <circle cx="200" cy="40" r="1.4" opacity="0.5"/>
+  </g>
+  <path d="M30 95 Q70 80 110 95 Q150 110 190 95" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.2"/>
+</svg>
