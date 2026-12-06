@@ -25,6 +25,9 @@ const TEX_FLOOR_CRACKS := preload("res://assets/mine/floor_cracks_overlay.svg")
 # Vagoneta decorativa para pisos de Nivel alto — plan de 100+ mejoras,
 # categoría C (con arte nuevo), ver _build_floor_row.
 const TEX_ORE_CART := preload("res://assets/mine/ore_cart.svg")
+# Valla de superficie junto al camino del Recolector — plan de 100+ mejoras,
+# categoría C (con arte nuevo), ver _build_floors_section/piso0_layer.
+const TEX_SURFACE_FENCE := preload("res://assets/panels/surface_fence.svg")
 # Sombra ovalada a los pies de Minero/Ascensorista/Recolector — a pedido del
 # usuario de que la mina se vea "más realista": sin esto los personajes
 # flotaban sobre el piso sin apoyo visual. Se agrega como hijo del propio
@@ -1748,6 +1751,21 @@ func _build_floors_section() -> ScrollContainer:
 	piso0_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	piso0_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	piso0_layer.add_child(piso0_bg)
+
+	# Valla de madera junto al camino del Recolector — plan de 100+ mejoras,
+	# categoría C (con arte nuevo). Corre a la altura del piso, desde el
+	# borde izquierdo hasta justo antes del almacén (que arranca ~x=316 en
+	# exterior_panel_bg.svg), sin tapar a los personajes porque se agrega
+	# ANTES que ellos en piso0_layer.
+	var surface_fence := TextureRect.new()
+	surface_fence.texture = TEX_SURFACE_FENCE
+	surface_fence.stretch_mode = TextureRect.STRETCH_SCALE
+	surface_fence.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	surface_fence.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	surface_fence.position = Vector2(0, PISO_0_HEIGHT - 44.0)
+	surface_fence.custom_minimum_size = Vector2(COLLECTOR_START_X + COLLECTOR_TRACK_WIDTH - 50.0, 28.0)
+	surface_fence.size = surface_fence.custom_minimum_size
+	piso0_layer.add_child(surface_fence)
 
 	# Luz cálida de la ventana del almacén, pulsando suave — a pedido del
 	# usuario (plan de 100+ mejoras, categoría E). Posicionada como FRACCIÓN

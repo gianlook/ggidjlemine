@@ -1,0 +1,20 @@
+<svg viewBox="0 0 320 28" xmlns="http://www.w3.org/2000/svg">
+  <!-- Valla decorativa de superficie (Piso 0) — arte nuevo, plan de 100+
+       mejoras, categoría E. Corre a lo largo de donde camina el Recolector,
+       sin llegar hasta el almacén (que queda afuera de este ancho). -->
+  <rect x="0" y="18" width="320" height="4" fill="#4a3826"/>
+  <g opacity="0.92">
+    <rect x="6" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="36" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="66" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="96" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="126" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="156" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="186" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="216" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="246" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="276" y="4" width="5" height="20" fill="#3a2e22"/>
+    <rect x="306" y="4" width="5" height="20" fill="#3a2e22"/>
+  </g>
+  <rect x="0" y="9" width="320" height="3" fill="#2b241c" opacity="0.7"/>
+</svg>

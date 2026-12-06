@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 84) — Plan de 100+ mejoras visuales, tanda 9: más detalle en el almacén + valla de superficie
+
+**Qué se hizo:**
+Siguiendo con los ítems del plan que piden arte nuevo, esta tanda se enfocó en el Piso 0 (superficie, donde están el Ascensorista y el Recolector):
+
+- **Más detalle en el almacén** (`exterior_panel_bg.svg`, editado): tablas de madera en la pared, vigas del techo asomando en el alero, marco + picaporte en la puerta, cruceta en la ventana, y un cartel de madera colgado arriba de la puerta. La puerta y la ventana se mantuvieron en las mismas coordenadas exactas del SVG original, porque el brillo cálido de la ventana (`warehouse_glow` en `Main.gd`, de una tanda anterior) está anclado a esas coordenadas y se hubiera desalineado si cambiaban.
+- **Valla de madera de superficie** (`surface_fence.svg`, nuevo): corre a la altura del piso desde el borde izquierdo hasta justo antes del almacén, siguiendo el mismo camino por el que camina el Recolector (usa las constantes `COLLECTOR_START_X`/`COLLECTOR_TRACK_WIDTH` ya existentes para quedar alineada).
+
+**Archivos afectados:**
+- `game/assets/panels/exterior_panel_bg.svg` (editado).
+- `game/assets/panels/surface_fence.svg` (nuevo).
+- `game/scripts/Main.gd` (`TEX_SURFACE_FENCE` nuevo; `surface_fence` agregado a `piso0_layer` en `_build_floors_section`, antes que los personajes para quedar detrás).
+
+**Cómo verificar:**
+1. En el Piso 0, se ve una valla de madera corriendo por el piso, desde la izquierda hasta cerca del almacén.
+2. El almacén de la derecha muestra tablas de pared, vigas de techo, marco/picaporte en la puerta y cruceta en la ventana.
+3. Verificado con Godot + Xvfb (captura de pantalla de la zona), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan más ítems del plan que requieren arte nuevo (fondos con parallax, variantes por bioma) — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 83) — Plan de 100+ mejoras visuales, tanda 8: primera tanda CON arte nuevo (grietas de roca, farol en la jaula, vagoneta)
 
 **Qué se hizo:**
