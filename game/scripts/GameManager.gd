@@ -53,6 +53,26 @@ const FLOOR_LEVEL_COST_GROWTH := 1.15      # cada nivel siguiente cuesta 15% má
 const FLOOR_LEVEL_PRODUCTION_GROWTH := 1.10 # cada nivel multiplica x1.10 la producción del piso
 const FLOOR_MAX_LEVEL := 1000
 
+# ---------- Nivel de Ascensorista/Recolector (mismo sistema que el de piso,
+# hasta el mismo tope FLOOR_MAX_LEVEL) ----------
+# A pedido del usuario: "el ascensorista no tiene niveles... así debería
+# empezar también con un nivel pequeño y subir hasta 1000, y en los niveles
+# altos que recoja más rápido y mayor cantidad". Antes su capacidad
+# (ELEVATOR_BASE_CAPACITY/COLLECTOR_BASE_CAPACITY) era un número fijo
+# ("placeholder" según su propio comentario) que no subía nunca — con hasta
+# 30 pisos sumando producción, ese número fijo terminaba siendo un cuello de
+# botella real apenas la mina avanzaba. ROLE_LEVEL_CAPACITY_GROWTH es un poco
+# más alto que FLOOR_LEVEL_PRODUCTION_GROWTH (1.10) a propósito: un solo rol
+# tiene que poder seguirle el ritmo a la SUMA de hasta 30 pisos, no a uno
+# solo, así que necesita crecer más rápido por nivel para no quedarse atrás
+# ("básate en esa proporción", como pidió el usuario). El costo usa la misma
+# curva que los pisos (FLOOR_LEVEL_COST_GROWTH), con un costo base propio
+# porque Ascensorista/Recolector no tienen "unlock_cost" (no se desbloquean,
+# ya vienen con la mina).
+const ROLE_LEVEL_COST_BASE := 40.0
+const ROLE_LEVEL_COST_GROWTH := FLOOR_LEVEL_COST_GROWTH
+const ROLE_LEVEL_CAPACITY_GROWTH := 1.13
+
 # ---------- Automatización: clics necesarios para habilitar la casilla de potenciador ----------
 # Un piso (Minero) o un rol completo (Ascensorista/Recolector) necesita este número
 # de toques manuales para que aparezca la casilla "Obtener potenciador".
@@ -349,8 +369,8 @@ var mine_states: Array = [null, null, null]
 # Ascensorista y Recolector: un solo rol cada uno (no tienen pisos propios),
 # pero una vez automatizados atienden a los pisos de la mina completa.
 var roles: Dictionary = {
-	"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
-	"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
+	"ascensorista": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
+	"recolector": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
 }
 
 # Almacén de potenciadores ganados (en pisos/roles) o comprados/conseguidos por anuncio,
@@ -674,11 +694,13 @@ func total_miner_production_per_second() -> float:
 
 
 func elevator_capacity_per_second() -> float:
-	return ELEVATOR_BASE_CAPACITY * role_installed_multiplier("ascensorista") * _speed_and_effect_multiplier("ascensorista")
+	var level: int = int(roles["ascensorista"].get("level", 1))
+	return ELEVATOR_BASE_CAPACITY * pow(ROLE_LEVEL_CAPACITY_GROWTH, level - 1) * role_installed_multiplier("ascensorista") * _speed_and_effect_multiplier("ascensorista")
 
 
 func collector_capacity_per_second() -> float:
-	return COLLECTOR_BASE_CAPACITY * role_installed_multiplier("recolector") * _speed_and_effect_multiplier("recolector")
+	var level: int = int(roles["recolector"].get("level", 1))
+	return COLLECTOR_BASE_CAPACITY * pow(ROLE_LEVEL_CAPACITY_GROWTH, level - 1) * role_installed_multiplier("recolector") * _speed_and_effect_multiplier("recolector")
 
 
 func current_multiplier() -> float:
@@ -887,6 +909,87 @@ func level_up_floor_multi(index: int, count: int) -> int:
 	money -= floor_bulk_level_cost(index, actual)
 	f["level"] = int(f.get("level", 1)) + actual
 	max_floor_level_ever = max(max_floor_level_ever, int(f["level"]))
+	_register_daily_mission_progress("level_ups", actual)
+	_check_achievements()
+	emit_signal("state_changed")
+	return actual
+
+
+# ---------- Nivel de Ascensorista/Recolector — mismas funciones que las de
+# piso de más arriba (floor_level_up_cost/level_up_floor/etc.), adaptadas a
+# `roles[role_name]` en vez de `floors[index]` (ver ROLE_LEVEL_COST_BASE más
+# arriba para el porqué de las constantes propias).
+func role_level_up_cost(role_name: String) -> float:
+	if not roles.has(role_name):
+		return 0.0
+	var level: int = int(roles[role_name].get("level", 1))
+	if level >= FLOOR_MAX_LEVEL:
+		return 0.0
+	return ROLE_LEVEL_COST_BASE * pow(ROLE_LEVEL_COST_GROWTH, level - 1)
+
+
+func role_is_level_maxed(role_name: String) -> bool:
+	if not roles.has(role_name):
+		return false
+	return int(roles[role_name].get("level", 1)) >= FLOOR_MAX_LEVEL
+
+
+func level_up_role(role_name: String) -> bool:
+	if not roles.has(role_name):
+		return false
+	var role: Dictionary = roles[role_name]
+	if int(role.get("level", 1)) >= FLOOR_MAX_LEVEL:
+		return false
+	var cost := role_level_up_cost(role_name)
+	if money < cost:
+		return false
+	money -= cost
+	role["level"] = int(role.get("level", 1)) + 1
+	_register_daily_mission_progress("level_ups")
+	_check_achievements()
+	emit_signal("state_changed")
+	return true
+
+
+func role_bulk_level_cost(role_name: String, count: int) -> float:
+	if count <= 0:
+		return 0.0
+	var first_cost := role_level_up_cost(role_name)
+	if is_equal_approx(ROLE_LEVEL_COST_GROWTH, 1.0):
+		return first_cost * count
+	return first_cost * (pow(ROLE_LEVEL_COST_GROWTH, count) - 1.0) / (ROLE_LEVEL_COST_GROWTH - 1.0)
+
+
+func role_max_affordable_levels(role_name: String, budget: float = -1.0) -> int:
+	if not roles.has(role_name):
+		return 0
+	var level: int = int(roles[role_name].get("level", 1))
+	var room_to_cap: int = FLOOR_MAX_LEVEL - level
+	if room_to_cap <= 0:
+		return 0
+	var cash: float = budget if budget >= 0.0 else money
+	var first_cost := role_level_up_cost(role_name)
+	if first_cost <= 0.0 or cash < first_cost:
+		return 0
+	var ratio: float = cash * (ROLE_LEVEL_COST_GROWTH - 1.0) / first_cost + 1.0
+	var n := int(floor(log(ratio) / log(ROLE_LEVEL_COST_GROWTH)))
+	n = max(n, 1)
+	n = min(n, room_to_cap)
+	while n > 0 and role_bulk_level_cost(role_name, n) > cash:
+		n -= 1
+	while n < room_to_cap and role_bulk_level_cost(role_name, n + 1) <= cash:
+		n += 1
+	return n
+
+
+func level_up_role_multi(role_name: String, count: int) -> int:
+	if not roles.has(role_name) or count <= 0:
+		return 0
+	var actual: int = min(count, role_max_affordable_levels(role_name))
+	if actual <= 0:
+		return 0
+	money -= role_bulk_level_cost(role_name, actual)
+	roles[role_name]["level"] = int(roles[role_name].get("level", 1)) + actual
 	_register_daily_mission_progress("level_ups", actual)
 	_check_achievements()
 	emit_signal("state_changed")
@@ -1505,8 +1608,8 @@ func _load_mine_state(index: int) -> void:
 	else:
 		_init_floors()
 		roles = {
-			"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
-			"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
+			"ascensorista": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
+			"recolector": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
 		}
 		buffer_minero = 0.0
 		buffer_ascensorista = 0.0
@@ -1528,8 +1631,8 @@ func _apply_mine_state_dict(state: Dictionary) -> void:
 			floors[i]["potenciador"] = sf.get("potenciador", null)
 
 	roles = {
-		"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
-		"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
+		"ascensorista": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
+		"recolector": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
 	}
 	if state.has("roles"):
 		var saved_roles: Dictionary = state["roles"]
@@ -1537,6 +1640,7 @@ func _apply_mine_state_dict(state: Dictionary) -> void:
 			if saved_roles.has(role_name):
 				var sr: Dictionary = saved_roles[role_name]
 				roles[role_name]["tap_level"] = sr.get("tap_level", 0)
+				roles[role_name]["level"] = sr.get("level", 1)
 				roles[role_name]["automated"] = sr.get("automated", false)
 				roles[role_name]["potenciador"] = sr.get("potenciador", null)
 
@@ -1579,8 +1683,8 @@ func do_prestige() -> bool:
 	buffer_minero = 0.0
 	buffer_ascensorista = 0.0
 	roles = {
-		"ascensorista": {"tap_level": 0, "automated": false, "potenciador": null},
-		"recolector": {"tap_level": 0, "automated": false, "potenciador": null},
+		"ascensorista": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
+		"recolector": {"tap_level": 0, "level": 1, "automated": false, "potenciador": null},
 	}
 
 	var next_mine := current_mine + 1
@@ -1831,8 +1935,10 @@ func _offline_rate_per_second_for_mine(floors_arr: Array, roles_dict: Dictionary
 			miner_total += floor_effective_production(f) * _potenciador_installed_mult(f)
 	miner_total *= _speed_and_effect_multiplier_for_mine("minero", mine_index)
 
-	var elevator_rate: float = ELEVATOR_BASE_CAPACITY * _potenciador_installed_mult(roles_dict["ascensorista"]) * _speed_and_effect_multiplier_for_mine("ascensorista", mine_index)
-	var collector_rate: float = COLLECTOR_BASE_CAPACITY * _potenciador_installed_mult(roles_dict["recolector"]) * _speed_and_effect_multiplier_for_mine("recolector", mine_index)
+	var elevator_level: int = int(roles_dict["ascensorista"].get("level", 1))
+	var collector_level: int = int(roles_dict["recolector"].get("level", 1))
+	var elevator_rate: float = ELEVATOR_BASE_CAPACITY * pow(ROLE_LEVEL_CAPACITY_GROWTH, elevator_level - 1) * _potenciador_installed_mult(roles_dict["ascensorista"]) * _speed_and_effect_multiplier_for_mine("ascensorista", mine_index)
+	var collector_rate: float = COLLECTOR_BASE_CAPACITY * pow(ROLE_LEVEL_CAPACITY_GROWTH, collector_level - 1) * _potenciador_installed_mult(roles_dict["recolector"]) * _speed_and_effect_multiplier_for_mine("recolector", mine_index)
 
 	return min(miner_total, min(elevator_rate, collector_rate)) * current_multiplier()
 

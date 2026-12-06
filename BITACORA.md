@@ -39,6 +39,32 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 92) — Nivel 1-1000 para Ascensorista y Recolector (primera parte de un pedido grande)
+
+**Qué se hizo:**
+El usuario mandó un pedido grande con 5 partes (Nivel de Ascensorista/Recolector, skins de pago, tutorial de inicio, idiomas, sonido de picar). Esta parte cubre la MÁS concreta y de mayor impacto en el juego: Ascensorista y Recolector no tenían ningún "Nivel" (a diferencia de los pisos del Minero, que sí lo tienen desde la parte 83). Su capacidad (cuánto material mueven/venden por segundo) era un número fijo (`ELEVATOR_BASE_CAPACITY`/`COLLECTOR_BASE_CAPACITY`, literalmente marcados como "placeholder" en el código) que nunca subía — con hasta 30 pisos sumando producción, ese número fijo terminaba siendo un freno real para toda la mina.
+
+Se les agregó el MISMO sistema de Nivel que ya tienen los pisos (1 a 1000, mismo tope), con su propio costo (empieza en 40 Dinero, +15% por nivel, igual que los pisos) y su propia curva de capacidad (+13% por nivel — un poco más que el +10% de cada piso, porque UN solo Ascensorista/Recolector tiene que poder seguirle el ritmo a la SUMA de hasta 30 pisos, no a uno solo). Se abre tocando un nuevo botón "Nivel N" dentro del popup de cada rol (ícono del Ascensorista/Recolector en la barra de arriba), con el mismo selector x1/x10/x50/Max y botón "Subir" que ya usan los pisos, y el mismo aviso "Nivel máximo (1000)" al llegar al tope.
+
+Como ya existía un contador 0-5 también llamado "Nivel" (el progreso para conseguir el primer potenciador) que se iba a confundir con este Nivel nuevo de verdad, se renombró ese contador viejo a "Progreso" en los dos lugares donde se ve (el popup del rol y la insignia flotante sobre el personaje).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `"level": 1` agregado a Ascensorista/Recolector; `ROLE_LEVEL_COST_BASE`/`ROLE_LEVEL_COST_GROWTH`/`ROLE_LEVEL_CAPACITY_GROWTH` nuevos; `role_level_up_cost()`/`role_is_level_maxed()`/`level_up_role()`/`role_bulk_level_cost()`/`role_max_affordable_levels()`/`level_up_role_multi()` nuevos (mismo patrón que los de piso); `elevator_capacity_per_second()`/`collector_capacity_per_second()`/`_offline_rate_per_second_for_mine()` ahora multiplican por el factor de Nivel.
+- `game/scripts/Main.gd`: botón "Nivel N" nuevo en el popup de rol (`_fill_install_popup`); `_open_role_level_popup()`/`_fill_role_level_popup()`/`_build_role_qty_selector_row()` nuevos (mismo patrón que los de piso); el contador 0-5 renombrado de "Nivel" a "Progreso" (`_role_status_text`/`_refresh_role_badges`).
+
+**Cómo verificar:**
+1. Tocando el ícono del Ascensorista (o Recolector) en la barra de arriba, aparece un botón "Nivel 1" nuevo.
+2. Tocándolo, se abre un popup con retrato, capacidad actual + próxima, selector x1/x10/x50/Max y botón "Subir x1 — <costo>".
+3. Comprando un nivel, el Nivel sube y la capacidad (unidades/seg) sube un 13%; probado Nivel 1→2, capacidad 5.0→5.65/seg, costo siguiente 40→46 (justo +15%).
+4. La insignia "Nivel 0/5" sobre el personaje ahora dice "Progreso 0/5", sin mezclarse con el Nivel nuevo.
+5. Verificado con Godot + Xvfb (3 capturas de pantalla + prints de los valores), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan las otras 4 partes del pedido grande del usuario, para tandas siguientes: (2) skins de pago para Minero/Ascensorista/Recolector (con algunas dando un boost temporal de velocidad) — el cobro real de dinero necesita una pasarela de pago de verdad, que este proyecto todavía no tiene conectada (como ya pasa con "premium", que hoy está simulado); se puede construir el sistema completo simulado igual que premium, y conectar el cobro real cuando haya cuenta de pagos configurada. (3) Tutorial de inicio (texto + flecha señalando dónde tocar). (4) Selector de idioma (español/inglés/alemán/francés/chino) para ASO. (5) Sonido de picar del Minero.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 90) — Revertir parte 89: el juego debe quedarse SIEMPRE en formato vertical
 
 **Qué se hizo:**

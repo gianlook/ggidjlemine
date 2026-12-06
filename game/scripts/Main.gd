@@ -519,6 +519,12 @@ var _current_popup_open: Callable = Callable()
 # cambiar de piso, así que no hace falta más que esto.
 var _floor_level_buy_qty: int = 1
 
+# Mismo selector x1/x10/x50/Max, pero para el popup de Nivel de Ascensorista/
+# Recolector (ver _open_role_level_popup/_fill_role_level_popup más abajo) —
+# var aparte de _floor_level_buy_qty de arriba por claridad, aunque nunca
+# estén los dos popups abiertos a la vez.
+var _role_level_buy_qty: int = 1
+
 # Capa para los números "+N" flotantes al tocar (ver _build_fx_layer()).
 var fx_layer: Control
 
@@ -2200,9 +2206,13 @@ func _role_status_text(role_name: String) -> String:
 		return _role_automated_status_text(role_name)
 	var tap_level: int = int(role.get("tap_level", 0))
 	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
+	# "Progreso" (no "Nivel") a propósito — desde que este rol tiene su
+	# propio Nivel 1-1000 de verdad (ver _fill_role_level_popup), llamar
+	# "Nivel" también a este contador 0-5 de potenciador confundía los dos
+	# sistemas.
 	if tap_level >= threshold:
-		return "Nivel %d — ¡listo para obtener potenciador!" % tap_level
-	return "Nivel %d/%d — todavía en modo manual. Tocá \"Trabajar\" acá abajo, o directamente al personaje en la escena de arriba." % [tap_level, threshold]
+		return "Progreso %d — ¡listo para obtener potenciador!" % tap_level
+	return "Progreso %d/%d — todavía en modo manual. Tocá \"Trabajar\" acá abajo, o directamente al personaje en la escena de arriba." % [tap_level, threshold]
 
 
 # Insignia chica de "Nivel X/5" sobre el personaje en la escena de
@@ -2225,7 +2235,7 @@ func _refresh_role_badges() -> void:
 		badge.visible = true
 		var tap_level: int = int(role.get("tap_level", 0))
 		var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
-		badge.text = "¡Listo!" if tap_level >= threshold else "Nivel %d/%d" % [tap_level, threshold]
+		badge.text = "¡Listo!" if tap_level >= threshold else "Progreso %d/%d" % [tap_level, threshold]
 
 
 func _format_offline_duration(seconds: float) -> String:
@@ -3566,6 +3576,18 @@ func _open_floor_level_popup(floor_index: int) -> void:
 	)
 
 
+# Nivel de Ascensorista/Recolector — a pedido del usuario ("el ascensorista
+# no tiene niveles"), mismo sistema y mismo tope que el Nivel de piso de
+# arriba, ver GameManager role_level_up_cost()/level_up_role()/
+# elevator_capacity_per_second()/collector_capacity_per_second().
+func _open_role_level_popup(role_name: String) -> void:
+	var level: int = int(GameManager.roles[role_name].get("level", 1))
+	_role_level_buy_qty = 1
+	_open_popup("%s — Nivel %d" % [ROLE_NAMES[role_name], level], func(container):
+		_fill_role_level_popup(container, role_name)
+	)
+
+
 # Rediseñado a pedido del usuario, comparando con una captura de referencia
 # de otro juego idle (popup "Elevator Level N"): retrato + flecha verde con
 # el total de niveles a comprar + barra de progreso hacia el próximo
@@ -3809,6 +3831,172 @@ func _build_floor_qty_selector_row(floor_index: int) -> Control:
 		btn.add_theme_stylebox_override("focus", sb)
 		btn.pressed.connect(func():
 			_floor_level_buy_qty = qty_value
+			_refresh_open_popup()
+		)
+		row.add_child(btn)
+	return row
+
+
+# Versión para Ascensorista/Recolector de _fill_floor_level_popup de arriba —
+# misma estructura (retrato + flecha "+N", estadística con delta, selector +
+# botón "Subir"/"Nivel máximo"), sin la barra de "próximo aumento de
+# Mineros" (eso es puramente del Minero/piso, acá no aplica). La estadística
+# que se muestra es la capacidad (unidades/seg de material que mueve o
+# vende), que es justo lo que GameManager sube con ROLE_LEVEL_CAPACITY_GROWTH.
+func _fill_role_level_popup(container: VBoxContainer, role_name: String) -> void:
+	var role: Dictionary = GameManager.roles[role_name]
+	var level: int = int(role.get("level", 1))
+	var is_maxed: bool = GameManager.role_is_level_maxed(role_name)
+
+	var qty: int = 0 if is_maxed else _role_level_buy_qty
+	if not is_maxed and qty < 0:
+		qty = max(1, GameManager.role_max_affordable_levels(role_name))
+	var cost: float = GameManager.role_bulk_level_cost(role_name, qty)
+	var can_afford: bool = GameManager.money >= cost
+
+	var current_capacity: float = GameManager.elevator_capacity_per_second() if role_name == "ascensorista" else GameManager.collector_capacity_per_second()
+	# Capacidad proyectada con `qty` niveles más — misma fórmula que
+	# elevator_capacity_per_second()/collector_capacity_per_second(), pero
+	# aislando solo el factor del Nivel (el resto de multiplicadores no
+	# cambia al comprar niveles, así que se puede factorizar afuera).
+	var level_factor_now: float = pow(GameManager.ROLE_LEVEL_CAPACITY_GROWTH, level - 1)
+	var level_factor_next: float = pow(GameManager.ROLE_LEVEL_CAPACITY_GROWTH, level + qty - 1)
+	var next_capacity: float = current_capacity * (level_factor_next / level_factor_now) if level_factor_now > 0.0 else current_capacity
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	container.add_child(header)
+
+	var portrait := TextureRect.new()
+	portrait.texture = ROLE_TEXTURES[role_name]
+	portrait.custom_minimum_size = Vector2(56, 62)
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header.add_child(portrait)
+
+	var arrow_box := VBoxContainer.new()
+	arrow_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	arrow_box.add_theme_constant_override("separation", 0)
+	var arrow_icon := TextureRect.new()
+	arrow_icon.texture = ICON_ARROW_UP
+	arrow_icon.custom_minimum_size = Vector2(34, 34)
+	arrow_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	arrow_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	arrow_icon.modulate = Color(0.4, 0.85, 0.35)
+	arrow_box.add_child(arrow_icon)
+	var arrow_lbl := Label.new()
+	arrow_lbl.text = "MAX" if is_maxed else ("+%d" % qty)
+	arrow_lbl.add_theme_font_size_override("font_size", 14)
+	arrow_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 0.35))
+	arrow_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	arrow_box.add_child(arrow_lbl)
+	header.add_child(arrow_box)
+
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var title_lbl := Label.new()
+	title_lbl.text = "%s — Nivel %d" % [ROLE_NAMES[role_name], level]
+	title_lbl.add_theme_font_size_override("font_size", 15)
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	title_box.add_child(title_lbl)
+	header.add_child(title_box)
+
+	container.add_child(HSeparator.new())
+
+	container.add_child(_build_floor_level_stat_row(ICON_SPARKLE, "Capacidad", "%s/seg" % GameManager.format_number(current_capacity), "" if is_maxed else "+%s/seg" % GameManager.format_number(next_capacity - current_capacity)))
+
+	container.add_child(HSeparator.new())
+
+	if is_maxed:
+		var maxed_box := HBoxContainer.new()
+		maxed_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		maxed_box.add_theme_constant_override("separation", 8)
+		maxed_box.custom_minimum_size = Vector2(0, 52)
+		var maxed_icon := TextureRect.new()
+		maxed_icon.texture = ICON_TROPHY
+		maxed_icon.custom_minimum_size = Vector2(24, 24)
+		maxed_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		maxed_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		maxed_box.add_child(maxed_icon)
+		var maxed_lbl := Label.new()
+		maxed_lbl.text = "Nivel máximo (%d)" % GameManager.FLOOR_MAX_LEVEL
+		maxed_lbl.add_theme_font_size_override("font_size", 16)
+		maxed_lbl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
+		maxed_box.add_child(maxed_lbl)
+		container.add_child(maxed_box)
+		return
+
+	container.add_child(_build_role_qty_selector_row(role_name))
+
+	var up_btn := Button.new()
+	up_btn.custom_minimum_size = Vector2(0, 52)
+	var up_sb := StyleBoxFlat.new()
+	up_sb.corner_radius_top_left = 12
+	up_sb.corner_radius_top_right = 12
+	up_sb.corner_radius_bottom_left = 12
+	up_sb.corner_radius_bottom_right = 12
+	up_sb.border_width_bottom = 4
+	if can_afford:
+		up_sb.bg_color = Color(0.286, 0.608, 0.286)
+		up_sb.border_color = Color(0.184, 0.408, 0.184)
+	else:
+		up_sb.bg_color = Color(0.3, 0.27, 0.22)
+		up_sb.border_color = Color(0.2, 0.18, 0.15)
+	up_btn.add_theme_stylebox_override("normal", up_sb)
+	up_btn.add_theme_stylebox_override("hover", up_sb)
+	up_btn.add_theme_stylebox_override("pressed", up_sb)
+	up_btn.add_theme_stylebox_override("focus", up_sb)
+	up_btn.add_theme_font_size_override("font_size", 16)
+	up_btn.icon = ICON_SPARKLE
+	if can_afford:
+		up_btn.text = "Subir x%d — %s" % [qty, GameManager.format_number(cost)]
+	else:
+		up_btn.text = "Te faltan %s" % GameManager.format_number(cost - GameManager.money)
+	var role_name_fixed := role_name
+	var qty_to_buy := qty
+	var up_btn_ref := up_btn
+	var could_afford := can_afford
+	up_btn.pressed.connect(func():
+		if not could_afford:
+			_shake_node(up_btn_ref)
+			return
+		var bought := GameManager.level_up_role_multi(role_name_fixed, qty_to_buy)
+		if bought > 0:
+			SoundManager.play_sfx("level_up")
+			if is_instance_valid(popup_panel):
+				popup_panel.modulate = Color(1.3, 1.25, 0.9)
+				var flash_tw := create_tween()
+				flash_tw.tween_property(popup_panel, "modulate", Color(1, 1, 1), 0.3)
+		_refresh_open_popup()
+	)
+	container.add_child(up_btn)
+
+
+# Mismo selector x1/x10/x50/Max de _build_floor_qty_selector_row, adaptado a
+# `_role_level_buy_qty`/GameManager.role_*.
+func _build_role_qty_selector_row(role_name: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var options := [[1, "x1"], [10, "x10"], [50, "x50"], [-1, "Max"]]
+	for opt in options:
+		var qty_value: int = opt[0]
+		var btn := Button.new()
+		btn.text = opt[1]
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var selected: bool = qty_value == _role_level_buy_qty
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.231, 0.447, 0.722) if selected else Color(0.169, 0.141, 0.114)
+		sb.corner_radius_top_left = 8
+		sb.corner_radius_top_right = 8
+		sb.corner_radius_bottom_left = 8
+		sb.corner_radius_bottom_right = 8
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", sb)
+		btn.add_theme_stylebox_override("pressed", sb)
+		btn.add_theme_stylebox_override("focus", sb)
+		btn.pressed.connect(func():
+			_role_level_buy_qty = qty_value
 			_refresh_open_popup()
 		)
 		row.add_child(btn)
@@ -5795,7 +5983,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	# "Nivel X/5 — modo manual"/"Automático — <potenciador>" de Ascensorista/
 	# Recolector) tampoco vive en la pantalla principal — este popup de
 	# "Cambiar potenciador" es el único lugar donde aparece completo (la
-	# pantalla principal solo muestra una insignia chica de Nivel, ver
+	# pantalla principal solo muestra una insignia chica de Progreso, ver
 	# _refresh_role_badges). Este popup ahora se puede abrir en CUALQUIER
 	# momento (antes solo una vez automatizado), así que `_role_status_text`
 	# cubre los dos casos.
@@ -5803,6 +5991,18 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	status_lbl.text = _minero_status_text() if role_name == "minero" else _role_status_text(role_name)
 	container.add_child(status_lbl)
+
+	# Nivel (1-1000, aparte del Progreso 0-5 de más arriba) — a pedido del
+	# usuario ("el ascensorista no tiene niveles"), mismo sistema que el
+	# Nivel de piso del Minero (ver _open_role_level_popup).
+	if role_name != "minero":
+		var role_level: int = int(GameManager.roles[role_name].get("level", 1))
+		var level_btn := Button.new()
+		level_btn.text = "Nivel %d" % role_level
+		level_btn.icon = ICON_SPARKLE
+		var role_name_for_level := role_name
+		level_btn.pressed.connect(func(): _open_role_level_popup(role_name_for_level))
+		container.add_child(level_btn)
 
 	# Botón de "Trabajar"/"Obtener potenciador" — a pedido del usuario
 	# (comparando con una captura de Idle Miner Tycoon), esto ya no vive
