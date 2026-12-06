@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 91) — Barra superior de punta a punta + tope real de Nivel en 1000
+
+**Qué se hizo:**
+Dos correcciones pedidas por el usuario:
+
+1. **Barra superior (dinero/íconos) de punta a punta:** tenía 20px de margen fijo a cada lado (`top_bar.offset_left/right`), por eso se veía "centrada y angosta" en vez de llegar al borde real de la pantalla como la barra inferior. Se sacó ese margen — ahora el fondo de la barra superior llega de punta a punta, igual que la de abajo.
+2. **Tope real de Nivel en 1000:** el usuario preguntó por qué el Nivel de un piso "se frena en 115" y pidió un tope duro en 1000. Revisando el código, no había ningún tope — el Nivel podía subir sin límite, lo que pasaba es que el COSTO de cada nivel sube 15% por nivel (diseño de idle game), así que en niveles altos cuesta cada vez más. El usuario eligió agregar un tope DURO real en el nivel 1000 (constante `GameManager.FLOOR_MAX_LEVEL`): al llegar ahí, el piso ya no tiene más costo/selector de cantidad ni botón "Subir" — el popup muestra un aviso "🏆 Nivel máximo (1000)" en su lugar. Aplica a los 30 pisos por igual (no es un tope por piso, es la misma constante para todos).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`top_bar.offset_left/right` a 0; `_fill_floor_level_popup` con la rama de "Nivel máximo" cuando `GameManager.floor_is_level_maxed()`).
+- `game/scripts/GameManager.gd` (`FLOOR_MAX_LEVEL := 1000`; `floor_is_level_maxed()` nuevo; `floor_level_up_cost`/`level_up_floor`/`floor_max_affordable_levels` respetan el tope).
+
+**Cómo verificar:**
+1. La barra superior (dinero + íconos) llega de punta a punta de la pantalla, igual que la barra inferior.
+2. Con un piso en Nivel 1000 (probado forzando el valor), el popup de Nivel muestra "Nivel máximo (1000)" en vez del selector/botón de comprar, y `level_up_floor`/`level_up_floor_multi` ya no hacen nada ahí.
+3. Por debajo del tope, subir de Nivel sigue funcionando exactamente igual que antes (probado en Nivel 5→6).
+4. Verificado con Godot + Xvfb (capturas de pantalla + prints de los valores), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El usuario pidió específicamente el tope duro, NO rebalancear el costo — con la curva de costo actual (+15% por nivel), llegar realmente al nivel 1000 en un piso sigue siendo carísimo en la práctica (el costo crece sin límite). Si más adelante el usuario quiere que 1000 sea alcanzable en una partida normal, haría falta tocar `FLOOR_LEVEL_COST_GROWTH` en otra tanda.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 90) — Revertir parte 89: el juego debe quedarse SIEMPRE en formato vertical
 
 **Qué se hizo:**

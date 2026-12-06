@@ -39,16 +39,19 @@ const MANUAL_COMBO_BONUS_PER_STEP := 0.02  # +2% por escalón, hasta +40% al top
 var manual_combo_steps: int = 0
 var _manual_combo_last_tap_unix: float = 0.0
 
-# ---------- Nivel de piso (infinito, sube gastando Dinero) ----------
+# ---------- Nivel de piso (sube gastando Dinero, hasta un tope) ----------
 # A pedido del usuario: antes lo único que "subía" por piso era tap_level, un
 # contador de 0 a 5 que solo servía para habilitar UN potenciador y ahí se
 # quedaba — no había ninguna razón para seguir jugando ese piso después. Este
-# "Nivel" es aparte: no tiene techo, sube el propio "production" del piso cada
-# vez que se compra con Dinero (más caro cada nivel), y le da al jugador un
-# motivo permanente para seguir jugando y ganando más.
+# "Nivel" es aparte: sube el propio "production" del piso cada vez que se
+# compra con Dinero (más caro cada nivel), y le da al jugador un motivo
+# permanente para seguir jugando y ganando más — hasta FLOOR_MAX_LEVEL (a
+# pedido del usuario, que lo quería como un tope real y no solo algo tan caro
+# que en la práctica no se pudiera superar).
 const FLOOR_LEVEL_COST_BASE_MULT := 0.6    # nivel 2 cuesta 60% del costo de desbloqueo del piso
 const FLOOR_LEVEL_COST_GROWTH := 1.15      # cada nivel siguiente cuesta 15% más que el anterior
 const FLOOR_LEVEL_PRODUCTION_GROWTH := 1.10 # cada nivel multiplica x1.10 la producción del piso
+const FLOOR_MAX_LEVEL := 1000
 
 # ---------- Automatización: clics necesarios para habilitar la casilla de potenciador ----------
 # Un piso (Minero) o un rol completo (Ascensorista/Recolector) necesita este número
@@ -785,17 +788,31 @@ func floor_level_up_cost(index: int) -> float:
 		return 0.0
 	var f: Dictionary = floors[index]
 	var level: int = int(f.get("level", 1))
+	if level >= FLOOR_MAX_LEVEL:
+		return 0.0
 	return f["unlock_cost"] * FLOOR_LEVEL_COST_BASE_MULT * pow(FLOOR_LEVEL_COST_GROWTH, level - 1)
+
+
+# Si ya llegó a FLOOR_MAX_LEVEL, no hay más nada que comprar en ese piso (ver
+# floor_level_up_cost/_build_floor_qty_selector_row, que usan esto para
+# mostrar "Nivel máximo" en vez de un costo/selector de cantidad).
+func floor_is_level_maxed(index: int) -> bool:
+	if index < 0 or index >= floors.size():
+		return false
+	return int(floors[index].get("level", 1)) >= FLOOR_MAX_LEVEL
 
 
 # Sube el Nivel del piso en 1, gastando Dinero (no Cristales) — el costo sube
 # solo, no hace falta desbloquear nada más para poder subir de nivel un piso
-# ya desbloqueado, esté automatizado o no.
+# ya desbloqueado, esté automatizado o no. No hace nada si ya está en
+# FLOOR_MAX_LEVEL.
 func level_up_floor(index: int) -> bool:
 	if index < 0 or index >= floors.size():
 		return false
 	var f: Dictionary = floors[index]
 	if not f["unlocked"]:
+		return false
+	if int(f.get("level", 1)) >= FLOOR_MAX_LEVEL:
 		return false
 	var cost := floor_level_up_cost(index)
 	if money < cost:
@@ -833,6 +850,10 @@ func floor_max_affordable_levels(index: int, budget: float = -1.0) -> int:
 	var f: Dictionary = floors[index]
 	if not f["unlocked"]:
 		return 0
+	var level: int = int(f.get("level", 1))
+	var room_to_cap: int = FLOOR_MAX_LEVEL - level
+	if room_to_cap <= 0:
+		return 0
 	var cash: float = budget if budget >= 0.0 else money
 	var first_cost := floor_level_up_cost(index)
 	if first_cost <= 0.0 or cash < first_cost:
@@ -843,9 +864,10 @@ func floor_max_affordable_levels(index: int, budget: float = -1.0) -> int:
 	var ratio: float = cash * (FLOOR_LEVEL_COST_GROWTH - 1.0) / first_cost + 1.0
 	var n := int(floor(log(ratio) / log(FLOOR_LEVEL_COST_GROWTH)))
 	n = max(n, 1)
+	n = min(n, room_to_cap)
 	while n > 0 and floor_bulk_level_cost(index, n) > cash:
 		n -= 1
-	while floor_bulk_level_cost(index, n + 1) <= cash:
+	while n < room_to_cap and floor_bulk_level_cost(index, n + 1) <= cash:
 		n += 1
 	return n
 

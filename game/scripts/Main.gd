@@ -1586,8 +1586,14 @@ func _build_top_bar() -> Control:
 	top_bar.anchor_right = 1.0
 	top_bar.anchor_top = 0.0
 	top_bar.anchor_bottom = 0.0
-	top_bar.offset_left = 20.0
-	top_bar.offset_right = -20.0
+	# Antes tenía 20px de margen a cada lado — a pedido del usuario (lo vio
+	# "centrado" y angosto en vez de ir de punta a punta como la barra de
+	# abajo, ver bottom_bar_wrap): ahora llega al borde real de la pantalla,
+	# igual que el fondo de la barra inferior. El padding visual del
+	# contenido (texto/íconos) lo sigue dando `hud` más abajo, con su propio
+	# offset interno.
+	top_bar.offset_left = 0.0
+	top_bar.offset_right = 0.0
 	top_bar.offset_top = 0.0
 	top_bar.offset_bottom = TOP_BAR_HEIGHT
 	top_bar.clip_contents = true
@@ -3570,13 +3576,17 @@ func _open_floor_level_popup(floor_index: int) -> void:
 func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void:
 	var f: Dictionary = GameManager.floors[floor_index]
 	var level: int = int(f.get("level", 1))
+	# Tope de Nivel (a pedido del usuario) — con el piso ya en FLOOR_MAX_LEVEL
+	# no hay nada para comprar: qty/cost quedan en 0 y más abajo se omiten el
+	# selector x1/x10/x50/Max y el botón "Subir", reemplazados por un aviso.
+	var is_maxed: bool = GameManager.floor_is_level_maxed(floor_index)
 
 	# Cantidad a comprar según el selector (ver _build_floor_qty_selector_row) —
 	# "Max" (-1) se resuelve acá mismo a cuántos niveles alcanzan con el
 	# Dinero actual; si no alcanza ni para 1 (de cualquier modo, incluido
 	# Max), se deja en 1 para poder seguir mostrando su costo/falta de plata.
-	var qty: int = _floor_level_buy_qty
-	if qty < 0:
+	var qty: int = 0 if is_maxed else _floor_level_buy_qty
+	if not is_maxed and qty < 0:
 		qty = max(1, GameManager.floor_max_affordable_levels(floor_index))
 	var cost: float = GameManager.floor_bulk_level_cost(floor_index, qty)
 	var can_afford: bool = GameManager.money >= cost
@@ -3611,7 +3621,7 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 	arrow_icon.modulate = Color(0.4, 0.85, 0.35)
 	arrow_box.add_child(arrow_icon)
 	var arrow_lbl := Label.new()
-	arrow_lbl.text = "+%d" % qty
+	arrow_lbl.text = "MAX" if is_maxed else ("+%d" % qty)
 	arrow_lbl.add_theme_font_size_override("font_size", 14)
 	arrow_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 0.35))
 	arrow_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3646,13 +3656,36 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 	container.add_child(HSeparator.new())
 
 	# ---------- Estadísticas: valor actual + delta en verde ----------
-	container.add_child(_build_floor_level_stat_row(ICON_SPARKLE, "Producción", "%s/seg" % GameManager.format_number(current_production), "+%s/seg" % GameManager.format_number(next_production - current_production)))
-	if next_miners > current_miners:
+	container.add_child(_build_floor_level_stat_row(ICON_SPARKLE, "Producción", "%s/seg" % GameManager.format_number(current_production), "" if is_maxed else "+%s/seg" % GameManager.format_number(next_production - current_production)))
+	if is_maxed:
+		container.add_child(_build_floor_level_stat_row(ICON_PICKAXE, "Mineros picando", "%d" % current_miners, ""))
+	elif next_miners > current_miners:
 		container.add_child(_build_floor_level_stat_row(ICON_PICKAXE, "Mineros picando", "%d" % current_miners, "+%d" % (next_miners - current_miners)))
 	else:
 		container.add_child(_build_floor_level_stat_row(ICON_PICKAXE, "Mineros picando", "%d" % current_miners, ""))
 
 	container.add_child(HSeparator.new())
+
+	# ---------- Tope de Nivel alcanzado: sin selector ni botón "Subir",
+	# un solo aviso (a pedido del usuario, ver FLOOR_MAX_LEVEL) ----------
+	if is_maxed:
+		var maxed_box := HBoxContainer.new()
+		maxed_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		maxed_box.add_theme_constant_override("separation", 8)
+		maxed_box.custom_minimum_size = Vector2(0, 52)
+		var maxed_icon := TextureRect.new()
+		maxed_icon.texture = ICON_TROPHY
+		maxed_icon.custom_minimum_size = Vector2(24, 24)
+		maxed_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		maxed_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		maxed_box.add_child(maxed_icon)
+		var maxed_lbl := Label.new()
+		maxed_lbl.text = "Nivel máximo (%d)" % GameManager.FLOOR_MAX_LEVEL
+		maxed_lbl.add_theme_font_size_override("font_size", 16)
+		maxed_lbl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
+		maxed_box.add_child(maxed_lbl)
+		container.add_child(maxed_box)
+		return
 
 	# ---------- Selector de cantidad + costo + botón "Subir" ----------
 	container.add_child(_build_floor_qty_selector_row(floor_index))
