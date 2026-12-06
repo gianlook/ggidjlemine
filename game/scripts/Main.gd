@@ -195,6 +195,7 @@ const ICON_BACKPACK := preload("res://assets/icons/backpack.svg")
 const ICON_TV := preload("res://assets/icons/tv.svg")
 const ICON_LOCK := preload("res://assets/icons/lock.svg")
 const ICON_DICE := preload("res://assets/icons/dice.svg")
+const ICON_CLOSE_X := preload("res://assets/icons/close_x.svg")
 const ICON_SPARKLE := preload("res://assets/icons/sparkle.svg")
 const ICON_POT_DESCUENTO := preload("res://assets/icons/pot_descuento.svg")
 const ICON_POT_VELOCIDAD := preload("res://assets/icons/pot_velocidad.svg")
@@ -696,7 +697,14 @@ func _update_elevator_cable() -> void:
 		return
 	var top_point := Vector2(ELEVATOR_SHAFT_WIDTH / 2.0, 4.0)
 	var cage_top := elevator_sprite.position + Vector2(ELEVATOR_SPRITE_SIZE.x / 2.0, 6.0)
-	elevator_cable.points = PackedVector2Array([top_point, cage_top])
+	# Un leve balanceo en el medio (en vez de una línea perfectamente recta)
+	# — a pedido del usuario (plan de 100+ mejoras, categoría D): da
+	# sensación de peso real colgando, no un palito rígido. Más marcado
+	# cuanto más largo el cable (más alejado de la polea), para que se note
+	# sobre todo durante el viaje, no cuando está quieto en el Piso 0.
+	var sway: float = sin(Time.get_ticks_msec() / 1000.0 * 1.6) * min(4.0, (cage_top.y - top_point.y) * 0.03)
+	var mid_point := (top_point + cage_top) / 2.0 + Vector2(sway, 0)
+	elevator_cable.points = PackedVector2Array([top_point, mid_point, cage_top])
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -1627,6 +1635,26 @@ func _build_floors_section() -> ScrollContainer:
 	piso0_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	piso0_layer.add_child(piso0_bg)
 
+	# Luz cálida de la ventana del almacén, pulsando suave — a pedido del
+	# usuario (plan de 100+ mejoras, categoría E). Posicionada como FRACCIÓN
+	# del ancho/alto (coincide con la ventana oscura del propio
+	# exterior_panel_bg.svg, x:324-346 e y:82-100 de su viewBox 400x180), no
+	# en píxeles fijos, para que seguir alineada aunque cambie el ancho real
+	# de pantalla.
+	var warehouse_glow := ColorRect.new()
+	warehouse_glow.color = Color(1.0, 0.82, 0.4, 0.55)
+	warehouse_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	warehouse_glow.anchor_left = 324.0 / 400.0
+	warehouse_glow.anchor_right = 346.0 / 400.0
+	warehouse_glow.anchor_top = 82.0 / 180.0
+	warehouse_glow.anchor_bottom = 100.0 / 180.0
+	piso0_layer.add_child(warehouse_glow)
+	var glow_tw := create_tween()
+	glow_tw.set_loops()
+	glow_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	glow_tw.tween_property(warehouse_glow, "color:a", 0.25, 1.4)
+	glow_tw.tween_property(warehouse_glow, "color:a", 0.55, 1.4)
+
 	# Insignia de Nivel del Ascensorista, sobre su posición de reposo (ver
 	# ELEVATOR_HOME_POSITION más abajo) — el personaje en sí es el
 	# elevator_sprite real (ver rail_layer), no un ícono aparte: mientras
@@ -2372,9 +2400,17 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 	unlock_btn.add_theme_stylebox_override("pressed", unlock_sb)
 	unlock_btn.add_theme_stylebox_override("focus", unlock_sb)
 	unlock_btn.add_theme_stylebox_override("disabled", unlock_sb)
-	unlock_btn.disabled = not can_unlock
+	# Antes `disabled = not can_unlock` — a pedido del usuario (plan de 100+
+	# mejoras, categoría I), ahora el botón se puede tocar siempre: si no
+	# alcanza el Dinero, vibra en vez de simplemente no responder (un botón
+	# `disabled` no recibe el toque del todo, así que no había ningún
+	# feedback de "casi, pero no alcanza").
 	var idx := i
+	var unlock_btn_ref := unlock_btn
 	unlock_btn.pressed.connect(func():
+		if GameManager.money < unlock_cost:
+			_shake_node(unlock_btn_ref)
+			return
 		if GameManager.unlock_floor(idx):
 			SoundManager.play_sfx("unlock")
 	)
@@ -2414,6 +2450,17 @@ func _build_floor_row(i: int) -> Control:
 		fx.stretch_mode = TextureRect.STRETCH_SCALE
 		fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		row.add_child(fx)
+		# Parpadeo sutil del brillo — a pedido del usuario (plan de 100+
+		# mejoras, categoría C): antes quedaba a opacidad fija, se sentía
+		# estático; con un pulso lento y aleatorio por piso (duración/fase
+		# propia, no sincronizada entre los 30) se lee más como una luz de
+		# trabajo de verdad que como un sticker pegado.
+		fx.modulate.a = randf_range(0.75, 1.0)
+		var fx_tw := create_tween()
+		fx_tw.set_loops()
+		fx_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fx_tw.tween_property(fx, "modulate:a", randf_range(0.6, 0.78), randf_range(1.1, 1.9))
+		fx_tw.tween_property(fx, "modulate:a", randf_range(0.92, 1.0), randf_range(1.1, 1.9))
 
 	# Viñeta de profundidad (más oscuro arriba/abajo, claro al medio) — a
 	# pedido del usuario, comparando con la captura de referencia: da
@@ -2659,8 +2706,12 @@ func _build_floor_row(i: int) -> Control:
 	# "potenciador" para no confundirlo con el Nivel de verdad (infinito, ver
 	# el botón de abajo / _open_floor_level_popup), que sí sigue subiendo la
 	# producción mientras el jugador quiera seguir pagándolo.
-	label.text = "Piso %d — produce %s/seg — potenciador %d/%d" % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f)), tap_level, threshold]
+	label.text = "Piso %d — produce %s/seg" % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f))]
 	inner.add_child(label)
+	# Barra visual del progreso hacia el potenciador — a pedido del usuario
+	# (plan de 100+ mejoras, categoría C/F): antes solo el número "X/5", que
+	# se leía menos rápido de un vistazo que una barra llenándose.
+	inner.add_child(_build_progress_bar(float(tap_level) / float(threshold), Color(1.0, 0.82, 0.25)))
 
 	# "Nivel" y "Trabajar"/"Obtener potenciador" van uno al lado del otro (antes
 	# apilados) — con el ROW_HEIGHT más bajo (ver más arriba) ya no entraban
@@ -2922,6 +2973,21 @@ func _add_ground_shadow(sprite: Control, width_ratio: float = 0.85) -> void:
 	shadow.show_behind_parent = true
 
 
+# Vibración horizontal corta — a pedido del usuario (plan de 100+ mejoras,
+# categoría I): feedback táctil al tocar un botón de compra sin que alcance
+# el Dinero, en vez de que el botón simplemente no reaccione (`disabled`).
+func _shake_node(node: Control) -> void:
+	if not is_instance_valid(node):
+		return
+	var base_x: float = node.position.x
+	var tw := create_tween()
+	tw.tween_property(node, "position:x", base_x - 6, 0.05)
+	tw.tween_property(node, "position:x", base_x + 6, 0.05)
+	tw.tween_property(node, "position:x", base_x - 4, 0.05)
+	tw.tween_property(node, "position:x", base_x + 4, 0.05)
+	tw.tween_property(node, "position:x", base_x, 0.05)
+
+
 func _pulse_icon(node: Control) -> void:
 	if not is_instance_valid(node):
 		return
@@ -3098,6 +3164,13 @@ func _open_popup(title: String, builder: Callable, tint: Color = Color(0, 0, 0, 
 
 
 func _render_popup(title: String, builder: Callable, tint: Color = Color(0, 0, 0, 0)) -> void:
+	# Se nota si este llamado es la PRIMERA vez que se abre (popup_layer
+	# todavía no estaba visible) o un refresco de uno ya abierto (cambiar de
+	# cantidad, comprar algo) — el fundido+acercamiento de apertura
+	# (_play_popup_open_animation) solo tiene que jugar la primera vez, nunca
+	# en cada refresco, si no se repetiría con cada click.
+	var is_fresh_open: bool = not popup_layer.visible
+
 	for child in popup_content.get_children():
 		child.queue_free()
 
@@ -3109,10 +3182,33 @@ func _render_popup(title: String, builder: Callable, tint: Color = Color(0, 0, 0
 	else:
 		popup_panel.add_theme_stylebox_override("panel", popup_base_panel_sb)
 
+	var header := HBoxContainer.new()
 	var title_lbl := Label.new()
 	title_lbl.text = title
 	title_lbl.add_theme_font_size_override("font_size", 20)
-	popup_content.add_child(title_lbl)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title_lbl)
+
+	# Botón X circular arriba a la derecha (a pedido del usuario, comparando
+	# con la captura de referencia) — además del "Cerrar" de abajo, que se
+	# deja para no perder un botón grande y cómodo al pulgar en pantallas
+	# chicas.
+	var close_x_btn := Button.new()
+	close_x_btn.icon = ICON_CLOSE_X
+	close_x_btn.custom_minimum_size = Vector2(32, 32)
+	var close_x_sb := StyleBoxFlat.new()
+	close_x_sb.bg_color = Color(1, 1, 1, 0.08)
+	close_x_sb.corner_radius_top_left = 16
+	close_x_sb.corner_radius_top_right = 16
+	close_x_sb.corner_radius_bottom_left = 16
+	close_x_sb.corner_radius_bottom_right = 16
+	close_x_btn.add_theme_stylebox_override("normal", close_x_sb)
+	close_x_btn.add_theme_stylebox_override("hover", close_x_sb)
+	close_x_btn.add_theme_stylebox_override("pressed", close_x_sb)
+	close_x_btn.add_theme_stylebox_override("focus", close_x_sb)
+	close_x_btn.pressed.connect(_close_popup)
+	header.add_child(close_x_btn)
+	popup_content.add_child(header)
 	popup_content.add_child(HSeparator.new())
 
 	builder.call(popup_content)
@@ -3124,6 +3220,30 @@ func _render_popup(title: String, builder: Callable, tint: Color = Color(0, 0, 0
 	popup_content.add_child(close_btn)
 
 	popup_layer.visible = true
+	if is_fresh_open:
+		_play_popup_open_animation()
+
+
+# Fundido + acercamiento al abrir un popup (de 0.9 a 1.0 de escala, de
+# transparente a opaco) — a pedido del usuario, plan de 100+ mejoras
+# visuales, categoría F. `await` 1 cuadro antes de animar: recién creado en
+# este mismo cuadro, `popup_panel.size` todavía puede ser (0,0) hasta que el
+# motor termine de acomodar el layout, y pivot_offset necesita el tamaño
+# real para centrar el escalado en el medio del panel, no en su esquina.
+func _play_popup_open_animation() -> void:
+	if not is_instance_valid(popup_panel):
+		return
+	await get_tree().process_frame
+	if not is_instance_valid(popup_panel):
+		return
+	popup_panel.pivot_offset = popup_panel.size / 2.0
+	popup_panel.scale = Vector2(0.9, 0.9)
+	popup_panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.set_parallel(true)
+	tw.tween_property(popup_panel, "scale", Vector2(1.0, 1.0), 0.22)
+	tw.tween_property(popup_panel, "modulate:a", 1.0, 0.16)
 
 
 # Vuelve a dibujar el popup abierto (usado después de comprar/instalar/quitar,
@@ -3271,28 +3391,35 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 	up_btn.add_theme_stylebox_override("focus", up_sb)
 	up_btn.add_theme_font_size_override("font_size", 16)
 	up_btn.icon = ICON_SPARKLE
+	# Antes `disabled = true` cuando no alcanzaba — a pedido del usuario (plan
+	# de 100+ mejoras, categoría I), el botón queda siempre tocable: si no
+	# alcanza, vibra en vez de no responder.
 	if can_afford:
 		up_btn.text = "Subir x%d — %s" % [qty, GameManager.format_number(cost)]
-		var idx := floor_index
-		var qty_to_buy := qty
-		up_btn.pressed.connect(func():
-			var old_level: int = int(GameManager.floors[idx].get("level", 1))
-			var bought := GameManager.level_up_floor_multi(idx, qty_to_buy)
-			if bought > 0:
-				SoundManager.play_sfx("level_up")
-				var new_level: int = old_level + bought
-				var hit_milestone := false
-				for m in FLOOR_LEVEL_MILESTONES:
-					if m > old_level and m <= new_level:
-						hit_milestone = true
-						break
-				if hit_milestone and is_instance_valid(popup_panel):
-					_spawn_confetti(popup_panel.global_position + popup_panel.size / 2.0)
-			_refresh_open_popup()
-		)
 	else:
 		up_btn.text = "Te faltan %s" % GameManager.format_number(cost - GameManager.money)
-		up_btn.disabled = true
+	var idx := floor_index
+	var qty_to_buy := qty
+	var up_btn_ref := up_btn
+	var could_afford := can_afford
+	up_btn.pressed.connect(func():
+		if not could_afford:
+			_shake_node(up_btn_ref)
+			return
+		var old_level: int = int(GameManager.floors[idx].get("level", 1))
+		var bought := GameManager.level_up_floor_multi(idx, qty_to_buy)
+		if bought > 0:
+			SoundManager.play_sfx("level_up")
+			var new_level: int = old_level + bought
+			var hit_milestone := false
+			for m in FLOOR_LEVEL_MILESTONES:
+				if m > old_level and m <= new_level:
+					hit_milestone = true
+					break
+			if hit_milestone and is_instance_valid(popup_panel):
+				_spawn_confetti(popup_panel.global_position + popup_panel.size / 2.0)
+		_refresh_open_popup()
+	)
 	container.add_child(up_btn)
 
 
@@ -5218,6 +5345,9 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	if role_name != "minero" and not GameManager.roles[role_name].get("automated", false):
 		var tap_level: int = int(GameManager.roles[role_name].get("tap_level", 0))
 		var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
+		# Barra visual del progreso hacia el potenciador — a pedido del
+		# usuario (plan de 100+ mejoras), igual que la del piso manual.
+		container.add_child(_build_progress_bar(float(tap_level) / float(threshold), Color(1.0, 0.82, 0.25)))
 		var role_action_btn := Button.new()
 		if tap_level >= threshold:
 			role_action_btn.text = "Obtener potenciador"

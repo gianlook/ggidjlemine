@@ -15,6 +15,37 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 76) — Plan de 100+ mejoras visuales, tanda 1: animaciones de popup, feedback de "no alcanza", barras de potenciador, luz del almacén, cable con balanceo, brillo parpadeante
+
+**Qué se hizo:**
+El usuario pidió un plan de más de 100 mejoras visuales para acercar el juego todavía más a la captura de referencia, y ejecutarlo. Se armó el plan completo (106 ítems, categorías A-K: personajes, HUD, pisos, ascensor, Piso 0/almacén, popups, mapa, splash, efectos, paleta, tipografía — el detalle completo quedó en el chat) y se ejecutó la primera tanda (8 ítems, los de mayor impacto y menor riesgo):
+
+- **Animación de apertura de popups:** fundido + acercamiento (de 0.9 a 1.0 de escala) la primera vez que se abre un popup — no se repite en cada refresco (cambiar de cantidad, comprar algo), solo en la apertura real.
+- **Botón "X" circular** arriba a la derecha de cada popup (además del "Cerrar" de abajo, que se deja para no perder un botón grande y cómodo).
+- **Feedback de "no alcanza el Dinero":** el botón de Nivel ("Subir") y el de desbloquear piso ya no quedan `disabled` cuando falta plata — ahora se pueden tocar siempre, y si no alcanza, vibran en vez de simplemente no responder.
+- **Barra visual de potenciador** (en vez de solo el texto "X/5") en la tarjeta del piso manual y en el popup de Rol (Ascensorista/Recolector).
+- **Luz cálida pulsando** en la ventana del almacén (Piso 0).
+- **Cable del Ascensorista con un leve balanceo** (antes una línea perfectamente recta) — más marcado cuanto más lejos está de la polea.
+- **Brillo de los pisos automatizados parpadeando sutil** (antes a opacidad fija), con fase propia por piso para que no se vean todos sincronizados.
+
+**Archivos afectados:**
+- `game/assets/icons/close_x.svg` (nuevo).
+- `game/scripts/Main.gd` (`_render_popup`/`_play_popup_open_animation` nuevos; `_shake_node` nuevo, usado en el botón de Nivel y el de desbloquear piso; `_build_floor_row`/`_fill_floor_level_popup`/`_fill_install_popup` con barra de potenciador; `_update_elevator_cable` con balanceo; `_build_floors_section` con la luz del almacén).
+
+**Cómo verificar:**
+1. Abrir cualquier popup: aparece con un fundido + acercamiento, no de golpe.
+2. Tocar "Subir" o "Desbloquear" sin Dinero suficiente: el botón vibra en vez de no responder.
+3. Un piso manual muestra una barra de progreso hacia el potenciador, no solo el número.
+4. La ventana del almacén (Piso 0) tiene una luz cálida pulsando.
+5. El cable del Ascensorista se balancea levemente, no es una línea recta fija.
+6. Verificado con Godot + Xvfb, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 98 ítems del plan de 100+ mejoras — siguen en las próximas tandas (partes 77+), con el mismo criterio: lotes chicos, verificados y subidos uno por uno.
+
+---
+
 ## [2026-12-06] Fase 7 (parte 75) — Mineros desincronizados + variados, botón de desbloquear rediseñado, viñeta de profundidad
 
 **Qué se hizo:**
