@@ -15,6 +15,33 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 80) — Plan de 100+ mejoras visuales, tanda 5: monedas al vender, splash con pulso, olas y nubes animadas
+
+**Qué se hizo:**
+Quinta tanda del plan de 100+ mejoras visuales (ver parte 76 para el plan completo) — todos ítems solo de código, sin arte nuevo.
+
+- **Monedas saltando al vender:** antes la única confirmación visual del Recolector era el texto "vendido" — ahora también saltan unas monedas (mismo truco que los pedacitos de carbón del Minero, otra paleta de color).
+- **Botón "Jugar" con pulso continuo** en la pantalla de inicio, y una **transición de salida mejorada** (fundido + acercamiento leve en vez de solo un fundido plano).
+- **Olas respirando** en el Mapa de Continentes (modo detalle) — antes quedaban fijas.
+- **Nubes decorativas derivando despacio** en el overview del mapa — el mar ya no se siente tan vacío/estático.
+- **Otro caso del bug de tweens infinitos** (ver parte 78): el pulso del botón "Jugar" también lo disparaba, aunque `splash` nunca se reconstruye — alcanza con que se LIBERE una sola vez (al tocar "Jugar") mientras el tween sigue activo. Corregido con `set_loops(500)`, igual que las olas y las nubes nuevas de esta misma tanda (ambas viven en contenedores que se reconstruyen).
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`COIN_PARTICLE_COLORS`/`_spawn_coin_burst` nuevos, usado en `_collector_pass`; pulso + transición de salida en `_show_splash_screen`; olas animadas en `_refresh_continent_map`; `CONTINENT_OVERVIEW_CLOUD_FRACTIONS` + nubes nuevas en `_refresh_continent_overview`).
+
+**Cómo verificar:**
+1. Cuando el Recolector llega al almacén con una venta automática: además de "vendido", saltan monedas.
+2. Pantalla de inicio: el botón "Jugar" pulsa solo; al tocarlo, la pantalla se acerca un poco mientras se desvanece (no solo un fundido plano).
+3. Mapa de Continentes (modo detalle): las olas del mar laten de a poco.
+4. Overview del mapa: se ven nubes translúcidas derivando despacio.
+5. Verificado con Godot + Xvfb, incluyendo una prueba de estrés (entrar/salir del detalle del mapa varias veces seguidas) para confirmar que no vuelve a aparecer "Infinite loop detected" en ningún nodo nuevo de esta tanda.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan ~87 ítems del plan de 100+ mejoras — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 79) — Plan de 100+ mejoras visuales, tanda 4: confetti al desbloquear un piso
 
 **Qué se hizo:**

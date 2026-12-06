@@ -328,6 +328,17 @@ const COAL_CHIP_COLORS := [
 	Color(0.95, 0.65, 0.25),
 ]
 
+# Monedas que saltan del Recolector al vender — a pedido del usuario (plan de
+# 100+ mejoras, categoría I): antes la única confirmación visual era el
+# texto flotante "vendido", sin ninguna partícula (el Dinero del HUD ya
+# sube solo, de forma continua, así que acá no hace falta mostrar NINGÚN
+# monto — solo el festejo).
+const COIN_PARTICLE_COLORS := [
+	Color(1.0, 0.84, 0.2),
+	Color(0.85, 0.65, 0.1),
+	Color(1.0, 0.95, 0.6),
+]
+
 # Confetti al llegar a un hito de Nivel de piso (ver FLOOR_LEVEL_MILESTONES/
 # _spawn_confetti(), llamado desde el botón "Subir nivel" del popup de Nivel).
 const CONFETTI_COLORS := [
@@ -593,6 +604,20 @@ func _show_splash_screen() -> void:
 	play_btn.add_theme_font_size_override("font_size", 20)
 	splash.add_child(play_btn)
 
+	# Pulso continuo — a pedido del usuario (plan de 100+ mejoras, categoría
+	# H): "Jugar" invita más a tocarlo que quieto. `set_loops(500)`, NO
+	# infinito: aunque `splash` no se reconstruye nunca, SÍ se destruye una
+	# vez (al tocar "Jugar"), y eso alcanza para que un loop infinito tire
+	# "Infinite loop detected" (encontrado probando esto mismo — no hace
+	# falta que algo se reconstruya EN LOOP para pisar este bug, con que se
+	# libere una sola vez mientras el tween sigue activo ya pasa).
+	play_btn.pivot_offset = play_btn.size / 2.0
+	var play_btn_tw := create_tween()
+	play_btn_tw.set_loops(500)
+	play_btn_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	play_btn_tw.tween_property(play_btn, "scale", Vector2(1.08, 1.08), 0.55)
+	play_btn_tw.tween_property(play_btn, "scale", Vector2(1.0, 1.0), 0.55)
+
 	play_btn.pressed.connect(func():
 		play_btn.disabled = true
 		# Este toque es el primer gesto real del jugador — además de sacar la
@@ -600,8 +625,14 @@ func _show_splash_screen() -> void:
 		# (varios navegadores no dejan sonar nada hasta el primer clic/toque
 		# real del usuario).
 		SoundManager.start_music()
+		# Antes solo un fundido — ahora un acercamiento leve en paralelo, para
+		# que se sienta más "entrando a la mina" que un simple apagón.
+		splash.pivot_offset = splash.size / 2.0
 		var tween := create_tween()
+		tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tween.set_parallel(true)
 		tween.tween_property(splash, "modulate:a", 0.0, 0.35)
+		tween.tween_property(splash, "scale", Vector2(1.08, 1.08), 0.35)
 		await tween.finished
 		splash.queue_free()
 	)
@@ -1408,6 +1439,31 @@ func _spawn_coal_chips(pos: Vector2) -> void:
 		tween.tween_property(chip, "position", target, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_property(chip, "modulate:a", 0.0, 0.35).set_delay(0.08)
 		tween.chain().tween_callback(chip.queue_free)
+
+
+# Monedas saltando — ver COIN_PARTICLE_COLORS más arriba. Mismo patrón que
+# _spawn_coal_chips (ColorRects chicos, saltan y se desvanecen), solo con
+# otra paleta y un salto un poco más alto/lento para que se lea distinto
+# ("plata", no "piedra").
+func _spawn_coin_burst(pos: Vector2) -> void:
+	var coin_count := 4
+	for i in range(coin_count):
+		var coin := ColorRect.new()
+		var coin_size: float = randf_range(4.0, 7.0)
+		coin.size = Vector2(coin_size, coin_size)
+		coin.color = COIN_PARTICLE_COLORS[randi() % COIN_PARTICLE_COLORS.size()]
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fx_layer.add_child(coin)
+		coin.global_position = pos + Vector2(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0))
+		var dir := Vector2(randf_range(-0.8, 0.8), -1.0).normalized()
+		var dist: float = randf_range(18.0, 34.0)
+		var target: Vector2 = coin.position + dir * dist
+
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(coin, "position", target, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(coin, "modulate:a", 0.0, 0.45).set_delay(0.12)
+		tween.chain().tween_callback(coin.queue_free)
 
 
 # center: posición GLOBAL (normalmente el centro del popup de Nivel) donde
@@ -3143,6 +3199,7 @@ func _collector_pass(going_right: bool) -> void:
 		collector_sprite.position.y = base_y
 	if going_right and is_instance_valid(collector_sprite):
 		_spawn_floating_text(collector_sprite.global_position, "vendido")
+		_spawn_coin_burst(collector_sprite.global_position)
 
 
 # ============================================================
@@ -4418,6 +4475,16 @@ const CONTINENT_OVERVIEW_POS := [
 	Vector2(0.62, 0.84),
 ]
 const CONTINENT_OVERVIEW_BADGE_SIZE := Vector2(118, 104)
+# Posiciones (fracción 0..1) de las nubes decorativas del overview — fijas
+# (no al azar) para que no salten de lugar cada vez que se reconstruye el
+# overview, igual que CONTINENT_MAP_WAVE_FRACTIONS más abajo para las olas
+# del modo detalle.
+const CONTINENT_OVERVIEW_CLOUD_FRACTIONS := [
+	Vector2(0.05, 0.08),
+	Vector2(0.55, 0.3),
+	Vector2(0.15, 0.62),
+	Vector2(0.6, 0.78),
+]
 
 # 42 puntos (antes 14) — con el canvas mucho más grande desde la parte 55,
 # 14 se veían demasiado sueltos. Fijos (no al azar) para que no salten de
@@ -4623,6 +4690,41 @@ func _refresh_continent_overview() -> void:
 	sea.color = Color(0.067, 0.157, 0.235)
 	sea.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	continent_map_overview_container.add_child(sea)
+
+	# Nubes decorativas, derivando despacio — a pedido del usuario (plan de
+	# 100+ mejoras, categoría G/E): sin arte nuevo, solo óvalos translúcidos
+	# (mismo truco que las "olas" del modo detalle) para que el mar del
+	# overview no se sienta tan vacío/estático. `set_loops(500)`, no
+	# infinito: este contenedor se reconstruye cada vez que se vuelve al
+	# overview (ver _back_to_continent_overview).
+	for cloud_frac in CONTINENT_OVERVIEW_CLOUD_FRACTIONS:
+		var cloud := Panel.new()
+		var cloud_sb := StyleBoxFlat.new()
+		cloud_sb.bg_color = Color(1, 1, 1, 0.07)
+		var cloud_w: float = randf_range(70.0, 130.0)
+		var cloud_h: float = cloud_w * 0.38
+		cloud_sb.corner_radius_top_left = int(cloud_h / 2.0)
+		cloud_sb.corner_radius_top_right = int(cloud_h / 2.0)
+		cloud_sb.corner_radius_bottom_left = int(cloud_h / 2.0)
+		cloud_sb.corner_radius_bottom_right = int(cloud_h / 2.0)
+		cloud.add_theme_stylebox_override("panel", cloud_sb)
+		cloud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cloud.anchor_left = cloud_frac.x
+		cloud.anchor_right = cloud_frac.x
+		cloud.anchor_top = cloud_frac.y
+		cloud.anchor_bottom = cloud_frac.y
+		cloud.offset_left = 0
+		cloud.offset_top = -cloud_h / 2.0
+		cloud.offset_bottom = cloud_h / 2.0
+		cloud.offset_right = cloud_w
+		continent_map_overview_container.add_child(cloud)
+		var cloud_tw := create_tween()
+		cloud_tw.set_loops(500)
+		cloud_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var drift: float = randf_range(14.0, 26.0)
+		var drift_dur: float = randf_range(5.0, 9.0)
+		cloud_tw.tween_property(cloud, "position:x", cloud.position.x + drift, drift_dur)
+		cloud_tw.tween_property(cloud, "position:x", cloud.position.x, drift_dur)
 
 	var hint_lbl := Label.new()
 	hint_lbl.text = "Tocá una isla para entrar"
@@ -4834,6 +4936,20 @@ func _refresh_continent_map(focus_active_mine: bool = false, focus_continent: in
 		wave.size = Vector2(wave_size, wave_size)
 		wave.position = (frac as Vector2) * canvas_size - wave.size / 2.0
 		continent_map_canvas.add_child(wave)
+		# Olas respirando (alpha subiendo/bajando de a poco) — a pedido del
+		# usuario (plan de 100+ mejoras, categoría G): antes quedaban fijas,
+		# un mar sin ningún movimiento. `set_loops(500)` (NO infinito): este
+		# nodo vive en continent_map_canvas, que se reconstruye entero cada
+		# vez que cambia el zoom — un loop infinito de verdad acá tiraría
+		# "Infinite loop detected" la próxima vez que se reconstruya con el
+		# tween todavía activo (mismo bug ya encontrado y corregido en
+		# floor_auto_fx/claim_btn, ver BITACORA parte 78).
+		var wave_tw := create_tween()
+		wave_tw.set_loops(500)
+		wave_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var wave_dur: float = randf_range(1.8, 3.2)
+		wave_tw.tween_property(wave, "modulate:a", randf_range(0.35, 0.6), wave_dur)
+		wave_tw.tween_property(wave, "modulate:a", 1.0, wave_dur)
 
 	# Ruta marítima entre continentes consecutivos — PUNTEADA de verdad (varios
 	# segmentos cortos con huecos, no una línea sólida) y con un barquito en
