@@ -15,6 +15,25 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 90) — Revertir parte 89: el juego debe quedarse SIEMPRE en formato vertical
+
+**Qué se hizo:**
+La parte 89 (`window/stretch/aspect` → `"expand"`) sacaba las franjas negras en ventanas anchas, pero lo hacía ESTIRANDO el juego a formato horizontal (ancho completo de la ventana) — el usuario aclaró enseguida que NO quería eso: el juego tiene que quedarse en formato vertical siempre, nunca pasar a horizontal, aunque la ventana del navegador sea ancha. Se revirtió `window/stretch/aspect` de vuelta a `"keep"` (el valor de antes de la parte 89): en una ventana ancha de escritorio el juego vuelve a verse como una columna vertical centrada (con franjas a los costados, inevitable si se quiere mantener la forma vertical en una ventana más ancha que alta), y en el celular se ve igual que siempre.
+
+**Archivos afectados:**
+- `game/project.godot` (`window/stretch/aspect`: `"expand"` → `"keep"`, de vuelta al original).
+
+**Cómo verificar:**
+1. En una ventana de escritorio ancha, el juego se ve como una columna vertical (no se estira a lo ancho).
+2. En el celular, se ve igual que siempre.
+3. Verificado con Godot + Xvfb en 1600x900, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Queda pendiente el reclamo real del usuario (la franja gris/foto que se ve abajo del juego en su captura) — muy probablemente es la ventana del navegador NO maximizada hasta el borde inferior real de la pantalla (mostrando el fondo de escritorio de Windows debajo), no un bug del canvas del juego. A confirmar con el usuario si al maximizar la ventana (o con F11) esa franja desaparece. Si el usuario quiere, como alternativa EN FORMATO VERTICAL, se podría rellenar las franjas de los costados con algo más agradable que negro liso (por ejemplo un fondo desenfocado de la propia mina) en vez de dejarlas negras — a confirmar si lo quiere antes de tocarlo.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 89) — Pantalla completa de verdad (sin franjas negras a los costados)
 
 **Qué se hizo:**
