@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 82) — Plan de 100+ mejoras visuales, tanda 7: polvo al desbloquear un piso
+
+**Qué se hizo:**
+Séptima tanda del plan de 100+ mejoras visuales (ver parte 76 para el plan completo) — solo código, sin arte nuevo.
+
+- **Polvo al desbloquear un piso:** junto con el confetti ya existente (parte 79), ahora también salta un puñado de círculos grises expandiéndose y desvaneciéndose, como si se derrumbara la pared que tapaba el piso nuevo.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`DUST_PUFF_COLOR`/`_spawn_dust_puff` nuevos, usado junto a `_spawn_confetti` en `_build_locked_floor_row`).
+
+**Cómo verificar:**
+1. Desbloquear cualquier piso: además del confetti, se ve un polvo gris expandiéndose brevemente.
+2. Verificado con Godot + Xvfb, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esta tanda se completan 7 rondas (partes 76-82) del plan de 100+ mejoras, unos 25 ítems en total — los que quedan son en su mayoría más subjetivos de verificar por captura (jerarquía tipográfica, consistencia de colores) o ya necesitan arte nuevo (fondos con parallax, variantes por bioma, nuevos sprites), así que conviene una revisión con el usuario antes de seguir.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 81) — Plan de 100+ mejoras visuales, tanda 6: Logros separados en 2 grupos, rebote del ícono de Dinero, destello al subir de nivel
 
 **Qué se hizo:**

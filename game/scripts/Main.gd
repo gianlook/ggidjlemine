@@ -339,6 +339,12 @@ const COIN_PARTICLE_COLORS := [
 	Color(1.0, 0.95, 0.6),
 ]
 
+# Polvo al desbloquear un piso — a pedido del usuario (plan de 100+ mejoras,
+# categoría I): junto con el confetti (_spawn_confetti), un puñado de
+# círculos grises expandiéndose y desvaneciéndose, como si se derrumbara la
+# pared que tapaba el piso nuevo.
+const DUST_PUFF_COLOR := Color(0.55, 0.52, 0.48)
+
 # Confetti al llegar a un hito de Nivel de piso (ver FLOOR_LEVEL_MILESTONES/
 # _spawn_confetti(), llamado desde el botón "Subir nivel" del popup de Nivel).
 const CONFETTI_COLORS := [
@@ -1467,6 +1473,39 @@ func _spawn_coin_burst(pos: Vector2) -> void:
 		tween.chain().tween_callback(coin.queue_free)
 
 
+# Puñado de círculos grises expandiéndose y desvaneciéndose — ver
+# DUST_PUFF_COLOR más arriba, llamado junto con _spawn_confetti al
+# desbloquear un piso nuevo.
+func _spawn_dust_puff(pos: Vector2) -> void:
+	var puff_count := 4
+	for i in range(puff_count):
+		var puff := Panel.new()
+		var puff_size: float = randf_range(10.0, 18.0)
+		var puff_sb := StyleBoxFlat.new()
+		puff_sb.bg_color = DUST_PUFF_COLOR
+		puff_sb.corner_radius_top_left = int(puff_size / 2.0)
+		puff_sb.corner_radius_top_right = int(puff_size / 2.0)
+		puff_sb.corner_radius_bottom_left = int(puff_size / 2.0)
+		puff_sb.corner_radius_bottom_right = int(puff_size / 2.0)
+		puff.add_theme_stylebox_override("panel", puff_sb)
+		puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		puff.size = Vector2(puff_size, puff_size)
+		puff.pivot_offset = puff.size / 2.0
+		puff.modulate.a = 0.5
+		fx_layer.add_child(puff)
+		puff.global_position = pos + Vector2(randf_range(-6.0, 6.0), randf_range(-6.0, 6.0)) - puff.size / 2.0
+		var dir := Vector2(randf_range(-1.0, 1.0), randf_range(-0.6, 0.2)).normalized()
+		var dist: float = randf_range(10.0, 20.0)
+		var target: Vector2 = puff.position + dir * dist
+
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(puff, "position", target, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(puff, "scale", Vector2(1.8, 1.8), 0.5)
+		tween.tween_property(puff, "modulate:a", 0.0, 0.5)
+		tween.chain().tween_callback(puff.queue_free)
+
+
 # center: posición GLOBAL (normalmente el centro del popup de Nivel) donde
 # explota el confetti — ver FLOOR_LEVEL_MILESTONES, llamado desde el botón
 # "Subir nivel" cuando el Nivel nuevo cae justo en uno de esos hitos. Va en
@@ -2497,6 +2536,7 @@ func _build_locked_floor_row(i: int, f: Dictionary) -> Control:
 			# Nivel festejaban con confetti, desbloquear un piso entero
 			# quedaba sin ningún festejo.
 			_spawn_confetti(confetti_pos)
+			_spawn_dust_puff(confetti_pos)
 	)
 	inner.add_child(unlock_btn)
 
