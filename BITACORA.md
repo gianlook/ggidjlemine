@@ -15,6 +15,30 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-06] Fase 8 (parte 81) — Plan de 100+ mejoras visuales, tanda 6: Logros separados en 2 grupos, rebote del ícono de Dinero, destello al subir de nivel
+
+**Qué se hizo:**
+Sexta tanda del plan de 100+ mejoras visuales (ver parte 76 para el plan completo) — todos ítems solo de código, sin arte nuevo.
+
+- **Logros separados en "Conseguidos" / "Por conseguir"** (antes una sola lista mezclada, había que leer el ícono de cada fila una por una) — los conseguidos van primero, con un cartel de sección entre los dos grupos y un fondo dorado tenue detrás de cada uno.
+- **Rebote del ícono de Dinero del HUD** en el momento puntual de una venta del Recolector (no en cada pequeño aumento de la producción continua, que sería demasiado seguido).
+- **Destello de "éxito"** en el popup de Nivel de piso al subir de nivel — antes solo los hitos festejaban con confetti, ahora CUALQUIER subida de nivel tiene un brillo dorado breve.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd` (`_fill_achievements_popup`/`_build_achievement_card` reestructurados; `money_icon` ahora es variable de miembro, usado en `_collector_pass`; destello en el botón "Subir" del popup de Nivel).
+
+**Cómo verificar:**
+1. Abrir Logros: se ven primero los conseguidos (fondo dorado tenue) y después los que faltan, con un cartel separando los dos grupos.
+2. El ícono de Dinero del HUD rebota cuando el Recolector vende, no todo el tiempo.
+3. Subir de nivel un piso (con o sin llegar a un hito): el popup tiene un destello dorado breve.
+4. Verificado con Godot + Xvfb, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan ~84 ítems del plan de 100+ mejoras — siguen en las próximas tandas.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 80) — Plan de 100+ mejoras visuales, tanda 5: monedas al vender, splash con pulso, olas y nubes animadas
 
 **Qué se hizo:**

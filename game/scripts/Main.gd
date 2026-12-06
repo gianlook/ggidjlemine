@@ -387,6 +387,7 @@ const MINER_BOB_STEPS := 2.0               # cuántas pisadas entran en cada tra
 const MINER_IDLE_BOB_AMPLITUDE := 1.5      # rebote chico mientras pica o deposita (para que no se vea congelado)
 
 var money_label: Label
+var money_icon: TextureRect
 var rate_label: Label
 var combo_label: Label
 var prestige_btn: Button
@@ -1558,7 +1559,7 @@ func _build_top_bar() -> Control:
 	var money_row := HBoxContainer.new()
 	money_row.add_theme_constant_override("separation", 6)
 	money_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var money_icon := TextureRect.new()
+	money_icon = TextureRect.new()
 	money_icon.texture = ICON_MONEY
 	money_icon.custom_minimum_size = Vector2(22, 22)
 	money_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
@@ -3200,6 +3201,11 @@ func _collector_pass(going_right: bool) -> void:
 	if going_right and is_instance_valid(collector_sprite):
 		_spawn_floating_text(collector_sprite.global_position, "vendido")
 		_spawn_coin_burst(collector_sprite.global_position)
+		# Rebote del ícono de Dinero del HUD — a pedido del usuario (plan de
+		# 100+ mejoras, categoría B/E), solo en ESTE momento puntual (la
+		# venta, no cada vez que el Dinero sube un poco más por la
+		# producción continua, que sería demasiado seguido/spam visual).
+		_pulse_icon(money_icon)
 
 
 # ============================================================
@@ -3541,6 +3547,16 @@ func _fill_floor_level_popup(container: VBoxContainer, floor_index: int) -> void
 		var bought := GameManager.level_up_floor_multi(idx, qty_to_buy)
 		if bought > 0:
 			SoundManager.play_sfx("level_up")
+			# Estela/destello de "éxito" en CUALQUIER subida de nivel, no
+			# solo en los hitos — a pedido del usuario (plan de 100+
+			# mejoras, categoría I). `popup_panel` sigue existiendo
+			# después de _refresh_open_popup() (ese llamado solo destruye
+			# los hijos de `popup_content`, nunca el panel en sí), así
+			# que el brillo no se corta a mitad de camino.
+			if is_instance_valid(popup_panel):
+				popup_panel.modulate = Color(1.3, 1.25, 0.9)
+				var flash_tw := create_tween()
+				flash_tw.tween_property(popup_panel, "modulate", Color(1, 1, 1), 0.3)
 			var new_level: int = old_level + bought
 			var hit_milestone := false
 			for m in FLOOR_LEVEL_MILESTONES:
@@ -4368,42 +4384,95 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 	ach_sub.text = "Permanentes — ni prestigiar ni restablecer la partida los saca."
 	container.add_child(ach_sub)
 
+	# Separados en 2 grupos (conseguidos primero, con un cartel de sección
+	# entre los dos) en vez de una sola lista mezclada — a pedido del
+	# usuario (plan de 100+ mejoras, categoría F): antes había que leer el
+	# ícono de cada fila una por una para notar cuáles ya estaban.
+	var unlocked_achievements: Array = []
+	var locked_achievements: Array = []
 	for a in GameManager.ACHIEVEMENTS:
-		var id: String = a["id"]
-		var unlocked: bool = GameManager.unlocked_achievements.has(id)
-
-		var card := VBoxContainer.new()
-		card.add_theme_constant_override("separation", 4)
-
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-
-		var icon := TextureRect.new()
-		icon.texture = ICON_TROPHY if unlocked else ICON_LOCK
-		icon.custom_minimum_size = Vector2(26, 26)
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		icon.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.4)
-		row.add_child(icon)
-
-		var lbl := Label.new()
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.55)
-		var current: float = float(a["value"]) if unlocked else GameManager.achievement_metric(a["type"])
-		var progress_text: String
-		if unlocked:
-			progress_text = "¡Conseguido!"
+		if GameManager.unlocked_achievements.has(a["id"]):
+			unlocked_achievements.append(a)
 		else:
-			progress_text = "%s/%s" % [GameManager.format_number(current), GameManager.format_number(float(a["value"]))]
-		lbl.text = "%s\n%s — %s Cristales (%s)" % [String(a["name"]), String(a["desc"]), GameManager.format_number(float(a["reward"])), progress_text]
-		row.add_child(lbl)
-		card.add_child(row)
+			locked_achievements.append(a)
 
-		var ach_frac: float = 1.0 if unlocked else (0.0 if float(a["value"]) <= 0.0 else clamp(current / float(a["value"]), 0.0, 1.0))
-		var ach_bar_color := Color(1.0, 0.82, 0.25) if unlocked else Color(0.5, 0.45, 0.35)
-		card.add_child(_build_progress_bar(ach_frac, ach_bar_color))
+	if not unlocked_achievements.is_empty():
+		var unlocked_header := Label.new()
+		unlocked_header.text = "Conseguidos"
+		unlocked_header.add_theme_font_size_override("font_size", 13)
+		unlocked_header.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
+		container.add_child(unlocked_header)
+		for a in unlocked_achievements:
+			container.add_child(_build_achievement_card(a, true))
 
-		container.add_child(card)
+	if not locked_achievements.is_empty():
+		if not unlocked_achievements.is_empty():
+			container.add_child(HSeparator.new())
+		var locked_header := Label.new()
+		locked_header.text = "Por conseguir"
+		locked_header.add_theme_font_size_override("font_size", 13)
+		locked_header.modulate = Color(1, 1, 1, 0.65)
+		container.add_child(locked_header)
+		for a in locked_achievements:
+			container.add_child(_build_achievement_card(a, false))
+
+
+func _build_achievement_card(a: Dictionary, unlocked: bool) -> Control:
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", 4)
+	# `return_node` es lo que se agrega al popup: el propio `card` para los
+	# bloqueados, o el PanelContainer con fondo dorado que lo envuelve para
+	# los conseguidos (ver más abajo) — `card` en sí sigue siendo donde se
+	# agregan fila+barra en los dos casos.
+	var return_node: Control = card
+
+	# Fondo dorado tenue detrás de los ya conseguidos — distinguible de un
+	# vistazo, no solo por el ícono/opacidad de antes.
+	if unlocked:
+		var card_sb := StyleBoxFlat.new()
+		card_sb.bg_color = Color(1.0, 0.82, 0.25, 0.08)
+		card_sb.corner_radius_top_left = 8
+		card_sb.corner_radius_top_right = 8
+		card_sb.corner_radius_bottom_left = 8
+		card_sb.corner_radius_bottom_right = 8
+		card_sb.content_margin_left = 6
+		card_sb.content_margin_right = 6
+		card_sb.content_margin_top = 4
+		card_sb.content_margin_bottom = 4
+		var card_panel := PanelContainer.new()
+		card_panel.add_theme_stylebox_override("panel", card_sb)
+		card_panel.add_child(card)
+		return_node = card_panel
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+
+	var icon := TextureRect.new()
+	icon.texture = ICON_TROPHY if unlocked else ICON_LOCK
+	icon.custom_minimum_size = Vector2(26, 26)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	icon.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.4)
+	row.add_child(icon)
+
+	var lbl := Label.new()
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.55)
+	var current: float = float(a["value"]) if unlocked else GameManager.achievement_metric(a["type"])
+	var progress_text: String
+	if unlocked:
+		progress_text = "¡Conseguido!"
+	else:
+		progress_text = "%s/%s" % [GameManager.format_number(current), GameManager.format_number(float(a["value"]))]
+	lbl.text = "%s\n%s — %s Cristales (%s)" % [String(a["name"]), String(a["desc"]), GameManager.format_number(float(a["reward"])), progress_text]
+	row.add_child(lbl)
+	card.add_child(row)
+
+	var ach_frac: float = 1.0 if unlocked else (0.0 if float(a["value"]) <= 0.0 else clamp(current / float(a["value"]), 0.0, 1.0))
+	var ach_bar_color := Color(1.0, 0.82, 0.25) if unlocked else Color(0.5, 0.45, 0.35)
+	card.add_child(_build_progress_bar(ach_frac, ach_bar_color))
+
+	return return_node
 
 
 # ---------- Mapa de Continentes: "mar" con los 5 Continentes como islas ----------
