@@ -6,11 +6,6 @@ extends Control
 # para poder validar la mecánica antes de invertir en arte.
 # ============================================================
 
-const ROLE_NAMES := {
-	"minero": "Minero",
-	"ascensorista": "Ascensorista",
-	"recolector": "Recolector",
-}
 const SINGLE_ROLE_ORDER := ["ascensorista", "recolector"]
 
 # ---------- Arte (Fase 2) ----------
@@ -1098,7 +1093,7 @@ func _build_ui() -> void:
 	# cuando de verdad hay algo que desbloquear con él.
 	continents_button = Button.new()
 	continents_button.icon = ICON_GLOBE
-	continents_button.tooltip_text = "Continentes"
+	continents_button.tooltip_text = Localization.t("tooltip_continents")
 	continents_button.custom_minimum_size = UTILITY_ICON_SIZE
 	continents_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	continents_button.pressed.connect(func(): _open_continent_map())
@@ -1231,7 +1226,7 @@ func _build_ui() -> void:
 	# _fill_event_popup), así que no hace falta esconderlo.
 	event_button = Button.new()
 	event_button.icon = ICON_SPARKLE
-	event_button.tooltip_text = "Eventos"
+	event_button.tooltip_text = Localization.t("tooltip_events")
 	event_button.custom_minimum_size = UTILITY_ICON_SIZE
 	event_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	event_button.pressed.connect(func(): _open_event_popup())
@@ -1282,7 +1277,7 @@ func _build_ui() -> void:
 	no_ads_badge = Button.new()
 	no_ads_badge.icon = ICON_NO_ADS
 	no_ads_badge.expand_icon = true
-	no_ads_badge.tooltip_text = "Quitar anuncios"
+	no_ads_badge.tooltip_text = Localization.t("tooltip_remove_ads")
 	no_ads_badge.anchor_left = 0.0
 	no_ads_badge.anchor_right = 0.0
 	no_ads_badge.anchor_top = 0.0
@@ -1302,7 +1297,7 @@ func _build_ui() -> void:
 	daily_chest_btn = Button.new()
 	daily_chest_btn.icon = ICON_CHEST
 	daily_chest_btn.expand_icon = true
-	daily_chest_btn.tooltip_text = "Cofre diario"
+	daily_chest_btn.tooltip_text = Localization.t("tooltip_daily_chest")
 	daily_chest_btn.anchor_left = 0.0
 	daily_chest_btn.anchor_right = 0.0
 	daily_chest_btn.anchor_top = 0.0
@@ -1349,7 +1344,7 @@ func _build_ui() -> void:
 	var floor_nav_up_btn := Button.new()
 	floor_nav_up_btn.icon = ICON_ARROW_UP
 	floor_nav_up_btn.expand_icon = true
-	floor_nav_up_btn.tooltip_text = "Ir arriba (Piso 0)"
+	floor_nav_up_btn.tooltip_text = Localization.t("tooltip_nav_up")
 	floor_nav_up_btn.anchor_left = 0.0
 	floor_nav_up_btn.anchor_right = 0.0
 	floor_nav_up_btn.anchor_top = 0.0
@@ -1364,7 +1359,7 @@ func _build_ui() -> void:
 	var floor_nav_down_btn := Button.new()
 	floor_nav_down_btn.icon = ICON_ARROW_DOWN
 	floor_nav_down_btn.expand_icon = true
-	floor_nav_down_btn.tooltip_text = "Ir al piso actual"
+	floor_nav_down_btn.tooltip_text = Localization.t("tooltip_nav_down")
 	floor_nav_down_btn.anchor_left = 0.0
 	floor_nav_down_btn.anchor_right = 0.0
 	floor_nav_down_btn.anchor_top = 0.0
@@ -1422,7 +1417,7 @@ func _build_ui() -> void:
 	achievements_btn = Button.new()
 	achievements_btn.icon = ICON_TROPHY
 	achievements_btn.expand_icon = true
-	achievements_btn.tooltip_text = "Logros y misiones diarias"
+	achievements_btn.tooltip_text = Localization.t("tooltip_achievements")
 	achievements_btn.anchor_left = 0.0
 	achievements_btn.anchor_right = 0.0
 	achievements_btn.anchor_top = 0.0
@@ -1463,7 +1458,7 @@ func _build_ui() -> void:
 	ad_bonus_btn = Button.new()
 	ad_bonus_btn.icon = TEX_MINERO
 	ad_bonus_btn.expand_icon = true
-	ad_bonus_btn.tooltip_text = "¡Veta encontrada!"
+	ad_bonus_btn.tooltip_text = Localization.t("tooltip_vein_found")
 	ad_bonus_btn.visible = false
 	ad_bonus_btn.anchor_left = 1.0
 	ad_bonus_btn.anchor_right = 1.0
@@ -1758,7 +1753,7 @@ func _build_top_bar() -> Control:
 	# Ascensorista real (el del carril largo, ver _build_floors_section).
 	var minero_btn := Button.new()
 	minero_btn.icon = ICON_PICKAXE
-	minero_btn.tooltip_text = "Minero — cambiar potenciador"
+	minero_btn.tooltip_text = Localization.t("tooltip_change_booster") % _role_display_name("minero")
 	minero_btn.pressed.connect(func(): _open_minero_overview_popup())
 	hud_top_row.add_child(minero_btn)
 
@@ -1780,7 +1775,7 @@ func _build_top_bar() -> Control:
 	# cualquier estado) — el toque rápido para producir en modo manual se
 	# mudó al personaje mismo, en la escena de abajo (ver ascensorista_tap).
 	ascensorista_btn.icon = ICON_SWAP
-	ascensorista_btn.tooltip_text = "Ascensorista — ver estado / cambiar potenciador"
+	ascensorista_btn.tooltip_text = Localization.t("tooltip_view_change_booster") % _role_display_name("ascensorista")
 	ascensorista_btn.pressed.connect(func(): _open_role_popup("ascensorista"))
 	hud_top_row.add_child(ascensorista_btn)
 
@@ -1791,13 +1786,13 @@ func _build_top_bar() -> Control:
 	# ícono para que sea simétrico con Minero/Ascensorista y siempre se
 	# pueda abrir el popup, en cualquier estado.
 	recolector_btn.icon = ICON_CRATE
-	recolector_btn.tooltip_text = "Recolector — ver estado / cambiar potenciador"
+	recolector_btn.tooltip_text = Localization.t("tooltip_view_change_booster") % _role_display_name("recolector")
 	recolector_btn.pressed.connect(func(): _open_role_popup("recolector"))
 	hud_top_row.add_child(recolector_btn)
 
 	var almacen_btn := Button.new()
 	almacen_btn.icon = ICON_BACKPACK
-	almacen_btn.tooltip_text = "Almacén de potenciadores"
+	almacen_btn.tooltip_text = Localization.t("tooltip_booster_stash")
 	almacen_btn.pressed.connect(func(): _open_general_popup())
 	hud_top_row.add_child(almacen_btn)
 
@@ -2176,9 +2171,9 @@ func _refresh_labels() -> void:
 	achievements_badge_dot.visible = any_mission_claimable
 
 	continents_badge_dot.visible = GameManager.has_any_pending_mine_offline_earnings()
-	continents_button.tooltip_text = "Continentes"
+	continents_button.tooltip_text = Localization.t("tooltip_continents")
 	if continents_badge_dot.visible:
-		continents_button.tooltip_text = "Continentes — tenés %s esperando en otras minas" % GameManager.format_number(GameManager.total_pending_mine_offline_earnings())
+		continents_button.tooltip_text = Localization.t("tooltip_continents_pending") % GameManager.format_number(GameManager.total_pending_mine_offline_earnings())
 
 	# Bonificación por anuncio — chequeado acá (cada frame, como el resto de
 	# _refresh_labels) porque GameManager NO emite state_changed en su tick
@@ -2198,7 +2193,7 @@ func _refresh_labels() -> void:
 	# Ahora es un ícono fijo de la barra de abajo (ver _build_ui), siempre
 	# visible — el tooltip avisa si hay un evento corriendo ahora mismo.
 	var ev := GameManager.current_event()
-	event_button.tooltip_text = "Evento: %s" % String(ev["name"]) if not ev.is_empty() else "Eventos"
+	event_button.tooltip_text = Localization.t("tooltip_event_active") % String(ev["name"]) if not ev.is_empty() else Localization.t("tooltip_events")
 
 	# "Insignia PREMIUM" (uno de los 4 beneficios prometidos en el popup): un
 	# resplandor dorado en el ícono de la barra de abajo mientras esté activo,
@@ -2359,6 +2354,13 @@ func _format_offline_duration(seconds: float) -> String:
 
 func _current_mine_id() -> String:
 	return GameManager.MINES[GameManager.current_mine]["id"]
+
+
+# Nombre del rol traducido (ver Localization.gd) — se usa en vez de un
+# diccionario fijo en todos los lugares donde ese nombre se le muestra al
+# jugador, para que responda al idioma elegido en Ajustes.
+func _role_display_name(role_name: String) -> String:
+	return Localization.t("role_" + role_name)
 
 
 func _current_role_texture(role_name: String) -> Texture2D:
@@ -3700,7 +3702,7 @@ func _open_floor_level_popup(floor_index: int) -> void:
 func _open_role_level_popup(role_name: String) -> void:
 	var level: int = int(GameManager.roles[role_name].get("level", 1))
 	_role_level_buy_qty = 1
-	_open_popup("%s — Nivel %d" % [ROLE_NAMES[role_name], level], func(container):
+	_open_popup(Localization.t("role_level_title") % [_role_display_name(role_name), level], func(container):
 		_fill_role_level_popup(container, role_name)
 	)
 
@@ -4013,7 +4015,7 @@ func _fill_role_level_popup(container: VBoxContainer, role_name: String) -> void
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	var title_lbl := Label.new()
-	title_lbl.text = "%s — Nivel %d" % [ROLE_NAMES[role_name], level]
+	title_lbl.text = Localization.t("role_level_title") % [_role_display_name(role_name), level]
 	title_lbl.add_theme_font_size_override("font_size", 15)
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	title_box.add_child(title_lbl)
@@ -4127,7 +4129,7 @@ func _build_role_qty_selector_row(role_name: String) -> Control:
 # y en la lista principal los pisos automatizados quedan solo con la escena
 # (el Minero picando), sin texto ni botón encima.
 func _open_minero_overview_popup() -> void:
-	_open_popup("Minero", func(container):
+	_open_popup(_role_display_name("minero"), func(container):
 		_fill_minero_overview_popup(container)
 	)
 
@@ -4142,7 +4144,7 @@ func _fill_minero_overview_popup(container: VBoxContainer) -> void:
 	header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	header.add_child(header_icon)
 	var header_title := Label.new()
-	header_title.text = "Minero"
+	header_title.text = _role_display_name("minero")
 	header_title.add_theme_font_size_override("font_size", 18)
 	header.add_child(header_title)
 	container.add_child(header)
@@ -4195,31 +4197,31 @@ func _fill_minero_overview_popup(container: VBoxContainer) -> void:
 
 
 func _open_role_popup(role_name: String) -> void:
-	_open_popup(ROLE_NAMES[role_name], func(container):
+	_open_popup(_role_display_name(role_name), func(container):
 		_fill_install_popup(container, role_name, -1)
 	)
 
 
 func _open_general_popup() -> void:
-	_open_popup("Almacén de potenciadores", func(container):
+	_open_popup(Localization.t("tooltip_booster_stash"), func(container):
 		_fill_general_popup(container)
 	, Color(0.8, 0.6, 0.25))
 
 
 func _open_prestige_popup() -> void:
-	_open_popup("Prestigio", func(container):
+	_open_popup(Localization.t("prestige_title"), func(container):
 		_fill_prestige_popup(container)
 	, Color(0.45, 0.55, 0.95))
 
 
 func _open_mine_popup() -> void:
-	_open_popup("Elegir mina", func(container):
+	_open_popup(Localization.t("choose_mine_title"), func(container):
 		_fill_mine_popup(container)
 	)
 
 
 func _open_remove_ads_popup() -> void:
-	_open_popup("Quitar anuncios", func(container):
+	_open_popup(Localization.t("tooltip_remove_ads"), func(container):
 		_fill_remove_ads_popup(container)
 	)
 
@@ -4306,13 +4308,13 @@ func _open_skins_popup() -> void:
 func _fill_skins_popup(container: VBoxContainer) -> void:
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-	intro.text = "Cambiá el traje de cada personaje — algunas skins también dan un envión de velocidad por un rato."
+	intro.text = Localization.t("skins_intro")
 	container.add_child(intro)
 
 	for role_name in _single_role_order_with_minero():
 		container.add_child(HSeparator.new())
 		var role_title := Label.new()
-		role_title.text = ROLE_NAMES[role_name]
+		role_title.text = _role_display_name(role_name)
 		role_title.add_theme_font_size_override("font_size", 16)
 		container.add_child(role_title)
 		container.add_child(_build_skin_card(role_name, ""))
@@ -4375,7 +4377,7 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 	top_row.add_child(info_box)
 
 	var name_lbl := Label.new()
-	name_lbl.text = "Look de siempre" if is_default else String(GameManager.SKINS[skin_id]["name"])
+	name_lbl.text = Localization.t("skins_default_look") if is_default else String(GameManager.SKINS[skin_id]["name"])
 	if is_equipped:
 		name_lbl.text += " ✓"
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -4388,15 +4390,15 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 		sub_lbl.modulate = Color(1, 1, 1, 0.75)
 		sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		if skin.has("effect_pct"):
-			sub_lbl.text = "+%d%% velocidad por %d min (activable)" % [int(skin["effect_pct"]), int(skin["effect_minutes"])]
+			sub_lbl.text = Localization.t("skins_effect_desc") % [int(skin["effect_pct"]), int(skin["effect_minutes"])]
 		else:
-			sub_lbl.text = "Solo cosmética"
+			sub_lbl.text = Localization.t("skins_cosmetic_only")
 		info_box.add_child(sub_lbl)
 
 	if not owned:
 		var skin: Dictionary = GameManager.SKINS[skin_id]
 		var buy_btn := Button.new()
-		buy_btn.text = "Comprar $%.2f" % float(skin["price_usd"])
+		buy_btn.text = Localization.t("skins_buy") % float(skin["price_usd"])
 		buy_btn.pressed.connect(func():
 			GameManager.buy_skin_simulated(skin_id)
 			_refresh_open_popup()
@@ -4405,7 +4407,7 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 	else:
 		if not is_equipped:
 			var equip_btn := Button.new()
-			equip_btn.text = "Equipar"
+			equip_btn.text = Localization.t("skins_equip")
 			equip_btn.pressed.connect(func():
 				if is_default:
 					GameManager.unequip_skin(role_name)
@@ -4417,7 +4419,7 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 		if not is_default and GameManager.SKINS[skin_id].has("effect_pct"):
 			var buff: Dictionary = GameManager.active_buffs.get("efecto_" + role_name, {"active": false})
 			var effect_btn := Button.new()
-			effect_btn.text = "Efecto activo" if buff.get("active", false) else "Activar efecto"
+			effect_btn.text = Localization.t("skins_effect_active") if buff.get("active", false) else Localization.t("skins_activate_effect")
 			effect_btn.disabled = buff.get("active", false)
 			effect_btn.pressed.connect(func():
 				GameManager.activate_skin_effect(skin_id)
@@ -4507,7 +4509,7 @@ func _fill_premium_popup(container: VBoxContainer) -> void:
 
 
 func _open_settings_popup() -> void:
-	_open_popup("Ajustes", func(container):
+	_open_popup(Localization.t("settings_title"), func(container):
 		_fill_settings_popup(container)
 	)
 
@@ -4522,7 +4524,7 @@ func _fill_settings_popup(container: VBoxContainer) -> void:
 	container.add_child(HSeparator.new())
 
 	var sfx_btn := Button.new()
-	sfx_btn.text = "Sonido: %s" % ("Activado" if not GameManager.sfx_muted else "Desactivado")
+	sfx_btn.text = Localization.t("settings_sound") % (Localization.t("settings_on") if not GameManager.sfx_muted else Localization.t("settings_off"))
 	sfx_btn.icon = ICON_SPARKLE
 	sfx_btn.pressed.connect(func():
 		SoundManager.set_sfx_muted(not GameManager.sfx_muted)
@@ -4533,7 +4535,7 @@ func _fill_settings_popup(container: VBoxContainer) -> void:
 	container.add_child(sfx_btn)
 
 	var music_btn := Button.new()
-	music_btn.text = "Música: %s" % ("Activada" if not GameManager.music_muted else "Desactivada")
+	music_btn.text = Localization.t("settings_music") % (Localization.t("settings_on") if not GameManager.music_muted else Localization.t("settings_off"))
 	music_btn.icon = ICON_SPARKLE
 	music_btn.pressed.connect(func():
 		SoundManager.set_music_muted(not GameManager.music_muted)
@@ -4579,13 +4581,13 @@ func _fill_settings_popup(container: VBoxContainer) -> void:
 
 	var reset_lbl := Label.new()
 	reset_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	reset_lbl.text = "Restablecer partida: borra todo el progreso (dinero, minas, pisos, potenciadores) y arranca de cero. Las compras (Quitar anuncios / PREMIUM) no se pierden."
+	reset_lbl.text = Localization.t("settings_reset_desc")
 	container.add_child(reset_lbl)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "Restablecer partida"
+	reset_btn.text = Localization.t("settings_reset_btn")
 	reset_btn.pressed.connect(func():
-		_open_popup("¿Restablecer partida?", func(confirm_container: VBoxContainer):
+		_open_popup(Localization.t("reset_confirm_title"), func(confirm_container: VBoxContainer):
 			_fill_reset_confirm_popup(confirm_container)
 		)
 	)
@@ -4597,13 +4599,13 @@ func _fill_settings_popup(container: VBoxContainer) -> void:
 func _fill_reset_confirm_popup(container: VBoxContainer) -> void:
 	var warn_lbl := Label.new()
 	warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	warn_lbl.text = "Esto borra TODO el progreso de la partida — no se puede deshacer."
+	warn_lbl.text = Localization.t("reset_warn")
 	container.add_child(warn_lbl)
 
 	container.add_child(HSeparator.new())
 
 	var confirm_btn := Button.new()
-	confirm_btn.text = "Sí, borrar todo y empezar de nuevo"
+	confirm_btn.text = Localization.t("reset_confirm_btn")
 	confirm_btn.pressed.connect(func():
 		GameManager.reset_progress()
 		_close_popup()
@@ -4611,7 +4613,7 @@ func _fill_reset_confirm_popup(container: VBoxContainer) -> void:
 	container.add_child(confirm_btn)
 
 	var cancel_btn := Button.new()
-	cancel_btn.text = "Cancelar"
+	cancel_btn.text = Localization.t("cancel")
 	cancel_btn.pressed.connect(func():
 		_open_settings_popup()
 	)
@@ -4619,7 +4621,7 @@ func _fill_reset_confirm_popup(container: VBoxContainer) -> void:
 
 
 func _open_daily_chest_popup() -> void:
-	_open_popup("Cofre diario", func(container):
+	_open_popup(Localization.t("tooltip_daily_chest"), func(container):
 		_fill_daily_chest_popup(container)
 	)
 
@@ -4667,7 +4669,7 @@ func _fill_daily_chest_popup(container: VBoxContainer) -> void:
 
 func _open_wheel_popup() -> void:
 	_wheel_last_result = {}
-	_open_popup("Rueda de bonus", func(container):
+	_open_popup(Localization.t("wheel_title"), func(container):
 		_fill_wheel_popup(container)
 	)
 
@@ -4805,7 +4807,7 @@ func _wheel_spin_and_claim(wheel_spin: Control, slice_deg: float, index: int) ->
 # Bonificación por anuncio ("¡Veta encontrada!") — ver GameManager
 # mine_potential_rate()/claim_ad_bonus() y _tick_ad_bonus().
 func _open_ad_bonus_popup() -> void:
-	_open_popup("¡Veta encontrada!", func(container):
+	_open_popup(Localization.t("tooltip_vein_found"), func(container):
 		_fill_ad_bonus_popup(container)
 	)
 
@@ -4855,7 +4857,7 @@ func _fill_ad_bonus_popup(container: VBoxContainer) -> void:
 
 
 func _open_event_popup() -> void:
-	_open_popup("Evento", func(container):
+	_open_popup(Localization.t("event_title"), func(container):
 		_fill_event_popup(container)
 	)
 
@@ -4917,7 +4919,7 @@ func _fill_event_popup(container: VBoxContainer) -> void:
 
 
 func _open_achievements_popup() -> void:
-	_open_popup("Logros y misiones diarias", func(container):
+	_open_popup(Localization.t("tooltip_achievements"), func(container):
 		_fill_achievements_popup(container)
 	, Color(0.95, 0.8, 0.3))
 
@@ -5308,14 +5310,14 @@ func _build_continent_map_layer() -> void:
 	# solo visible ahí, ver _enter_continent_detail/_back_to_continent_overview.
 	continent_map_back_btn = Button.new()
 	continent_map_back_btn.text = "🗺 Mapa"
-	continent_map_back_btn.tooltip_text = "Volver al mapa completo"
+	continent_map_back_btn.tooltip_text = Localization.t("tooltip_map_back")
 	continent_map_back_btn.visible = false
 	continent_map_back_btn.pressed.connect(_back_to_continent_overview)
 	header.add_child(continent_map_back_btn)
 
 	continent_map_zoom_out_btn = Button.new()
 	continent_map_zoom_out_btn.text = "－"
-	continent_map_zoom_out_btn.tooltip_text = "Alejar"
+	continent_map_zoom_out_btn.tooltip_text = Localization.t("tooltip_zoom_out")
 	continent_map_zoom_out_btn.pressed.connect(func():
 		_continent_map_zoom_index = max(0, _continent_map_zoom_index - 1)
 		_refresh_continent_map()
@@ -5324,7 +5326,7 @@ func _build_continent_map_layer() -> void:
 
 	continent_map_zoom_in_btn = Button.new()
 	continent_map_zoom_in_btn.text = "＋"
-	continent_map_zoom_in_btn.tooltip_text = "Acercar"
+	continent_map_zoom_in_btn.tooltip_text = Localization.t("tooltip_zoom_in")
 	continent_map_zoom_in_btn.pressed.connect(func():
 		_continent_map_zoom_index = min(CONTINENT_MAP_ZOOM_LEVELS.size() - 1, _continent_map_zoom_index + 1)
 		_refresh_continent_map()
@@ -5952,7 +5954,7 @@ func _build_mine_map_node(mine_index: int, center: Vector2, zoom: float) -> Cont
 
 
 func _open_minigame_popup() -> void:
-	_open_popup("Minijuego: Memoria de minerales", func(container):
+	_open_popup(Localization.t("minigame_title"), func(container):
 		_fill_minigame_popup(container)
 	)
 
@@ -6261,7 +6263,7 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	role_header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	role_header.add_child(role_header_icon)
 	var role_header_title := Label.new()
-	role_header_title.text = ROLE_NAMES[role_name]
+	role_header_title.text = _role_display_name(role_name)
 	role_header_title.add_theme_font_size_override("font_size", 18)
 	role_header.add_child(role_header_title)
 	container.add_child(role_header)

@@ -16,6 +16,7 @@ extends Node
 const STRINGS := {
 	"splash_play": {"es": "Jugar", "en": "Play"},
 	"close": {"es": "Cerrar", "en": "Close"},
+	"cancel": {"es": "Cancelar", "en": "Cancel"},
 
 	"tutorial_title": {"es": "¡Bienvenido a la mina!", "en": "Welcome to the mine!"},
 	"tutorial_intro": {"es": "Tu mina todavía no produce sola — así la ponés a andar:", "en": "Your mine doesn't run on its own yet — here's how to get it going:"},
@@ -42,6 +43,54 @@ const STRINGS := {
 
 	"settings_language": {"es": "Idioma", "en": "Language"},
 	"settings_title": {"es": "Ajustes", "en": "Settings"},
+
+	# ---------- Tanda 2 (continuación, ver BITACORA parte 97) ----------
+	"role_minero": {"es": "Minero", "en": "Miner"},
+	"role_ascensorista": {"es": "Ascensorista", "en": "Elevator Operator"},
+	"role_recolector": {"es": "Recolector", "en": "Collector"},
+	"role_level_title": {"es": "%s — Nivel %d", "en": "%s — Level %d"},
+
+	"tooltip_continents": {"es": "Continentes", "en": "Continents"},
+	"tooltip_events": {"es": "Eventos", "en": "Events"},
+	"tooltip_remove_ads": {"es": "Quitar anuncios", "en": "Remove ads"},
+	"tooltip_daily_chest": {"es": "Cofre diario", "en": "Daily chest"},
+	"tooltip_nav_up": {"es": "Ir arriba (Piso 0)", "en": "Go up (Floor 0)"},
+	"tooltip_nav_down": {"es": "Ir al piso actual", "en": "Go to current floor"},
+	"tooltip_achievements": {"es": "Logros y misiones diarias", "en": "Achievements & daily missions"},
+	"tooltip_vein_found": {"es": "¡Veta encontrada!", "en": "Vein found!"},
+	"tooltip_booster_stash": {"es": "Almacén de potenciadores", "en": "Booster stash"},
+	"tooltip_map_back": {"es": "Volver al mapa completo", "en": "Back to full map"},
+	"tooltip_zoom_out": {"es": "Alejar", "en": "Zoom out"},
+	"tooltip_zoom_in": {"es": "Acercar", "en": "Zoom in"},
+	"tooltip_change_booster": {"es": "%s — cambiar potenciador", "en": "%s — change booster"},
+	"tooltip_view_change_booster": {"es": "%s — ver estado / cambiar potenciador", "en": "%s — view status / change booster"},
+	"tooltip_continents_pending": {"es": "Continentes — tenés %s esperando en otras minas", "en": "Continents — you have %s waiting in other mines"},
+	"tooltip_event_active": {"es": "Evento: %s", "en": "Event: %s"},
+
+	"prestige_title": {"es": "Prestigio", "en": "Prestige"},
+	"choose_mine_title": {"es": "Elegir mina", "en": "Choose mine"},
+	"reset_confirm_title": {"es": "¿Restablecer partida?", "en": "Reset progress?"},
+	"wheel_title": {"es": "Rueda de bonus", "en": "Bonus wheel"},
+	"event_title": {"es": "Evento", "en": "Event"},
+	"minigame_title": {"es": "Minijuego: Memoria de minerales", "en": "Minigame: Mineral Memory"},
+
+	"settings_sound": {"es": "Sonido: %s", "en": "Sound: %s"},
+	"settings_music": {"es": "Música: %s", "en": "Music: %s"},
+	"settings_on": {"es": "Activado", "en": "On"},
+	"settings_off": {"es": "Desactivado", "en": "Off"},
+	"settings_reset_desc": {"es": "Restablecer partida: borra todo el progreso (dinero, minas, pisos, potenciadores) y arranca de cero. Las compras (Quitar anuncios / PREMIUM) no se pierden.", "en": "Reset progress: erases all progress (money, mines, floors, boosters) and starts from zero. Purchases (Remove ads / PREMIUM) are not lost."},
+	"settings_reset_btn": {"es": "Restablecer partida", "en": "Reset progress"},
+	"reset_warn": {"es": "Esto borra TODO el progreso de la partida — no se puede deshacer.", "en": "This erases ALL of your progress — it cannot be undone."},
+	"reset_confirm_btn": {"es": "Sí, borrar todo y empezar de nuevo", "en": "Yes, erase everything and start over"},
+
+	"skins_intro": {"es": "Cambiá el traje de cada personaje — algunas skins también dan un envión de velocidad por un rato.", "en": "Change each character's outfit — some skins also give a temporary speed boost."},
+	"skins_default_look": {"es": "Look de siempre", "en": "Default look"},
+	"skins_buy": {"es": "Comprar $%.2f", "en": "Buy $%.2f"},
+	"skins_equip": {"es": "Equipar", "en": "Equip"},
+	"skins_activate_effect": {"es": "Activar efecto", "en": "Activate effect"},
+	"skins_effect_active": {"es": "Efecto activo", "en": "Effect active"},
+	"skins_cosmetic_only": {"es": "Solo cosmética", "en": "Cosmetic only"},
+	"skins_effect_desc": {"es": "+%d%% velocidad por %d min (activable)", "en": "+%d%% speed for %d min (activatable)"},
 }
 
 

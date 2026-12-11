@@ -39,6 +39,32 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-11] Fase 8 (parte 97) — Tanda 2 de idiomas: tooltips, títulos de popups, Ajustes y Skins
+
+**Qué se hizo:**
+El usuario pidió que yo mismo eligiera algo pendiente para avanzar. Se eligió seguir con los idiomas (parte 96 había quedado con cobertura parcial) por ser la continuación más directa y de menor riesgo de lo ya construido. Esta tanda agrega ~35 claves nuevas a `Localization.STRINGS` y cubre:
+- Nombre de los 3 roles (Minero/Ascensorista/Recolector) en TODOS los lugares donde se muestran (antes era un diccionario fijo `ROLE_NAMES`, ahora pasa por `Localization` vía la nueva `_role_display_name()` — se borró `ROLE_NAMES`, que quedó sin uso).
+- Los tooltips de los íconos de las dos barras fijas (Continentes, Eventos, Quitar anuncios, Cofre diario, ir arriba/al piso actual, Logros, Veta encontrada, Almacén de potenciadores, volver al mapa/alejar/acercar, y los de Minero/Ascensorista/Recolector).
+- Los títulos de casi todos los popups (Almacén de potenciadores, Prestigio, Elegir mina, Quitar anuncios, Ajustes, ¿Restablecer partida?, Cofre diario, Rueda de bonus, Veta encontrada, Evento, Logros, Minijuego).
+- El popup de Ajustes completo (Sonido/Música Activado-Desactivado, texto y botón de Restablecer partida, aviso y confirmación).
+- El popup de Skins completo (intro, "Look de siempre", "Comprar $X.XX", "Equipar", "Activar/Efecto activo", "Solo cosmética", descripción del efecto) — los NOMBRES de cada skin ("Minero Plateado", etc.) quedan en español por ahora, porque viven en `GameManager.SKINS` como texto fijo, no como clave de traducción.
+
+El CUERPO de texto largo de los popups (explicaciones de Prestigio, Logros, potenciadores disponibles, etc.) todavía está en español — se tradujeron los elementos de navegación/acción (títulos, botones, tooltips), que es lo que más usa un jugador que no lee español.
+
+**Archivos afectados:**
+- `game/scripts/Localization.gd` (~35 claves nuevas).
+- `game/scripts/Main.gd` (`_role_display_name()` nuevo, reemplaza a `ROLE_NAMES` que se borró; decenas de `.text`/`.tooltip_text` migrados a `Localization.t(...)`).
+
+**Cómo verificar:**
+1. Con inglés puesto en Ajustes: el popup de Ajustes dice "Settings"/"Sound: On"/"Music: On"/"Reset progress"; el de Skins dice "Skins"/"Change each character's outfit..."/"Default look"/"Buy $0.99"; el del Ascensorista dice "Elevator Operator" como título Y como nombre adentro; el de Prestigio dice "Prestige" (el cuerpo del texto sigue en español, documentado arriba).
+2. Verificado con Godot + Xvfb (4 capturas de pantalla: Ajustes, Skins, popup de rol, Prestigio, todas en inglés), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Sigue faltando traducir: el cuerpo de texto largo de la mayoría de los popups, los nombres de las skins (requeriría cambiar `GameManager.SKINS` para guardar una clave en vez del nombre literal), los nombres de las 25 minas/temas, los logros/misiones, y alemán/francés/chino enteros. Mismo patrón para seguir: agregar claves a `Localization.STRINGS` y migrar texto, tanda por tanda.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 96) — Primera tanda de idiomas: español + inglés (quinta y última parte del pedido grande)
 
 **Qué se hizo:**
