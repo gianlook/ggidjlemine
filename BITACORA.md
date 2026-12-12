@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 10 (parte 105) — Plan de mejoras visuales comparando con un juego de referencia (Fase 1 de varias: insignia de Nivel, producción por piso y HUD)
+
+**Qué se hizo:**
+El usuario mandó una captura de nuestro juego al lado de otra de un juego de referencia (Idle Miner Tycoon) y pidió un plan completo de mejoras visuales/jugabilidad para cerrar la diferencia, y ejecutarlo. Se armó un plan de 5 puntos (insignia de Nivel, producción por piso, variedad de mineros, HUD superior, jerarquía de la barra inferior) — esta parte cubre los 3 primeros, los de mayor impacto visual con menor riesgo:
+
+1. **Insignia de Nivel dorada y unificada:** antes solo los pisos automáticos tenían un botón grande ("cuadrado resaltante"); los manuales tenían un botón de texto genérico ("Nivel N") que se perdía al lado de "Trabajar". Ahora los dos usan la MISMA insignia dorada (ícono de flecha + número grande), en tamaño grande (automáticos) o compacto (manuales) — mismo lenguaje visual en los 30 pisos. De paso se encontró y corrigió un bug real en el diseño VIEJO: el número de Nivel nunca se veía (el ícono de flecha, sin `expand_mode`, se comía toda la insignia al usar el tamaño NATIVO de su SVG en vez del tamaño chico pedido).
+2. **Producción por piso, grande y clara:** antes era un renglón de texto corrido ("Piso N — produce X/seg") en letra chica. Ahora el número de piso queda chico arriba y la producción aparece grande, dorada, con ícono de Dinero — mucho más parecido al "6.87am"/"42.2am/s" bien visible de la referencia.
+3. **HUD superior con el ritmo de producción destacado:** una vez la mina está 100% automática, el texto "X/seg (automático)" debajo del Dinero (que ya existía, pero en gris chico) ahora se ve dorado, más grande y con su propio ícono — mismo tratamiento que el resto, para que sea tan protagonista como el "Idle Cash" de la referencia.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: `_build_level_badge()` nuevo (insignia compartida); `_build_floor_row()` usa esa insignia en los 2 casos (antes 2 implementaciones separadas) y reemplaza el Label de producción por una fila con ícono + número grande; HUD superior (`rate_label`/`rate_icon` nuevo) con estilo dorado condicional en `_refresh_labels()`.
+- `game/scripts/Localization.gd`: `floor_number_label`/`floor_rate_per_sec` nuevos; se saca `floor_produce` (ya sin uso, reemplazado por los 2 anteriores).
+
+**Cómo verificar:**
+1. Un piso manual y uno automático muestran la misma insignia dorada de Nivel (grande en el automático, compacta al lado de "Trabajar" en el manual), con el número bien visible.
+2. Cada piso muestra su producción en grande con ícono de Dinero, con el número de piso chico arriba.
+3. Con la mina 100% automática, el HUD superior muestra el ritmo de producción en dorado con un ícono, en vez del texto gris chico de antes.
+4. Verificado con Godot + Xvfb (2 capturas: insignias de Nivel + producción, y el HUD en modo 100% automático), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 2 puntos del plan de 5: variedad visual real entre mineros de un mismo piso (ya hay un tinte de color por puesto desde antes, pero sigue siendo sutil comparado con la referencia) y una jerarquía más despejada en la barra inferior (el botón "Potenciar" ya es verde y más grande desde antes, pero compite con 7 íconos más alrededor). Quedan para una próxima tanda.
+
+---
+
 ## [2026-12-12] Fase 9 (parte 104) — Idiomas: minas, Continentes, Prestigio, Mapa de Continentes y minijuego
 
 **Qué se hizo:**

@@ -455,6 +455,7 @@ const MINER_IDLE_BOB_AMPLITUDE := 1.5      # rebote chico mientras pica o deposi
 var money_label: Label
 var money_icon: TextureRect
 var rate_label: Label
+var rate_icon: TextureRect
 var combo_label: Label
 var prestige_btn: Button
 var mine_btn: Button
@@ -1909,13 +1910,29 @@ func _build_top_bar() -> Control:
 	almacen_btn.pressed.connect(func(): _open_general_popup())
 	hud_top_row.add_child(almacen_btn)
 
+	# Fila de ritmo de producción — a pedido del usuario, comparando con el
+	# juego de referencia ("Idle Cash 42.2/s" bien visible junto al Dinero):
+	# antes era solo texto chico y grisáceo, igual de discreto en modo manual
+	# que una vez automatizada toda la mina. Ahora, una vez automática, se ve
+	# dorada y con su propio ícono — el mismo tratamiento visual que la
+	# producción de cada piso (ver _build_floor_row) — para que sea igual de
+	# protagonista que el número de Dinero de arriba.
+	var rate_row := HBoxContainer.new()
+	rate_row.add_theme_constant_override("separation", 4)
+	rate_icon = TextureRect.new()
+	rate_icon.texture = ICON_SPARKLE
+	rate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rate_icon.custom_minimum_size = Vector2(14, 14)
+	rate_row.add_child(rate_icon)
 	rate_label = Label.new()
 	rate_label.text = "modo manual"
 	rate_label.add_theme_font_size_override("font_size", 13)
 	rate_label.modulate = Color(1, 1, 1, 0.75)
 	rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rate_label.clip_text = true
-	hud.add_child(rate_label)
+	rate_row.add_child(rate_label)
+	hud.add_child(rate_row)
 
 	# Combo de toques manuales (ver GameManager.manual_combo_steps/
 	# manual_combo_multiplier()) — solo visible mientras hay un combo activo,
@@ -2280,8 +2297,16 @@ func _refresh_labels() -> void:
 	if GameManager.is_fully_automatic():
 		var rate: float = GameManager.estimated_rate_per_second()
 		rate_label.text = Localization.t("topbar_rate_auto") % GameManager.format_number(rate)
+		rate_label.add_theme_font_size_override("font_size", 16)
+		rate_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+		rate_label.modulate = Color(1, 1, 1, 1)
+		rate_icon.visible = true
 	else:
 		rate_label.text = Localization.t("topbar_rate_manual")
+		rate_label.add_theme_font_size_override("font_size", 13)
+		rate_label.remove_theme_color_override("font_color")
+		rate_label.modulate = Color(1, 1, 1, 0.75)
+		rate_icon.visible = false
 
 	# Con "sin anuncios" comprado (o PREMIUM activo, que ya lo incluye) no
 	# tiene sentido seguir ofreciendo ver un anuncio — se saca el botón
@@ -2778,6 +2803,73 @@ func _build_potenciador_slot_icon(installed_pot, slot_unlocked: bool, level_now:
 	return btn
 
 
+# Insignia de "Nivel" dorada — a pedido del usuario, comparando con el juego
+# de referencia: ahí el botón de Nivel es EL elemento protagonista de cada
+# piso (grande, dorado, con volumen 3D), mientras que el nuestro se perdía
+# como un botón de texto más entre otros dos. Mismo diseño para pisos
+# automáticos (`big = true`, tamaño fijo en la esquina) y manuales
+# (`big = false`, tamaño compacto adentro de btn_row, al lado de "Trabajar")
+# — antes eran 2 estilos completamente distintos sin relación visual entre
+# sí.
+func _build_level_badge(level: int, on_press: Callable, big: bool) -> Button:
+	var btn := Button.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.89, 0.63, 0.14)
+	var radius: int = 12 if big else 9
+	sb.corner_radius_top_left = radius
+	sb.corner_radius_top_right = radius
+	sb.corner_radius_bottom_left = radius
+	sb.corner_radius_bottom_right = radius
+	sb.border_width_bottom = 4 if big else 3
+	sb.border_color = Color(0.56, 0.37, 0.05)
+	var sb_hover := sb.duplicate()
+	sb_hover.bg_color = Color(0.97, 0.72, 0.2)
+	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override("hover", sb_hover)
+	btn.add_theme_stylebox_override("pressed", sb_hover)
+	btn.add_theme_stylebox_override("focus", sb)
+	if big:
+		btn.custom_minimum_size = Vector2(56, 48)
+	else:
+		btn.custom_minimum_size = Vector2(44, 0)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 0)
+
+	var arrow := TextureRect.new()
+	arrow.texture = ICON_ARROW_UP
+	# `expand_mode` SIN poner (el default, EXPAND_KEEP_SIZE) hace que el
+	# tamaño mínimo real sea el de la textura NATIVA (48x48 — arrow_up.svg es
+	# grande), ignorando custom_minimum_size por completo: encontrado
+	# comparando con captura de pantalla, el ícono se comía toda la insignia
+	# y el número de abajo quedaba sin espacio (invisible). EXPAND_IGNORE_SIZE
+	# hace que custom_minimum_size sí mande.
+	arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	arrow.custom_minimum_size = Vector2(0, 14 if big else 10)
+	arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(arrow)
+
+	var num := Label.new()
+	num.text = "%d" % level
+	num.add_theme_font_size_override("font_size", 18 if big else 15)
+	num.add_theme_color_override("font_color", Color(0.28, 0.16, 0.02))
+	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(num)
+
+	btn.add_child(vbox)
+	btn.tooltip_text = Localization.t("floor_level_btn") % level
+	if on_press.is_valid():
+		btn.pressed.connect(on_press)
+	_pulse_icon(btn)
+	return btn
+
+
 func _floor_row_height(f: Dictionary) -> float:
 	return ROW_HEIGHT if f["unlocked"] else ROW_HEIGHT_LOCKED
 
@@ -3258,28 +3350,12 @@ func _build_floor_row(i: int) -> Control:
 
 		# Botón de Nivel, abajo a la derecha — a pedido del usuario: el piso
 		# automatizado también tiene que poder seguir subiendo de nivel, no
-		# solo los que todavía se trabajan a mano. Rediseñado como una placa
-		# cuadrada resaltante (ícono de flecha arriba + número grande abajo,
-		# fondo de color), en vez de un botón de texto plano, con un pulso
-		# sutil cada vez que se reconstruye la fila (comparando con capturas
-		# de referencia: "el botón para subir el nivel tiene una animación y
-		# está en forma de cuadrado resaltante").
-		var level_btn := Button.new()
-		var level_sb := StyleBoxFlat.new()
-		level_sb.bg_color = Color(0.231, 0.447, 0.722)
-		level_sb.corner_radius_top_left = 10
-		level_sb.corner_radius_top_right = 10
-		level_sb.corner_radius_bottom_left = 10
-		level_sb.corner_radius_bottom_right = 10
-		level_sb.border_width_bottom = 4
-		level_sb.border_color = Color(0.145, 0.322, 0.553)
-		var level_sb_hover := level_sb.duplicate()
-		level_sb_hover.bg_color = Color(0.31, 0.53, 0.82)
-		level_btn.add_theme_stylebox_override("normal", level_sb)
-		level_btn.add_theme_stylebox_override("hover", level_sb_hover)
-		level_btn.add_theme_stylebox_override("pressed", level_sb_hover)
-		level_btn.add_theme_stylebox_override("focus", level_sb)
-		level_btn.custom_minimum_size = Vector2(52, 44)
+		# solo los que todavía se trabajan a mano. Insignia dorada compartida
+		# con la versión compacta de los pisos manuales (ver
+		# _build_level_badge) — antes era un cuadrado azul genérico sin
+		# relación visual con nada más en la mina.
+		var idx0 := i
+		var level_btn := _build_level_badge(int(f.get("level", 1)), func(): _open_floor_level_popup(idx0), true)
 		level_btn.anchor_left = 1.0
 		level_btn.anchor_right = 1.0
 		level_btn.anchor_top = 1.0
@@ -3288,30 +3364,7 @@ func _build_floor_row(i: int) -> Control:
 		level_btn.offset_right = -8
 		level_btn.offset_top = -52
 		level_btn.offset_bottom = -8
-
-		var level_vbox := VBoxContainer.new()
-		level_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		level_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-		level_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		level_vbox.add_theme_constant_override("separation", 0)
-		var level_arrow := TextureRect.new()
-		level_arrow.texture = ICON_ARROW_UP
-		level_arrow.custom_minimum_size = Vector2(0, 14)
-		level_arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		level_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		level_vbox.add_child(level_arrow)
-		var level_num := Label.new()
-		level_num.text = "%d" % int(f.get("level", 1))
-		level_num.add_theme_font_size_override("font_size", 15)
-		level_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		level_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		level_vbox.add_child(level_num)
-		level_btn.add_child(level_vbox)
-
-		var idx0 := i
-		level_btn.pressed.connect(func(): _open_floor_level_popup(idx0))
 		row.add_child(level_btn)
-		_pulse_icon(level_btn)
 
 		# Potenciador instalado del Minero, a la izquierda del botón de Nivel
 		# — a pedido del usuario, el espacio del potenciador va "donde está el
@@ -3384,18 +3437,40 @@ func _build_floor_row(i: int) -> Control:
 	inner.alignment = BoxContainer.ALIGNMENT_CENTER
 	text_panel.add_child(inner)
 
-	var label := Label.new()
-	# Sin esto, un texto largo (ej. "Piso 10 — produce 756.68K/seg — Velocidad Nv.1")
-	# le pide a los contenedores un ancho enorme sin envolver, y termina empujando
-	# TODA la pantalla más ancha que los 420px fijos (se ve todo corrido/con scroll).
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.custom_minimum_size = Vector2(150, 0)
-
 	var floor_level_now: int = int(f.get("level", 1))
 	var required_level: int = GameManager.FLOOR_POTENCIADOR_LEVEL_REQUIRED
 	var slot_unlocked: bool = GameManager.floor_potenciador_slot_unlocked(i)
-	label.text = Localization.t("floor_produce") % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f))]
-	inner.add_child(label)
+
+	# Número de piso chico arriba, producción GRANDE y con ícono abajo — a
+	# pedido del usuario, comparando con el juego de referencia: ahí el
+	# número de producción es grande y claro, no un renglón de texto corrido
+	# ("Piso N — produce X/seg — ...") como teníamos antes.
+	var floor_tag_lbl := Label.new()
+	floor_tag_lbl.text = Localization.t("floor_number_label") % (i + 1)
+	floor_tag_lbl.add_theme_font_size_override("font_size", 12)
+	floor_tag_lbl.modulate = Color(1, 1, 1, 0.65)
+	inner.add_child(floor_tag_lbl)
+
+	var rate_row := HBoxContainer.new()
+	rate_row.add_theme_constant_override("separation", 4)
+	rate_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var rate_icon := TextureRect.new()
+	rate_icon.texture = ICON_MONEY
+	rate_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rate_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rate_icon.custom_minimum_size = Vector2(18, 18)
+	rate_row.add_child(rate_icon)
+	var rate_lbl := Label.new()
+	rate_lbl.text = Localization.t("floor_rate_per_sec") % GameManager.format_number(GameManager.floor_effective_production(f))
+	rate_lbl.add_theme_font_size_override("font_size", 20)
+	rate_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	# Sin esto, un número largo (ej. "756.68K/seg") le pide al HBox todo el
+	# ancho de su texto sin achicarse y termina empujando TODA la pantalla
+	# más ancha que los 420px fijos (se ve todo corrido/con scroll).
+	rate_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	rate_lbl.custom_minimum_size = Vector2(130, 0)
+	rate_row.add_child(rate_lbl)
+	inner.add_child(rate_row)
 	# Barra visual del progreso hacia el espacio de potenciador — a pedido
 	# del usuario, ahora mide el NIVEL real del piso (antes medía toques
 	# manuales, un contador aparte sin ningún otro uso).
@@ -3409,15 +3484,11 @@ func _build_floor_row(i: int) -> Control:
 	btn_row.add_theme_constant_override("separation", 6)
 	inner.add_child(btn_row)
 
-	var level_btn := Button.new()
-	level_btn.icon = ICON_SPARKLE
-	level_btn.add_theme_font_size_override("font_size", 13)
-	level_btn.add_theme_constant_override("icon_max_width", 15)
+	# Misma insignia dorada que la de los pisos automáticos (ver
+	# _build_level_badge), acá en su versión compacta — antes era un botón de
+	# texto genérico ("Nivel N") que se perdía al lado de "Trabajar".
 	var idx1 := i
-	level_btn.text = Localization.t("floor_level_btn") % int(f.get("level", 1))
-	level_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	level_btn.clip_text = true
-	level_btn.pressed.connect(func(): _open_floor_level_popup(idx1))
+	var level_btn := _build_level_badge(int(f.get("level", 1)), func(): _open_floor_level_popup(idx1), false)
 	btn_row.add_child(level_btn)
 
 	# "Trabajar" queda SIEMPRE disponible mientras el piso no esté

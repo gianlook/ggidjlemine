@@ -31,8 +31,9 @@ const STRINGS := {
 
 	"floor_locked": {"es": "Piso %d", "en": "Floor %d"},
 	"floor_unlock": {"es": "Desbloquear (%s)", "en": "Unlock (%s)"},
-	"floor_produce": {"es": "Piso %d — produce %s/seg", "en": "Floor %d — produces %s/sec"},
 	"floor_level_btn": {"es": "Nivel %d", "en": "Level %d"},
+	"floor_number_label": {"es": "Piso %d", "en": "Floor %d"},
+	"floor_rate_per_sec": {"es": "%s/seg", "en": "%s/sec"},
 	"floor_level_maxed": {"es": "Nivel máximo (%d)", "en": "Max level (%d)"},
 	"work": {"es": "Trabajar", "en": "Work"},
 	"get_booster": {"es": "Obtener potenciador", "en": "Get booster"},
