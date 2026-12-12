@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 9 (parte 104) — Idiomas: minas, Continentes, Prestigio, Mapa de Continentes y minijuego
+
+**Qué se hizo:**
+Terminé la cobertura de idiomas que había quedado pendiente de la parte 103: los nombres de las 25 minas y los 5 Continentes, y los popups de Prestigio, "Elegir mina", Mapa de Continentes (overview + detalle + minijuego de desbloqueo) y el minijuego de memoria completo. De paso encontré y corregí 2 strings sueltos que se habían escapado de tandas anteriores: "(velocidad x%.2f)" en la lista de minas, y los nombres de los buffs activos (Descuento/Velocidad/Efecto Minero/etc.) que se muestran arriba de los popups de piso/rol.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `"name"` de `MINES`/`CONTINENTS` ahora son claves de Localization; `MINES` suma un campo nuevo `"material"` (el nombre del mineral solo, sin "Mina de") para el tooltip corto del ícono de Mina — antes se armaba recortando a mano el prefijo español, que se rompía apenas el nombre completo venía en inglés.
+- `game/scripts/Main.gd`: ~20 call sites actualizados (`_fill_mine_popup`, `_fill_prestige_popup`, `_build_continent_map_layer`/`_refresh_continent_overview`/`_build_continent_island_badge`/`_build_mine_map_node`, `_fill_minigame_popup`, `_active_buffs_summary`/`_role_relevant_buffs_text`) para usar `Localization.t(...)` en vez de texto español directo.
+- `game/scripts/Localization.gd`: ~75 claves nuevas (25 minas x2 nombre+material, 5 Continentes, textos fijos de los 4 popups, 3 estados del botón de Prestigiar, 6 textos del minijuego de memoria, nombres de buffs).
+
+**Cómo verificar:**
+1. El popup "Elegir mina" muestra "Coal Mine"/"Mina de Carbón", etc. según el idioma, con "(speed x1.00)"/"(velocidad x1.00)" también traducido.
+2. El Mapa de Continentes (overview y detalle) muestra "Continent 1"/"Continente 1" y los nombres de cada mina correctamente en los dos idiomas.
+3. El popup de Prestigio muestra sus 3 posibles mensajes de estado y el texto explicativo completo en el idioma activo.
+4. Verificado con Godot + Xvfb (7 capturas: minas, prestigio y mapa de continentes, cada uno en inglés y español), sin errores de script ni claves sin traducir.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto queda prácticamente completa la cobertura de español/inglés en todo el juego. Lo que queda, de menor visibilidad: el premio de la Rueda de bonus ("%s Cristales" ahí todavía en español directo) y algún texto suelto que pueda aparecer en una revisión futura. Alemán/francés/chino siguen fuera de alcance (el usuario pidió solo español+inglés por ahora).
+
+---
+
 ## [2026-12-12] Fase 9 (parte 103) — Idiomas: Logros, Misiones diarias y nombres de Skins
 
 **Qué se hizo:**

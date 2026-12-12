@@ -2249,7 +2249,7 @@ func _refresh_labels() -> void:
 	prestige_btn.tooltip_text = "Prestigio (%s Cristales)" % GameManager.format_number(GameManager.crystals)
 	# "Mina" también pasó a ser solo ícono — el nombre de la mina activa
 	# queda en el tooltip (antes decía "Mina: Carbón" en el propio botón).
-	mine_btn.tooltip_text = "Mina: %s" % GameManager.MINES[GameManager.current_mine]["name"].trim_prefix("Mina de ")
+	mine_btn.tooltip_text = Localization.t("tooltip_mine_prefix") % Localization.t(GameManager.MINES[GameManager.current_mine]["material"])
 
 	# Combo de toques manuales: solo se muestra mientras está activo (pasos >
 	# 0) — se apaga solo cuando GameManager lo vence por inactividad (ver
@@ -2409,11 +2409,11 @@ func _refresh_equipped_skins() -> void:
 func _active_buffs_summary() -> String:
 	var parts: Array = []
 	var display_names := {
-		"descuento": "Descuento",
-		"velocidad": "Velocidad",
-		"efecto_minero": "Efecto Minero",
-		"efecto_ascensorista": "Efecto Ascensorista",
-		"efecto_recolector": "Efecto Recolector",
+		"descuento": Localization.t("buff_descuento"),
+		"velocidad": Localization.t("buff_velocidad"),
+		"efecto_minero": Localization.t("buff_efecto_minero"),
+		"efecto_ascensorista": Localization.t("buff_efecto_ascensorista"),
+		"efecto_recolector": Localization.t("buff_efecto_recolector"),
 	}
 	for key in ["descuento", "velocidad", "efecto_minero", "efecto_ascensorista", "efecto_recolector"]:
 		var buff: Dictionary = GameManager.active_buffs[key]
@@ -2421,7 +2421,7 @@ func _active_buffs_summary() -> String:
 			parts.append("%s +%d%% (%s)" % [display_names[key], int(buff["pct"]), GameManager.format_seconds(buff["seconds_left"])])
 	if parts.is_empty():
 		return ""
-	return "Activo: " + " · ".join(parts)
+	return Localization.t("active_buffs_prefix") + " · ".join(parts)
 
 
 # Igual que _active_buffs_summary(), pero solo con lo que aplica a un rol
@@ -2431,11 +2431,11 @@ func _active_buffs_summary() -> String:
 func _role_relevant_buffs_text(role_name: String) -> String:
 	var parts: Array = []
 	var display_names := {
-		"descuento": "Descuento",
-		"velocidad": "Velocidad",
-		"efecto_minero": "Efecto Minero",
-		"efecto_ascensorista": "Efecto Ascensorista",
-		"efecto_recolector": "Efecto Recolector",
+		"descuento": Localization.t("buff_descuento"),
+		"velocidad": Localization.t("buff_velocidad"),
+		"efecto_minero": Localization.t("buff_efecto_minero"),
+		"efecto_ascensorista": Localization.t("buff_efecto_ascensorista"),
+		"efecto_recolector": Localization.t("buff_efecto_recolector"),
 	}
 	for key in ["descuento", "velocidad", "efecto_%s" % role_name]:
 		var buff: Dictionary = GameManager.active_buffs[key]
@@ -2443,7 +2443,7 @@ func _role_relevant_buffs_text(role_name: String) -> String:
 			parts.append("%s +%d%% (%s)" % [display_names[key], int(buff["pct"]), GameManager.format_seconds(buff["seconds_left"])])
 	if parts.is_empty():
 		return ""
-	return "Activo ahora: " + " · ".join(parts)
+	return Localization.t("active_buffs_prefix_role") + " · ".join(parts)
 
 
 # Texto de estado del Minero ("X/Y pisos automatizados..."). Antes vivía
@@ -5757,7 +5757,7 @@ func _build_continent_map_layer() -> void:
 	root_vbox.add_child(header_margin)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "Mapa de Continentes"
+	title_lbl.text = Localization.t("continent_map_title")
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_font_size_override("font_size", 18)
 	header.add_child(title_lbl)
@@ -5765,7 +5765,7 @@ func _build_continent_map_layer() -> void:
 	# Volver al overview (las 5 islas de un vistazo) desde el modo detalle —
 	# solo visible ahí, ver _enter_continent_detail/_back_to_continent_overview.
 	continent_map_back_btn = Button.new()
-	continent_map_back_btn.text = "🗺 Mapa"
+	continent_map_back_btn.text = Localization.t("continent_map_back_btn")
 	continent_map_back_btn.tooltip_text = Localization.t("tooltip_map_back")
 	continent_map_back_btn.visible = false
 	continent_map_back_btn.pressed.connect(_back_to_continent_overview)
@@ -5821,7 +5821,7 @@ func _build_continent_map_layer() -> void:
 	for c in range(GameManager.CONTINENTS.size()):
 		var jump_btn := Button.new()
 		jump_btn.text = str(c + 1)
-		jump_btn.tooltip_text = String(GameManager.CONTINENTS[c]["name"])
+		jump_btn.tooltip_text = Localization.t(GameManager.CONTINENTS[c]["name"])
 		jump_btn.custom_minimum_size = Vector2(40, 36)
 		var theme: Dictionary = CONTINENT_ISLAND_THEMES[c] if c < CONTINENT_ISLAND_THEMES.size() else CONTINENT_ISLAND_THEMES[0]
 		var jump_sb := StyleBoxFlat.new()
@@ -5911,7 +5911,7 @@ func _refresh_continent_overview() -> void:
 		cloud_tw.tween_property(cloud, "position:x", cloud.position.x, drift_dur)
 
 	var hint_lbl := Label.new()
-	hint_lbl.text = "Tocá una isla para entrar"
+	hint_lbl.text = Localization.t("continent_map_hint")
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_lbl.modulate = Color(1, 1, 1, 0.6)
 	hint_lbl.anchor_left = 0.0
@@ -5930,7 +5930,7 @@ func _refresh_continent_overview() -> void:
 		if GameManager.can_switch_to_mine(mine_index):
 			unlocked_mines += 1
 	var progress_lbl := Label.new()
-	progress_lbl.text = "%d/%d minas desbloqueadas" % [unlocked_mines, total_mines]
+	progress_lbl.text = Localization.t("continent_map_progress_overview") % [unlocked_mines, total_mines]
 	progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	progress_lbl.add_theme_font_size_override("font_size", 12)
 	progress_lbl.modulate = Color(1.0, 0.82, 0.25, 0.9)
@@ -6012,7 +6012,7 @@ func _build_overview_island_badge(c: int) -> Control:
 	badge.add_child(vbox)
 
 	var name_lbl := Label.new()
-	name_lbl.text = String(continent["name"])
+	name_lbl.text = Localization.t(continent["name"])
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	name_lbl.add_theme_font_size_override("font_size", 13)
@@ -6026,7 +6026,7 @@ func _build_overview_island_badge(c: int) -> Control:
 			if GameManager.can_switch_to_mine(mine_index):
 				unlocked_count += 1
 		var progress_lbl := Label.new()
-		progress_lbl.text = "%d/%d minas" % [unlocked_count, mine_indices.size()]
+		progress_lbl.text = Localization.t("continent_map_progress_detail") % [unlocked_count, mine_indices.size()]
 		progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		progress_lbl.add_theme_font_size_override("font_size", 10)
 		progress_lbl.modulate = Color(1, 1, 1, 0.85)
@@ -6260,7 +6260,7 @@ func _build_continent_island(c: int, zoom: float) -> void:
 	continent_map_canvas.add_child(island)
 
 	var name_lbl := Label.new()
-	name_lbl.text = String(continent["name"])
+	name_lbl.text = Localization.t(continent["name"])
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.add_theme_font_size_override("font_size", int(16 * zoom))
 	if not is_unlocked:
@@ -6292,14 +6292,14 @@ func _build_continent_island(c: int, zoom: float) -> void:
 		minigame_box.position = center + Vector2(-box_w / 2.0, island_size.y / 2.0 + 14.0 * zoom)
 
 		var minigame_lbl := Label.new()
-		minigame_lbl.text = "¡Completaste las %d minas! Jugá el minijuego para desbloquear el siguiente continente." % mine_indices.size()
+		minigame_lbl.text = Localization.t("continent_map_minigame_prompt") % mine_indices.size()
 		minigame_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		minigame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		minigame_lbl.add_theme_font_size_override("font_size", max(10, int(13 * zoom)))
 		minigame_box.add_child(minigame_lbl)
 
 		var minigame_btn := Button.new()
-		minigame_btn.text = "Minijuego"
+		minigame_btn.text = Localization.t("minigame_btn_label")
 		minigame_btn.icon = ICON_POT_EFECTO
 		minigame_btn.pressed.connect(func():
 			_close_continent_map()
@@ -6355,7 +6355,7 @@ func _build_mine_map_node(mine_index: int, center: Vector2, zoom: float) -> Cont
 		vbox.add_child(tex)
 
 	var name_lbl := Label.new()
-	name_lbl.text = String(mine["name"])
+	name_lbl.text = Localization.t(mine["name"])
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.add_theme_font_size_override("font_size", max(9, int(11 * zoom)))
@@ -6367,17 +6367,17 @@ func _build_mine_map_node(mine_index: int, center: Vector2, zoom: float) -> Cont
 	var action_btn := Button.new()
 	action_btn.add_theme_font_size_override("font_size", max(9, int(12 * zoom)))
 	if is_active:
-		action_btn.text = "Jugando"
+		action_btn.text = Localization.t("continent_map_btn_playing")
 		action_btn.disabled = true
 	elif is_unlocked:
-		action_btn.text = "Entrar"
+		action_btn.text = Localization.t("mine_btn_enter")
 		action_btn.icon = ICON_SWAP
 		action_btn.pressed.connect(func():
 			if GameManager.switch_mine(idx):
 				_close_continent_map()
 		)
 	else:
-		action_btn.text = "Bloqueada"
+		action_btn.text = Localization.t("mine_btn_locked")
 		action_btn.icon = ICON_LOCK
 		action_btn.disabled = true
 	vbox.add_child(action_btn)
@@ -6422,7 +6422,7 @@ func _fill_minigame_popup(container: VBoxContainer) -> void:
 	if not _memory_game_active:
 		var intro := Label.new()
 		intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-		intro.text = "Encontrá los %d pares de símbolos iguales, con máximo %d errores. Premio: %s Cristales." % [
+		intro.text = Localization.t("memory_game_intro") % [
 			MEMORY_GAME_SYMBOLS.size(),
 			MEMORY_GAME_MAX_MISTAKES,
 			GameManager.format_number(MEMORY_GAME_REWARD_CRYSTALS),
@@ -6430,7 +6430,7 @@ func _fill_minigame_popup(container: VBoxContainer) -> void:
 		container.add_child(intro)
 
 		var start_btn := Button.new()
-		start_btn.text = "Jugar"
+		start_btn.text = Localization.t("memory_game_start_btn")
 		start_btn.icon = ICON_PICKAXE
 		start_btn.pressed.connect(func():
 			_start_memory_game()
@@ -6443,13 +6443,13 @@ func _fill_minigame_popup(container: VBoxContainer) -> void:
 		var result_lbl := Label.new()
 		result_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		if _memory_game_won:
-			result_lbl.text = "¡Ganaste! Te llevás %s Cristales." % GameManager.format_number(MEMORY_GAME_REWARD_CRYSTALS)
+			result_lbl.text = Localization.t("memory_game_won") % GameManager.format_number(MEMORY_GAME_REWARD_CRYSTALS)
 		else:
-			result_lbl.text = "Se acabaron los intentos — probá de nuevo."
+			result_lbl.text = Localization.t("memory_game_lost")
 		container.add_child(result_lbl)
 
 		var again_btn := Button.new()
-		again_btn.text = "Jugar de nuevo"
+		again_btn.text = Localization.t("memory_game_again_btn")
 		again_btn.pressed.connect(func():
 			_start_memory_game()
 			_refresh_open_popup()
@@ -6458,7 +6458,7 @@ func _fill_minigame_popup(container: VBoxContainer) -> void:
 		return
 
 	var status_lbl := Label.new()
-	status_lbl.text = "Errores: %d/%d" % [_memory_game_mistakes, MEMORY_GAME_MAX_MISTAKES]
+	status_lbl.text = Localization.t("memory_game_mistakes_status") % [_memory_game_mistakes, MEMORY_GAME_MAX_MISTAKES]
 	container.add_child(status_lbl)
 
 	var grid := GridContainer.new()
@@ -6491,7 +6491,7 @@ func _fill_minigame_popup(container: VBoxContainer) -> void:
 
 	if waiting_resolution:
 		var resolve_btn := Button.new()
-		resolve_btn.text = "Continuar"
+		resolve_btn.text = Localization.t("memory_game_continue_btn")
 		resolve_btn.pressed.connect(func():
 			_resolve_memory_flip()
 			_refresh_open_popup()
@@ -6499,7 +6499,7 @@ func _fill_minigame_popup(container: VBoxContainer) -> void:
 		container.add_child(resolve_btn)
 
 	var quit_btn := Button.new()
-	quit_btn.text = "Salir del minijuego"
+	quit_btn.text = Localization.t("memory_game_quit_btn")
 	quit_btn.pressed.connect(func():
 		_memory_game_active = false
 		_refresh_open_popup()
@@ -6567,7 +6567,7 @@ func _resolve_memory_flip() -> void:
 func _fill_mine_popup(container: VBoxContainer) -> void:
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-	intro.text = "Cada mina tiene su propio progreso de pisos — el Dinero y los Cristales son compartidos entre todas."
+	intro.text = Localization.t("choose_mine_intro")
 	container.add_child(intro)
 	container.add_child(HSeparator.new())
 
@@ -6606,24 +6606,24 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 		btn.clip_text = true
 		var idx := i
 
-		var speed_note := " (velocidad x%.2f)" % float(mine.get("speed", 1.0))
+		var speed_note := Localization.t("mine_speed_note") % float(mine.get("speed", 1.0))
 
 		if i == GameManager.current_mine:
-			lbl.text = "%s (jugando ahora)%s" % [mine["name"], speed_note]
-			btn.text = "Activa"
+			lbl.text = Localization.t("mine_row_playing_now") % [Localization.t(mine["name"]), speed_note]
+			btn.text = Localization.t("mine_popup_btn_active")
 			btn.disabled = true
 		elif GameManager.can_switch_to_mine(i):
-			lbl.text = "%s%s" % [mine["name"], speed_note]
-			btn.text = "Entrar"
+			lbl.text = "%s%s" % [Localization.t(mine["name"]), speed_note]
+			btn.text = Localization.t("mine_btn_enter")
 			btn.icon = ICON_SWAP
 			btn.pressed.connect(func():
 				if GameManager.switch_mine(idx):
 					_close_popup()
 			)
 		else:
-			lbl.text = "%s%s — se desbloquea prestigiando la mina anterior" % [mine["name"], speed_note]
+			lbl.text = Localization.t("mine_row_locked_note") % [Localization.t(mine["name"]), speed_note]
 			lbl.modulate = Color(1, 1, 1, 0.5)
-			btn.text = "Bloqueada"
+			btn.text = Localization.t("mine_btn_locked")
 			btn.icon = ICON_LOCK
 			btn.disabled = true
 
@@ -6647,7 +6647,7 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 	hero_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	hero.add_child(hero_icon)
 	var hero_lbl := Label.new()
-	hero_lbl.text = "%s Cristales" % GameManager.format_number(GameManager.crystals)
+	hero_lbl.text = "%s %s" % [GameManager.format_number(GameManager.crystals), Localization.t("crystals_word")]
 	hero_lbl.add_theme_font_size_override("font_size", 24)
 	hero_lbl.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
 	hero.add_child(hero_lbl)
@@ -6655,7 +6655,7 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 
 	var bonus_lbl := Label.new()
 	bonus_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	bonus_lbl.text = "Bono permanente actual: +%.0f%% de producción en toda la mina." % [
+	bonus_lbl.text = Localization.t("prestige_bonus_current") % [
 		(GameManager.prestige_multiplier() - 1.0) * 100.0,
 	]
 	container.add_child(bonus_lbl)
@@ -6664,7 +6664,7 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 
 	var explain_lbl := Label.new()
 	explain_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	explain_lbl.text = "Prestigiar reinicia la mina (pisos, roles, potenciadores y el dinero de esta corrida) a cambio de Cristales — que quedan para siempre y suben el bono permanente de arriba. Solo tiene sentido cuando ya tenés la mina 100% automatizada."
+	explain_lbl.text = Localization.t("prestige_explain")
 	container.add_child(explain_lbl)
 
 	container.add_child(HSeparator.new())
@@ -6674,20 +6674,20 @@ func _fill_prestige_popup(container: VBoxContainer) -> void:
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 
 	var confirm_btn := Button.new()
-	confirm_btn.text = "Prestigiar ahora (+%d Cristales)" % potential
+	confirm_btn.text = Localization.t("prestige_confirm_btn") % potential
 	confirm_btn.icon = ICON_CRYSTAL
 
 	if not GameManager.is_fully_automatic():
-		status_lbl.text = "Todavía falta automatizar toda la mina para poder prestigiar."
+		status_lbl.text = Localization.t("prestige_status_not_automatic")
 		confirm_btn.disabled = true
 	elif potential < 1:
-		status_lbl.text = "Todavía no acumulaste suficiente producción total para ganar ni 1 Cristal. Seguí jugando un poco más."
+		status_lbl.text = Localization.t("prestige_status_not_enough")
 		confirm_btn.disabled = true
 	else:
-		status_lbl.text = "Vas a ganar %d Cristales." % potential
+		status_lbl.text = Localization.t("prestige_status_will_earn") % potential
 		var next_mine := GameManager.current_mine + 1
 		if next_mine < GameManager.MINES.size() and not GameManager.mines_unlocked[next_mine]:
-			status_lbl.text += " También desbloqueás %s." % GameManager.MINES[next_mine]["name"]
+			status_lbl.text += Localization.t("prestige_status_also_unlocks") % Localization.t(GameManager.MINES[next_mine]["name"])
 		confirm_btn.disabled = false
 
 	container.add_child(status_lbl)

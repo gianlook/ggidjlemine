@@ -334,37 +334,44 @@ const ROLE_ORDER := ["minero", "ascensorista", "recolector"]
 # [1.0, 1.8, 2.8, 4.2, 6.0] (ese segundo factor es siempre el mismo, para las
 # 5 minas de CUALQUIER continente); el "base" de cada continente sube x1.7
 # respecto al anterior, para que el salto ENTRE continentes también se note.
+# "name"/"material" son CLAVES de Localization.gd (Localization.t(...)), no
+# texto directo — convertido en la parte 104 (i18n de minas/Continentes).
+# "material" es el nombre SOLO del mineral (sin "Mina de"/"Mina del"/"Mina de
+# la"), para el tooltip corto del ícono de Mina en la barra de abajo (ver
+# Main.gd) — antes se armaba recortando el prefijo español a mano
+# (`"Mina de Carbón".trim_prefix("Mina de ")`), lo que rompía apenas el
+# nombre completo pasó a venir en inglés (ahí el prefijo ya no es "Mina de ").
 const MINES := [
 	# Continente 1 (base 1.0)
-	{"id": "carbon", "name": "Mina de Carbón", "speed": 1.0},
-	{"id": "cobre", "name": "Mina de Cobre", "speed": 1.8},
-	{"id": "plata", "name": "Mina de Plata", "speed": 2.8},
-	{"id": "oro", "name": "Mina de Oro", "speed": 4.2},
-	{"id": "diamante", "name": "Mina de Diamante", "speed": 6.0},
+	{"id": "carbon", "name": "mine_carbon_name", "material": "mine_carbon_material", "speed": 1.0},
+	{"id": "cobre", "name": "mine_cobre_name", "material": "mine_cobre_material", "speed": 1.8},
+	{"id": "plata", "name": "mine_plata_name", "material": "mine_plata_material", "speed": 2.8},
+	{"id": "oro", "name": "mine_oro_name", "material": "mine_oro_material", "speed": 4.2},
+	{"id": "diamante", "name": "mine_diamante_name", "material": "mine_diamante_material", "speed": 6.0},
 	# Continente 2 (base 1.7)
-	{"id": "esmeralda", "name": "Mina de Esmeralda", "speed": 1.7},
-	{"id": "rubi", "name": "Mina de Rubí", "speed": 3.06},
-	{"id": "zafiro", "name": "Mina de Zafiro", "speed": 4.76},
-	{"id": "amatista", "name": "Mina de Amatista", "speed": 7.14},
-	{"id": "topacio", "name": "Mina de Topacio", "speed": 10.2},
+	{"id": "esmeralda", "name": "mine_esmeralda_name", "material": "mine_esmeralda_material", "speed": 1.7},
+	{"id": "rubi", "name": "mine_rubi_name", "material": "mine_rubi_material", "speed": 3.06},
+	{"id": "zafiro", "name": "mine_zafiro_name", "material": "mine_zafiro_material", "speed": 4.76},
+	{"id": "amatista", "name": "mine_amatista_name", "material": "mine_amatista_material", "speed": 7.14},
+	{"id": "topacio", "name": "mine_topacio_name", "material": "mine_topacio_material", "speed": 10.2},
 	# Continente 3 — metales raros (base 2.9)
-	{"id": "platino", "name": "Mina de Platino", "speed": 2.9},
-	{"id": "titanio", "name": "Mina de Titanio", "speed": 5.22},
-	{"id": "mercurio", "name": "Mina de Mercurio", "speed": 8.12},
-	{"id": "uranio", "name": "Mina de Uranio", "speed": 12.18},
-	{"id": "paladio", "name": "Mina de Paladio", "speed": 17.4},
+	{"id": "platino", "name": "mine_platino_name", "material": "mine_platino_material", "speed": 2.9},
+	{"id": "titanio", "name": "mine_titanio_name", "material": "mine_titanio_material", "speed": 5.22},
+	{"id": "mercurio", "name": "mine_mercurio_name", "material": "mine_mercurio_material", "speed": 8.12},
+	{"id": "uranio", "name": "mine_uranio_name", "material": "mine_uranio_material", "speed": 12.18},
+	{"id": "paladio", "name": "mine_paladio_name", "material": "mine_paladio_material", "speed": 17.4},
 	# Continente 4 — cristales (base 4.9)
-	{"id": "cuarzo", "name": "Mina de Cuarzo", "speed": 4.9},
-	{"id": "opalo", "name": "Mina de Ópalo", "speed": 8.82},
-	{"id": "jade", "name": "Mina de Jade", "speed": 13.72},
-	{"id": "turquesa", "name": "Mina de Turquesa", "speed": 20.58},
-	{"id": "obsidiana", "name": "Mina de Obsidiana", "speed": 29.4},
+	{"id": "cuarzo", "name": "mine_cuarzo_name", "material": "mine_cuarzo_material", "speed": 4.9},
+	{"id": "opalo", "name": "mine_opalo_name", "material": "mine_opalo_material", "speed": 8.82},
+	{"id": "jade", "name": "mine_jade_name", "material": "mine_jade_material", "speed": 13.72},
+	{"id": "turquesa", "name": "mine_turquesa_name", "material": "mine_turquesa_material", "speed": 20.58},
+	{"id": "obsidiana", "name": "mine_obsidiana_name", "material": "mine_obsidiana_material", "speed": 29.4},
 	# Continente 5 — cósmico/legendario (base 8.3)
-	{"id": "meteorito", "name": "Mina del Meteorito", "speed": 8.3},
-	{"id": "estrella", "name": "Mina de la Estrella", "speed": 14.94},
-	{"id": "nebulosa", "name": "Mina de la Nebulosa", "speed": 23.24},
-	{"id": "cometa", "name": "Mina del Cometa", "speed": 34.86},
-	{"id": "supernova", "name": "Mina de la Supernova", "speed": 49.8},
+	{"id": "meteorito", "name": "mine_meteorito_name", "material": "mine_meteorito_material", "speed": 8.3},
+	{"id": "estrella", "name": "mine_estrella_name", "material": "mine_estrella_material", "speed": 14.94},
+	{"id": "nebulosa", "name": "mine_nebulosa_name", "material": "mine_nebulosa_material", "speed": 23.24},
+	{"id": "cometa", "name": "mine_cometa_name", "material": "mine_cometa_material", "speed": 34.86},
+	{"id": "supernova", "name": "mine_supernova_name", "material": "mine_supernova_material", "speed": 49.8},
 ]
 
 # ---------- Continentes (Fase 6) ----------
@@ -374,12 +381,13 @@ const MINES := [
 # desbloquea ganando el minijuego correspondiente (ver
 # unlock_next_continent_via_minigame(), llamado al ganar en Main.gd). El
 # Continente 1 siempre está disponible desde el principio.
+# "name" es una CLAVE de Localization.gd, igual que en MINES más arriba.
 const CONTINENTS := [
-	{"id": "continente_1", "name": "Continente 1", "mine_indices": [0, 1, 2, 3, 4]},
-	{"id": "continente_2", "name": "Continente 2", "mine_indices": [5, 6, 7, 8, 9]},
-	{"id": "continente_3", "name": "Continente 3", "mine_indices": [10, 11, 12, 13, 14]},
-	{"id": "continente_4", "name": "Continente 4", "mine_indices": [15, 16, 17, 18, 19]},
-	{"id": "continente_5", "name": "Continente 5", "mine_indices": [20, 21, 22, 23, 24]},
+	{"id": "continente_1", "name": "continent_1_name", "mine_indices": [0, 1, 2, 3, 4]},
+	{"id": "continente_2", "name": "continent_2_name", "mine_indices": [5, 6, 7, 8, 9]},
+	{"id": "continente_3", "name": "continent_3_name", "mine_indices": [10, 11, 12, 13, 14]},
+	{"id": "continente_4", "name": "continent_4_name", "mine_indices": [15, 16, 17, 18, 19]},
+	{"id": "continente_5", "name": "continent_5_name", "mine_indices": [20, 21, 22, 23, 24]},
 ]
 
 # continents_unlocked[0] siempre true (Continente 1, desde el principio).
