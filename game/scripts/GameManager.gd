@@ -116,13 +116,25 @@ const POTENCIADOR_BUY_COST := 200.0       # placeholder
 # texturas de cada skin NO viven acá (GameManager no importa recursos
 # visuales) — están en Main.gd, CHARACTER_SKIN_TEXTURES, usando estas mismas
 # claves.
+#
+# A pedido del usuario (Fase 3 de 4 del plan de jugabilidad, parte 100): las
+# skins baratas (Plateada/Esmeralda) ya NO son para siempre — duran
+# "duration_days" desde la compra (ver skin_expiry/buy_skin_simulated/
+# _check_skins_expiry más abajo). La skin cara (Diamante, US$15.99+) es
+# PERMANENTE (sin "duration_days") y mucho más poderosa: en vez del efecto
+# temporal de 15 minutos que hay que reactivar, da un bono de producción
+# PERMANENTE mientras esté puesta ("permanent_pct", ver
+# skin_permanent_multiplier() — no hace falta activarlo nunca).
 const SKINS := {
-	"minero_plata": {"role": "minero", "name": "Minero Plateado", "price_usd": 0.99},
-	"minero_esmeralda": {"role": "minero", "name": "Minero Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0},
-	"ascensorista_plata": {"role": "ascensorista", "name": "Ascensorista Plateado", "price_usd": 0.99},
-	"ascensorista_esmeralda": {"role": "ascensorista", "name": "Ascensorista Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0},
-	"recolector_plata": {"role": "recolector", "name": "Recolector Plateado", "price_usd": 0.99},
-	"recolector_esmeralda": {"role": "recolector", "name": "Recolector Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0},
+	"minero_plata": {"role": "minero", "name": "Minero Plateado", "price_usd": 0.99, "duration_days": 15},
+	"minero_esmeralda": {"role": "minero", "name": "Minero Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
+	"minero_diamante": {"role": "minero", "name": "Minero Diamante", "price_usd": 15.99, "permanent_pct": 50.0},
+	"ascensorista_plata": {"role": "ascensorista", "name": "Ascensorista Plateado", "price_usd": 0.99, "duration_days": 15},
+	"ascensorista_esmeralda": {"role": "ascensorista", "name": "Ascensorista Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
+	"ascensorista_diamante": {"role": "ascensorista", "name": "Ascensorista Diamante", "price_usd": 15.99, "permanent_pct": 50.0},
+	"recolector_plata": {"role": "recolector", "name": "Recolector Plateado", "price_usd": 0.99, "duration_days": 15},
+	"recolector_esmeralda": {"role": "recolector", "name": "Recolector Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
+	"recolector_diamante": {"role": "recolector", "name": "Recolector Diamante", "price_usd": 15.99, "permanent_pct": 50.0},
 }
 
 # ---------- Anuncio recompensado (simulado en esta fase) ----------
@@ -404,6 +416,12 @@ var inventory: Array = []
 var skins_owned: Array = []
 var equipped_skin: Dictionary = {"minero": "", "ascensorista": "", "recolector": ""}
 
+# skin_id -> hora Unix (Time.get_unix_time_from_system()) en la que vence.
+# Solo tienen entrada acá las skins con "duration_days" en SKINS (las
+# Diamante, permanentes, nunca entran) — ver buy_skin_simulated()/
+# _check_skins_expiry()/skin_seconds_left().
+var skin_expiry: Dictionary = {}
+
 # Buffs activos en este momento. Claves: "descuento", "velocidad",
 # "efecto_minero", "efecto_ascensorista", "efecto_recolector".
 var active_buffs: Dictionary = {}
@@ -586,6 +604,7 @@ func _process(delta: float) -> void:
 	if _achievement_check_accum >= 1.0:
 		_achievement_check_accum = 0.0
 		_check_achievements()
+		_check_skins_expiry()
 
 
 func _notification(what: int) -> void:
@@ -660,7 +679,7 @@ func floor_unlock_discount_multiplier() -> float:
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name)
 
 
 # ---------- Beneficios de PREMIUM ----------
@@ -1208,9 +1227,59 @@ func buy_skin_simulated(skin_id: String) -> bool:
 	if not SKINS.has(skin_id) or skin_owned(skin_id):
 		return false
 	skins_owned.append(skin_id)
+	var skin: Dictionary = SKINS[skin_id]
+	if skin.has("duration_days"):
+		skin_expiry[skin_id] = Time.get_unix_time_from_system() + float(skin["duration_days"]) * 86400.0
 	emit_signal("state_changed")
 	save_game()
 	return true
+
+
+# -1.0 = permanente (sin "duration_days" en SKINS, o nunca se compró). Si ya
+# venció pero _check_skins_expiry() todavía no corrió este frame, devuelve 0.0
+# en vez de un número negativo.
+func skin_seconds_left(skin_id: String) -> float:
+	if not skin_expiry.has(skin_id):
+		return -1.0
+	return max(0.0, skin_expiry[skin_id] - Time.get_unix_time_from_system())
+
+
+# Revisa las skins con vencimiento (las Diamante, sin "duration_days", nunca
+# entran acá) y les quita la propiedad al jugador cuando se cumplen sus
+# "duration_days" desde la compra — mismo criterio que PREMIUM/anuncios
+# simulados: en esta fase no hay pasarela de pago real, pero el vencimiento en
+# sí ya funciona igual que lo haría con una compra real. Si la skin vencida
+# estaba puesta en algún rol, ese rol vuelve al look de siempre.
+func _check_skins_expiry() -> void:
+	var now: float = Time.get_unix_time_from_system()
+	var expired: Array = []
+	for skin_id in skin_expiry.keys():
+		if now >= skin_expiry[skin_id]:
+			expired.append(skin_id)
+	if expired.is_empty():
+		return
+	for skin_id in expired:
+		skins_owned.erase(skin_id)
+		skin_expiry.erase(skin_id)
+		for role_name in equipped_skin.keys():
+			if equipped_skin[role_name] == skin_id:
+				equipped_skin[role_name] = ""
+	emit_signal("state_changed")
+	save_game()
+
+
+# Bono PERMANENTE de producción de la skin Diamante puesta en ese rol (si hay
+# una) — a diferencia de activate_skin_effect() (temporal, hay que
+# reactivarlo), este aplica siempre mientras la skin esté equipada, sin
+# ningún temporizador. Ver SKINS[...]["permanent_pct"].
+func skin_permanent_multiplier(role_name: String) -> float:
+	var equipped: String = equipped_skin.get(role_name, "")
+	if equipped == "" or not SKINS.has(equipped):
+		return 1.0
+	var skin: Dictionary = SKINS[equipped]
+	if not skin.has("permanent_pct"):
+		return 1.0
+	return 1.0 + skin["permanent_pct"] / 100.0
 
 
 func equip_skin(skin_id: String) -> bool:
@@ -1923,6 +1992,7 @@ func save_game() -> void:
 		"ads_removed": ads_removed,
 		"tutorial_seen": tutorial_seen,
 		"skins_owned": skins_owned,
+		"skin_expiry": skin_expiry,
 		"equipped_skin": equipped_skin,
 		"premium_active": premium_active,
 		"sfx_muted": sfx_muted,
@@ -1973,6 +2043,7 @@ func load_game() -> void:
 	# jugando — se infiere "ya visto" si hay plata ganada en total.
 	tutorial_seen = parsed.get("tutorial_seen", parsed.get("total_money_earned", 0.0) > 0.0)
 	skins_owned = parsed.get("skins_owned", [])
+	skin_expiry = parsed.get("skin_expiry", {})
 	equipped_skin = parsed.get("equipped_skin", {"minero": "", "ascensorista": "", "recolector": ""})
 	premium_active = parsed.get("premium_active", false)
 	sfx_muted = parsed.get("sfx_muted", false)
@@ -2028,6 +2099,7 @@ func load_game() -> void:
 			if saved_buffs.has(key):
 				active_buffs[key] = saved_buffs[key]
 
+	_check_skins_expiry()
 	_apply_offline_earnings(parsed.get("last_save_time", 0.0))
 
 
@@ -2044,7 +2116,7 @@ func _speed_and_effect_multiplier_for_mine(role_name: String, mine_index: int) -
 	var mine_speed: float = 1.0
 	if mine_index >= 0 and mine_index < MINES.size():
 		mine_speed = MINES[mine_index].get("speed", 1.0)
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * mine_speed * premium_production_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * mine_speed * premium_production_multiplier() * skin_permanent_multiplier(role_name)
 
 
 # Mismo cálculo que floor_installed_multiplier()/role_installed_multiplier(),

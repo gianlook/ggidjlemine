@@ -39,6 +39,28 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-12] Fase 9 (parte 100) — Skins por nivel de precio: baratas temporales, Diamante permanente (Fase 3 de 4 del plan de jugabilidad)
+
+**Qué se hizo:**
+A pedido del usuario: las skins baratas (Plateada $0.99, Esmeralda $1.99) ya NO son para siempre — ahora duran **15 días desde la compra** y después se pierden solas (si estaban puestas, el rol vuelve al look de siempre). Se agregó una nueva skin **Diamante** por rol (Minero/Ascensorista/Recolector, US$15.99 cada una) que es **permanente** y mucho más poderosa: da **+50% de producción PERMANENTE** mientras esté puesta, sin tener que activarla ni reactivarla cada 15 minutos (a diferencia del efecto temporal de la Esmeralda). El popup de Skins ahora muestra, en cada tarjeta, cuánto dura o si es para siempre, y cuántos días le quedan a una que ya tenés.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `SKINS` ahora tiene `"duration_days": 15` en las 6 skins baratas y 3 entradas nuevas `*_diamante` con `"permanent_pct": 50.0` (sin `duration_days`, o sea permanentes); `skin_expiry` (Dictionary nuevo, guardado); `buy_skin_simulated()` calcula el vencimiento al comprar una skin con duración; `skin_seconds_left()`, `_check_skins_expiry()` (revisa 1 vez por segundo y le saca la skin al jugador cuando vence, desequipándola si estaba puesta) y `skin_permanent_multiplier()` nuevos; este último se suma a `_speed_and_effect_multiplier()`/`_speed_and_effect_multiplier_for_mine()` (afecta tanto a la mina activa como a la ganancia offline de las demás).
+- `game/scripts/Main.gd`: `CHARACTER_SKIN_TEXTURES` con las 3 texturas Diamante nuevas; `_build_skin_card()` ahora muestra una descripción distinta para las Diamante (bono permanente) y una segunda línea con la duración ("Dura 15 días" / "¡Para siempre!" / "Vence en N día(s)").
+- `game/assets/characters/skins/minero_diamante.svg`, `ascensorista_diamante.svg`, `recolector_diamante.svg` (nuevos: mismo diseño que la Esmeralda pero en paleta celeste/diamante, con un par de destellos).
+- `game/scripts/Localization.gd`: claves nuevas `skins_permanent_desc`, `skins_duration_notice`, `skins_permanent_notice`, `skins_expires_in`; `skins_intro` actualizado para mencionar la diferencia.
+
+**Cómo verificar:**
+1. Comprando una skin Diamante (simulado) y poniéndosela, `GameManager.skin_permanent_multiplier(rol)` da 1.5 sin necesidad de activar nada; el popup muestra "¡Para siempre, nunca vence!" en verde.
+2. Comprando una skin barata, queda registrado su vencimiento a 15 días; forzando ese vencimiento al pasado y corriendo `_check_skins_expiry()`, la skin se pierde (`skin_owned()` pasa a `false`) y, si estaba puesta, el rol vuelve al look de siempre — una Diamante puesta en OTRO rol no se ve afectada.
+3. Verificado con Godot + Xvfb (4 capturas de pantalla del popup de Skins en los distintos estados + prints de todos los valores), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Igual que el resto de las compras del juego (PREMIUM, quitar anuncios), esto queda "cableado" pero simulado — falta la pasarela de pago real para procesar cobros de verdad. Queda pendiente la Fase 4 (mascota) del plan de 4 fases.
+
+---
+
 ## [2026-12-12] Fase 9 (parte 99) — Tutorial en "nubecita" de diálogo (Fase 2 de 4 del plan de jugabilidad)
 
 **Qué se hizo:**
@@ -83,7 +105,7 @@ El usuario pidió un plan de mejoras de jugabilidad en 4 fases (ver "Pendientes"
 **Pendientes / notas:** Plan completo de 4 fases para mejorar la jugabilidad (a pedido del usuario, comparando con un juego de referencia):
 1. ✅ Potenciadores por Nivel + espacio vacío de persona (esta parte).
 2. ✅ Tutorial con "nubecita" de diálogo en inglés (parte 99).
-3. Skins por niveles de precio: las baratas duran 15 días (no para siempre); una skin top (US$15+) es permanente y mucho más poderosa.
+3. ✅ Skins por niveles de precio: baratas temporales (15 días), Diamante permanente y poderosa (parte 100).
 4. Mascota con beneficios propios.
 
 También queda como mejora visual opcional (no crítica): reposicionar el espacio vacío del Ascensorista arriba del ascensor y el del Almacenero junto a la entrada del almacén, en la escena principal — por ahora siguen viviendo dentro de sus popups (igual que el resto de la interacción de ese rol), que es donde ya vivía el botón equivalente antes.

@@ -84,7 +84,7 @@ const STRINGS := {
 	"reset_warn": {"es": "Esto borra TODO el progreso de la partida — no se puede deshacer.", "en": "This erases ALL of your progress — it cannot be undone."},
 	"reset_confirm_btn": {"es": "Sí, borrar todo y empezar de nuevo", "en": "Yes, erase everything and start over"},
 
-	"skins_intro": {"es": "Cambiá el traje de cada personaje — algunas skins también dan un envión de velocidad por un rato.", "en": "Change each character's outfit — some skins also give a temporary speed boost."},
+	"skins_intro": {"es": "Cambiá el traje de cada personaje. Las skins baratas duran 15 días; la Diamante es para siempre y da un bono de producción permanente.", "en": "Change each character's outfit. Cheap skins last 15 days; the Diamond one is forever and gives a permanent production bonus."},
 	"skins_default_look": {"es": "Look de siempre", "en": "Default look"},
 	"skins_buy": {"es": "Comprar $%.2f", "en": "Buy $%.2f"},
 	"skins_equip": {"es": "Equipar", "en": "Equip"},
@@ -92,6 +92,10 @@ const STRINGS := {
 	"skins_effect_active": {"es": "Efecto activo", "en": "Effect active"},
 	"skins_cosmetic_only": {"es": "Solo cosmética", "en": "Cosmetic only"},
 	"skins_effect_desc": {"es": "+%d%% velocidad por %d min (activable)", "en": "+%d%% speed for %d min (activatable)"},
+	"skins_permanent_desc": {"es": "+%d%% de producción PERMANENTE mientras esté puesta — no hace falta activarla", "en": "+%d%% PERMANENT production while equipped — no need to activate it"},
+	"skins_duration_notice": {"es": "Dura %d días desde la compra", "en": "Lasts %d days after purchase"},
+	"skins_permanent_notice": {"es": "¡Para siempre, nunca vence!", "en": "Forever, never expires!"},
+	"skins_expires_in": {"es": "Vence en %d día(s)", "en": "Expires in %d day(s)"},
 }
 
 

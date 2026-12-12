@@ -215,10 +215,13 @@ const ROLE_TEXTURES := {
 const CHARACTER_SKIN_TEXTURES := {
 	"minero_plata": preload("res://assets/characters/skins/minero_plata.svg"),
 	"minero_esmeralda": preload("res://assets/characters/skins/minero_esmeralda.svg"),
+	"minero_diamante": preload("res://assets/characters/skins/minero_diamante.svg"),
 	"ascensorista_plata": preload("res://assets/characters/skins/ascensorista_plata.svg"),
 	"ascensorista_esmeralda": preload("res://assets/characters/skins/ascensorista_esmeralda.svg"),
+	"ascensorista_diamante": preload("res://assets/characters/skins/ascensorista_diamante.svg"),
 	"recolector_plata": preload("res://assets/characters/skins/recolector_plata.svg"),
 	"recolector_esmeralda": preload("res://assets/characters/skins/recolector_esmeralda.svg"),
+	"recolector_diamante": preload("res://assets/characters/skins/recolector_diamante.svg"),
 }
 
 # Skins de temporada (Fase 6) — mismo formato que MINE_PALETTES, pero se
@@ -4455,11 +4458,30 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 		sub_lbl.add_theme_font_size_override("font_size", 12)
 		sub_lbl.modulate = Color(1, 1, 1, 0.75)
 		sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-		if skin.has("effect_pct"):
+		if skin.has("permanent_pct"):
+			sub_lbl.text = Localization.t("skins_permanent_desc") % int(skin["permanent_pct"])
+		elif skin.has("effect_pct"):
 			sub_lbl.text = Localization.t("skins_effect_desc") % [int(skin["effect_pct"]), int(skin["effect_minutes"])]
 		else:
 			sub_lbl.text = Localization.t("skins_cosmetic_only")
 		info_box.add_child(sub_lbl)
+
+		# Duración: las baratas (con "duration_days") valen por 15 días desde
+		# la compra, la Diamante (sin "duration_days") es para siempre — ver
+		# GameManager.skin_expiry/skin_seconds_left.
+		var duration_lbl := Label.new()
+		duration_lbl.add_theme_font_size_override("font_size", 12)
+		duration_lbl.modulate = Color(1.0, 0.85, 0.5, 0.9) if skin.has("duration_days") else Color(0.6, 1.0, 0.7, 0.9)
+		duration_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		if skin.has("duration_days"):
+			if owned:
+				var days_left: int = int(ceil(GameManager.skin_seconds_left(skin_id) / 86400.0))
+				duration_lbl.text = Localization.t("skins_expires_in") % max(1, days_left)
+			else:
+				duration_lbl.text = Localization.t("skins_duration_notice") % int(skin["duration_days"])
+		else:
+			duration_lbl.text = Localization.t("skins_permanent_notice")
+		info_box.add_child(duration_lbl)
 
 	if not owned:
 		var skin: Dictionary = GameManager.SKINS[skin_id]
