@@ -224,6 +224,20 @@ const CHARACTER_SKIN_TEXTURES := {
 	"recolector_diamante": preload("res://assets/characters/skins/recolector_diamante.svg"),
 }
 
+# Variantes de "cuadrilla" del Minero (mismo diseño que minero.svg, solo con
+# el color del mameluco distinto) — a pedido del usuario, comparando con un
+# juego de referencia: un piso con varios Mineros a la vez (Nivel 10+, ver
+# GameManager.floor_miner_count) se veía como el mismo clon repetido (antes
+# solo había un tinte sutil de por medio, casi imperceptible). Se usan para
+# los puestos 2do en adelante de un piso — el PRIMER puesto sigue mostrando
+# siempre la skin puesta de verdad (o el look de siempre), así una skin
+# comprada no "desaparece" entre cuadrilleros genéricos.
+const MINER_CREW_TEXTURES := [
+	preload("res://assets/characters/crew/minero_crew_b.svg"),
+	preload("res://assets/characters/crew/minero_crew_c.svg"),
+	preload("res://assets/characters/crew/minero_crew_d.svg"),
+]
+
 # Retratos de mascota (ver GameManager.PETS) — se usan tanto en el popup de
 # Mascota como en pet_badge (el ícono flotante que la muestra "colocada en la
 # mina", ver _refresh_pet_badge()).
@@ -3258,7 +3272,17 @@ func _build_floor_row(i: int) -> Control:
 	for slot in range(miner_count):
 		var slot_x := miner_base_x + slot * miner_spacing
 		var slot_sprite := TextureRect.new()
-		slot_sprite.texture = _current_role_texture("minero")
+		# El PRIMER puesto siempre muestra la skin puesta de verdad (o el look
+		# de siempre); del segundo en adelante, si no hay ninguna skin
+		# comprada puesta, usa una "cuadrilla" de color distinto (ver
+		# MINER_CREW_TEXTURES) en vez de clonar la misma skin — si hay una
+		# skin puesta, se respeta esa para TODOS los puestos (no tendría
+		# sentido pagar por una skin y verla solo en 1 de 6 Mineros).
+		var has_skin_equipped: bool = GameManager.equipped_skin.get("minero", "") != ""
+		if slot > 0 and not has_skin_equipped:
+			slot_sprite.texture = MINER_CREW_TEXTURES[(slot - 1) % MINER_CREW_TEXTURES.size()]
+		else:
+			slot_sprite.texture = _current_role_texture("minero")
 		slot_sprite.custom_minimum_size = MINER_SPRITE_SIZE
 		slot_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		slot_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

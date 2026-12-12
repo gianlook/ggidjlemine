@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 10 (parte 106) — Cuadrilla de Mineros con colores distintos de verdad (punto 4 del plan de mejoras visuales)
+
+**Qué se hizo:**
+Siguiendo con el plan de mejoras visuales comparando con el juego de referencia (ver parte 105): un piso con varios Mineros a la vez (Nivel 10+, hasta 6 en Nivel 200+) se veía como el mismo clon repetido — el único intento de variedad que había (`MINER_SLOT_TINTS`) era un tinte de color tan sutil que no se notaba. Ahora, del 2do Minero en adelante, cada puesto usa una "cuadrilla" con el mameluco de un color bien distinto (naranja el de siempre, y azul/rojo/verde los de al lado) en vez de solo un tinte — mismo diseño base (`minero.svg`), solo cambia el color del mameluco, igual técnica que ya se usaba para las skins Esmeralda/Diamante. El PRIMER puesto sigue mostrando siempre la skin que el jugador tenga puesta de verdad (si pagó por una, se ve en el piso, no solo en 1 de 6 clones genéricos).
+
+**Archivos afectados:**
+- `game/assets/characters/crew/minero_crew_b.svg` (azul), `minero_crew_c.svg` (rojo), `minero_crew_d.svg` (verde) — nuevos.
+- `game/scripts/Main.gd`: `MINER_CREW_TEXTURES` nuevo; `_build_floor_row()` usa una cuadrilla distinta por puesto (2do en adelante) cuando no hay ninguna skin de Minero equipada.
+
+**Cómo verificar:**
+1. Un piso con Nivel 100 (5 Mineros) muestra 5 colores de mameluco distintos (naranja/azul/rojo/verde, repitiendo el ciclo de 3 cuadrillas a partir del 2do puesto), no 5 clones idénticos.
+2. Con una skin de Minero equipada, TODOS los puestos siguen mostrando esa skin (no se reemplaza por cuadrillas genéricas).
+3. Verificado con Godot + Xvfb (1 captura con zoom de un piso de 5 Mineros), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Queda 1 punto del plan de 5: una jerarquía más despejada en la barra inferior (el botón "Potenciar" ya es verde y grande desde antes, pero compite con 7 íconos más alrededor). Con esto el plan de mejoras visuales queda prácticamente completo.
+
+---
+
 ## [2026-12-12] Fase 10 (parte 105) — Plan de mejoras visuales comparando con un juego de referencia (Fase 1 de varias: insignia de Nivel, producción por piso y HUD)
 
 **Qué se hizo:**
