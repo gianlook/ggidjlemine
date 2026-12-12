@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 10 (parte 107) — Jerarquía de la barra inferior (punto 5/5 del plan de mejoras visuales)
+
+**Qué se hizo:**
+Último punto del plan de 5 fases comparando con el juego de referencia (ver partes 105/106). La barra de abajo tenía los 7-8 íconos de utilidad (Prestigio/Mina/Continentes/Evento/PREMIUM/Skins/Mascota/Ajustes) y el botón "Potenciar" (y "Fueguito" si aplica) todos amontonados en una sola fila del mismo tamaño — aunque "Potenciar" ya era verde y más grande desde antes, se perdía entre tanto ícono igual. Ahora la barra tiene 2 filas: arriba, los íconos chicos de utilidad (más angostos y planos que antes, claramente "secundarios"); abajo, "Potenciar"/"Fueguito" solos, ocupando todo el ancho de la pantalla — igual que en la imagen de referencia, donde el botón de refuerzo principal se nota de un vistazo como LA acción del momento.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: `BOTTOM_BAR_HEIGHT` (74 → 118, 2 filas en vez de 1); nuevo `bars_vbox`/`hero_row` separados del `utility_row` existente; `ad_boost_button`/`mega_boost_button` pasan a `hero_row` (ya no comparten fila con los íconos chicos); `UTILITY_ICON_SIZE` más angosto (34x42 → 32x36) y estilo del ícono de utilidad más plano (radio de esquina y borde inferior más chicos).
+
+**Cómo verificar:**
+1. Al abrir el juego, la barra de abajo muestra una fila de 8 íconos chicos arriba y, debajo, un botón "Potenciar" grande y verde que ocupa todo el ancho.
+2. El texto "Potenciar" se ve completo (no cortado) y el botón sigue funcionando (activa el x2 simulado).
+3. Una vez desbloqueados los 5 Continentes, "Fueguito" aparece al lado de "Potenciar" en la misma fila de héroe, ambos repartiéndose el ancho.
+4. Verificado con Godot + Xvfb (captura de pantalla con zoom de la barra inferior), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto se completan las 5 fases del plan de mejoras visuales pedido por el usuario (insignia de Nivel dorada, producción por piso más grande, cuadrilla de Mineros con colores distintos, HUD de producción más visible, y ahora la jerarquía de la barra inferior). Posible mejora futura (no pedida): el texto del "Wheel of bonus" (`"%s Cristales"`) sigue hardcodeado en español, pendiente de i18n si se retoma esa pantalla.
+
+---
+
 ## [2026-12-12] Fase 10 (parte 106) — Cuadrilla de Mineros con colores distintos de verdad (punto 4 del plan de mejoras visuales)
 
 **Qué se hizo:**

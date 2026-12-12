@@ -300,7 +300,11 @@ const TEX_WHEEL_DIAL := preload("res://assets/mine/wheel_dial.svg")
 # y no se pierde de vista al hacer scroll. Alto total del panel (usado tanto
 # para dibujarlo como para reservarle el mismo espacio abajo del contenido
 # scrolleable, así el último piso no queda tapado detrás).
-const BOTTOM_BAR_HEIGHT := 74.0
+# Fase 10 (parte 107): ahora son 2 filas (íconos chicos + fila de "Potenciar"
+# sola abajo, ver _build_floors_section), así que el alto total subió de 74
+# (1 fila) a 118 (36 fila de íconos + 8 separación + 54 fila de héroe + 20 de
+# margen interno del panel).
+const BOTTOM_BAR_HEIGHT := 118.0
 
 # ---------- Fondos temáticos de cada panel de rol (Fase 6) ----------
 # Antes cada panel (Minero/Ascensorista/Recolector) era un rectángulo vacío,
@@ -1139,16 +1143,26 @@ func _build_ui() -> void:
 	bottom_bar_wrap.offset_top = -BOTTOM_BAR_HEIGHT
 	add_child(bottom_bar_wrap)
 
-	# Los 7 son solo ícono (sin texto). Antes se agrupaban al centro con
-	# ALIGNMENT_CENTER + SIZE_SHRINK_BEGIN en cada botón, así que quedaban
-	# amontonados en el medio en vez de cubrir todo el ancho de la barra
-	# (se veían espacios libres a los costados). Ahora cada botón tiene
-	# SIZE_EXPAND_FILL: la fila entera se estira de punta a punta y los 7
-	# quedan parejo distribuidos, con más separación entre ellos.
+	# Fase 10 (parte 107, punto 5/5 del plan de mejoras visuales): la barra de
+	# abajo ahora son DOS filas, no una sola con todo mezclado — a pedido del
+	# usuario, mirando la imagen de referencia donde el botón de refuerzo
+	# principal ("Boost!") va solo, bien grande, en su propia franja, separado
+	# de los íconos chicos de utilidad. Antes "Potenciar" competía visualmente
+	# con 7-8 íconos del mismo tamaño alrededor; ahora los íconos chicos
+	# (Prestigio/Mina/Continentes/Evento/PREMIUM/Skins/Mascota/Ajustes) van
+	# arriba en su propia fila angosta, y "Potenciar"/"Fueguito" quedan solos
+	# abajo, ocupando todo el ancho — la jerarquía "esto es lo importante
+	# ahora" se nota de un vistazo, sin tener que leer texto.
+	var bars_vbox := VBoxContainer.new()
+	bars_vbox.add_theme_constant_override("separation", 8)
 	var utility_row := HBoxContainer.new()
 	utility_row.add_theme_constant_override("separation", 6)
 	utility_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	const UTILITY_ICON_SIZE := Vector2(34, 42)
+	var hero_row := HBoxContainer.new()
+	hero_row.add_theme_constant_override("separation", 8)
+	hero_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_row.custom_minimum_size = Vector2(0, 54)
+	const UTILITY_ICON_SIZE := Vector2(32, 36)
 
 	# El tema global (_build_theme) le pone 14px de margen a cada lado a
 	# TODOS los botones — bien para "Trabajar"/popups, pero con 6 íconos más
@@ -1157,15 +1171,15 @@ func _build_ui() -> void:
 	# pantalla). Estos 6 íconos usan un margen más angosto, solo acá.
 	var util_normal := StyleBoxFlat.new()
 	util_normal.bg_color = Color(0.271, 0.227, 0.180)
-	util_normal.corner_radius_top_left = 10
-	util_normal.corner_radius_top_right = 10
-	util_normal.corner_radius_bottom_left = 10
-	util_normal.corner_radius_bottom_right = 10
+	util_normal.corner_radius_top_left = 8
+	util_normal.corner_radius_top_right = 8
+	util_normal.corner_radius_bottom_left = 8
+	util_normal.corner_radius_bottom_right = 8
 	util_normal.content_margin_left = 4
 	util_normal.content_margin_right = 4
 	util_normal.content_margin_top = 8
 	util_normal.content_margin_bottom = 8
-	util_normal.border_width_bottom = 3
+	util_normal.border_width_bottom = 2
 	util_normal.border_color = Color(0.086, 0.071, 0.059)
 	var util_hover := util_normal.duplicate()
 	util_hover.bg_color = Color(0.353, 0.298, 0.235)
@@ -1253,9 +1267,8 @@ func _build_ui() -> void:
 	# botón (así puede clipearlo) — sin un mínimo explícito, cuando los otros
 	# 6 íconos ya casi llenan la barra no queda margen para repartir por
 	# stretch_ratio y el texto "Potenciar" termina invisible (0px).
-	ad_boost_button.custom_minimum_size = Vector2(126, 50)
+	ad_boost_button.custom_minimum_size = Vector2(140, 54)
 	ad_boost_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ad_boost_button.size_flags_stretch_ratio = 1.5
 	var boost_normal := StyleBoxFlat.new()
 	boost_normal.bg_color = Color(0.298, 0.686, 0.314)
 	boost_normal.corner_radius_top_left = 12
@@ -1287,7 +1300,7 @@ func _build_ui() -> void:
 	ad_boost_button.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
 	ad_boost_button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
 	ad_boost_button.pressed.connect(func(): GameManager.activate_ad_boost())
-	utility_row.add_child(ad_boost_button)
+	hero_row.add_child(ad_boost_button)
 
 	# "Fueguito" — mega-boost de fin de juego, igual de destacado que
 	# "Potenciar" pero en tonos fuego (naranja/rojo) para distinguirlo de un
@@ -1298,9 +1311,8 @@ func _build_ui() -> void:
 	mega_boost_button.icon = ICON_FIRE
 	mega_boost_button.text = "Fueguito"
 	mega_boost_button.clip_text = true
-	mega_boost_button.custom_minimum_size = Vector2(126, 50)
+	mega_boost_button.custom_minimum_size = Vector2(140, 54)
 	mega_boost_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mega_boost_button.size_flags_stretch_ratio = 1.5
 	var mega_normal := StyleBoxFlat.new()
 	mega_normal.bg_color = Color(0.886, 0.325, 0.102)
 	mega_normal.corner_radius_top_left = 12
@@ -1332,7 +1344,7 @@ func _build_ui() -> void:
 	mega_boost_button.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
 	mega_boost_button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
 	mega_boost_button.pressed.connect(func(): GameManager.activate_mega_boost())
-	utility_row.add_child(mega_boost_button)
+	hero_row.add_child(mega_boost_button)
 
 	# Antes "Evento" era un botón de texto que solo aparecía en la pantalla
 	# principal mientras había un evento corriendo (y no ocupaba lugar el
@@ -1390,7 +1402,9 @@ func _build_ui() -> void:
 	_style_util_btn.call(settings_btn)
 	utility_row.add_child(settings_btn)
 
-	bottom_bar_wrap.add_child(utility_row)
+	bars_vbox.add_child(utility_row)
+	bars_vbox.add_child(hero_row)
+	bottom_bar_wrap.add_child(bars_vbox)
 
 	# Insignia flotante "NO ADS", fija en la esquina superior izquierda de la
 	# pantalla — no se mueve si el usuario hace scroll hacia abajo, a
