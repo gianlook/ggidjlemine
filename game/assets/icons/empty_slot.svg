@@ -1,0 +1,10 @@
+<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <!-- Espacio vacío "con forma de persona" para colocar un potenciador —
+       a pedido del usuario (plan de mejoras de jugabilidad): antes el
+       botón "Obtener potenciador" usaba el ícono de regalo (gift.svg);
+       ahora, mientras el espacio sigue vacío, se ve como la silueta
+       punteada de un trabajador, invitando a "completarlo". -->
+  <circle cx="24" cy="13" r="7.5" fill="none" stroke="#f2a63d" stroke-width="3" stroke-dasharray="4 3" opacity="0.85"/>
+  <path d="M9 42 Q9 24 24 24 Q39 24 39 42" fill="none" stroke="#f2a63d" stroke-width="3" stroke-dasharray="4 3" opacity="0.85"/>
+  <path d="M24 30 L24 38 M20 34 L28 34" stroke="#ffd98a" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

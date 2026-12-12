@@ -73,11 +73,15 @@ const ROLE_LEVEL_COST_BASE := 40.0
 const ROLE_LEVEL_COST_GROWTH := FLOOR_LEVEL_COST_GROWTH
 const ROLE_LEVEL_CAPACITY_GROWTH := 1.13
 
-# ---------- Automatización: clics necesarios para habilitar la casilla de potenciador ----------
-# Un piso (Minero) o un rol completo (Ascensorista/Recolector) necesita este número
-# de toques manuales para que aparezca la casilla "Obtener potenciador".
-const FLOOR_POTENCIADOR_THRESHOLD := 5
-const ROLE_POTENCIADOR_THRESHOLD := 5
+# ---------- Automatización: Nivel necesario para habilitar el espacio de potenciador ----------
+# A pedido del usuario: antes esto dependía de tocar manualmente un número
+# fijo de veces (tap_level, ver más abajo); ahora depende del NIVEL real del
+# piso/rol (el mismo sistema 1-1000 de level_up_floor()/level_up_role()) —
+# "hasta que ese piso llegue a nivel 5... el ascensorista/almacenero a nivel
+# 10, ahí recién se activa su potenciador". Mientras tanto se sigue
+# trabajando a mano (tap_floor()/tap_role()), que no cambió.
+const FLOOR_POTENCIADOR_LEVEL_REQUIRED := 5
+const ROLE_POTENCIADOR_LEVEL_REQUIRED := 10
 
 # ---------- Potenciadores: sorteo al obtener uno ----------
 # Probabilidades por nivel (de más raro a más común). Deben sumar 100.
@@ -1107,14 +1111,30 @@ func _roll_potenciador(source_role: String) -> Dictionary:
 	return {"type": type, "level": level, "role": role_for_effect}
 
 
-# Se llama al tocar el botón "Obtener potenciador" de un piso del Minero.
+# Si el piso ya llegó al Nivel que hace falta para que aparezca su espacio
+# de potenciador (vacío hasta ese momento) — ver FLOOR_POTENCIADOR_LEVEL_
+# REQUIRED más arriba. Lo usa Main.gd para decidir qué mostrar en la fila.
+func floor_potenciador_slot_unlocked(index: int) -> bool:
+	if index < 0 or index >= floors.size():
+		return false
+	return int(floors[index].get("level", 1)) >= FLOOR_POTENCIADOR_LEVEL_REQUIRED
+
+
+func role_potenciador_slot_unlocked(role_name: String) -> bool:
+	if not roles.has(role_name):
+		return false
+	return int(roles[role_name].get("level", 1)) >= ROLE_POTENCIADOR_LEVEL_REQUIRED
+
+
+# Se llama al tocar el espacio de potenciador (antes "Obtener potenciador")
+# de un piso del Minero, una vez que ya llegó a su Nivel requerido.
 func claim_floor_potenciador(index: int) -> bool:
 	if index < 0 or index >= floors.size():
 		return false
 	var f: Dictionary = floors[index]
 	if f.get("potenciador") != null:
 		return false
-	if int(f.get("tap_level", 0)) < FLOOR_POTENCIADOR_THRESHOLD:
+	if not floor_potenciador_slot_unlocked(index):
 		return false
 	var pot := _roll_potenciador("minero")
 	f["potenciador"] = pot
@@ -1124,14 +1144,15 @@ func claim_floor_potenciador(index: int) -> bool:
 	return true
 
 
-# Se llama al tocar el botón "Obtener potenciador" de Ascensorista o Recolector.
+# Se llama al tocar el espacio de potenciador de Ascensorista o Recolector,
+# una vez que ya llegó a su Nivel requerido.
 func claim_role_potenciador(role_name: String) -> bool:
 	if role_name == "minero" or not roles.has(role_name):
 		return false
 	var role: Dictionary = roles[role_name]
 	if role.get("potenciador") != null:
 		return false
-	if int(role.get("tap_level", 0)) < ROLE_POTENCIADOR_THRESHOLD:
+	if not role_potenciador_slot_unlocked(role_name):
 		return false
 	var pot := _roll_potenciador(role_name)
 	role["potenciador"] = pot

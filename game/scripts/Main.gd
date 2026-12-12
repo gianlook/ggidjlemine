@@ -235,6 +235,7 @@ const SKIN_PALETTES := {
 # ---------- Íconos (reemplazan emoji, que no se ven igual en todos los celulares) ----------
 const ICON_PICKAXE := preload("res://assets/icons/pickaxe.svg")
 const ICON_GIFT := preload("res://assets/icons/gift.svg")
+const ICON_EMPTY_SLOT := preload("res://assets/icons/empty_slot.svg")
 const ICON_SWAP := preload("res://assets/icons/swap.svg")
 const ICON_BACKPACK := preload("res://assets/icons/backpack.svg")
 const ICON_TV := preload("res://assets/icons/tv.svg")
@@ -2309,15 +2310,15 @@ func _role_status_text(role_name: String) -> String:
 	var role: Dictionary = GameManager.roles[role_name]
 	if role.get("automated", false):
 		return _role_automated_status_text(role_name)
-	var tap_level: int = int(role.get("tap_level", 0))
-	var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
-	# "Progreso" (no "Nivel") a propósito — desde que este rol tiene su
-	# propio Nivel 1-1000 de verdad (ver _fill_role_level_popup), llamar
-	# "Nivel" también a este contador 0-5 de potenciador confundía los dos
-	# sistemas.
-	if tap_level >= threshold:
-		return "Progreso %d — ¡listo para obtener potenciador!" % tap_level
-	return "Progreso %d/%d — todavía en modo manual. Tocá \"Trabajar\" acá abajo, o directamente al personaje en la escena de arriba." % [tap_level, threshold]
+	# A pedido del usuario: el espacio de potenciador ya NO depende de tocar
+	# un número fijo de veces — depende del Nivel real del rol (el mismo
+	# sistema 1-1000 que ya suben con Dinero). Hasta que llegue al Nivel
+	# necesario, se sigue trabajando a mano (tap_role()/tocar el personaje).
+	var level: int = int(role.get("level", 1))
+	var required: int = GameManager.ROLE_POTENCIADOR_LEVEL_REQUIRED
+	if GameManager.role_potenciador_slot_unlocked(role_name):
+		return "¡Ya podés colocar su potenciador! Tocá el espacio vacío para activarlo."
+	return "Nivel %d/%d para automatizar — hasta entonces, tocá \"Trabajar\" acá abajo, o directamente al personaje en la escena de arriba." % [level, required]
 
 
 # Insignia chica de "Nivel X/5" sobre el personaje en la escena de
@@ -2338,9 +2339,9 @@ func _refresh_role_badges() -> void:
 			badge.visible = false
 			continue
 		badge.visible = true
-		var tap_level: int = int(role.get("tap_level", 0))
-		var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
-		badge.text = "¡Listo!" if tap_level >= threshold else "Progreso %d/%d" % [tap_level, threshold]
+		var level: int = int(role.get("level", 1))
+		var required: int = GameManager.ROLE_POTENCIADOR_LEVEL_REQUIRED
+		badge.text = "¡Listo!" if GameManager.role_potenciador_slot_unlocked(role_name) else "Nivel %d/%d" % [level, required]
 
 
 func _format_offline_duration(seconds: float) -> String:
@@ -3074,20 +3075,15 @@ func _build_floor_row(i: int) -> Control:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	label.custom_minimum_size = Vector2(150, 0)
 
-	var tap_level: int = int(f.get("tap_level", 0))
-	var threshold: int = GameManager.FLOOR_POTENCIADOR_THRESHOLD
-	# Antes decía "nivel %d" acá mismo usando tap_level (0 a 5, solo cuenta
-	# hasta el potenciador) — a pedido del usuario, ese número no cambia nada
-	# solo, se queda ahí sin motivo para seguir jugando ese piso. Ahora dice
-	# "potenciador" para no confundirlo con el Nivel de verdad (infinito, ver
-	# el botón de abajo / _open_floor_level_popup), que sí sigue subiendo la
-	# producción mientras el jugador quiera seguir pagándolo.
+	var floor_level_now: int = int(f.get("level", 1))
+	var required_level: int = GameManager.FLOOR_POTENCIADOR_LEVEL_REQUIRED
+	var slot_unlocked: bool = GameManager.floor_potenciador_slot_unlocked(i)
 	label.text = Localization.t("floor_produce") % [i + 1, GameManager.format_number(GameManager.floor_effective_production(f))]
 	inner.add_child(label)
-	# Barra visual del progreso hacia el potenciador — a pedido del usuario
-	# (plan de 100+ mejoras, categoría C/F): antes solo el número "X/5", que
-	# se leía menos rápido de un vistazo que una barra llenándose.
-	inner.add_child(_build_progress_bar(float(tap_level) / float(threshold), Color(1.0, 0.82, 0.25)))
+	# Barra visual del progreso hacia el espacio de potenciador — a pedido
+	# del usuario, ahora mide el NIVEL real del piso (antes medía toques
+	# manuales, un contador aparte sin ningún otro uso).
+	inner.add_child(_build_progress_bar(float(min(floor_level_now, required_level)) / float(required_level), Color(1.0, 0.82, 0.25)))
 
 	# "Nivel" y "Trabajar"/"Obtener potenciador" van uno al lado del otro (antes
 	# apilados) — con el ROW_HEIGHT más bajo (ver más arriba) ya no entraban
@@ -3108,11 +3104,11 @@ func _build_floor_row(i: int) -> Control:
 	level_btn.pressed.connect(func(): _open_floor_level_popup(idx1))
 	btn_row.add_child(level_btn)
 
-	if tap_level >= threshold:
+	if slot_unlocked:
 		var claim_btn := Button.new()
 		claim_btn.text = Localization.t("claim")
 		claim_btn.tooltip_text = Localization.t("get_booster")
-		claim_btn.icon = ICON_GIFT
+		claim_btn.icon = ICON_EMPTY_SLOT
 		claim_btn.add_theme_font_size_override("font_size", 13)
 		claim_btn.add_theme_constant_override("icon_max_width", 15)
 		claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -6300,15 +6296,16 @@ func _fill_install_popup(container: VBoxContainer, role_name: String, floor_inde
 	# popup mientras el rol siga en modo manual. El Minero no entra acá: su
 	# "trabajar" es tocar cada piso directamente, no tiene este botón.
 	if role_name != "minero" and not GameManager.roles[role_name].get("automated", false):
-		var tap_level: int = int(GameManager.roles[role_name].get("tap_level", 0))
-		var threshold: int = GameManager.ROLE_POTENCIADOR_THRESHOLD
-		# Barra visual del progreso hacia el potenciador — a pedido del
-		# usuario (plan de 100+ mejoras), igual que la del piso manual.
-		container.add_child(_build_progress_bar(float(tap_level) / float(threshold), Color(1.0, 0.82, 0.25)))
+		var role_level_now: int = int(GameManager.roles[role_name].get("level", 1))
+		var required_role_level: int = GameManager.ROLE_POTENCIADOR_LEVEL_REQUIRED
+		var role_slot_unlocked: bool = GameManager.role_potenciador_slot_unlocked(role_name)
+		# Barra visual del progreso hacia el espacio de potenciador — ahora
+		# mide el Nivel real del rol (antes medía toques manuales).
+		container.add_child(_build_progress_bar(float(min(role_level_now, required_role_level)) / float(required_role_level), Color(1.0, 0.82, 0.25)))
 		var role_action_btn := Button.new()
-		if tap_level >= threshold:
+		if role_slot_unlocked:
 			role_action_btn.text = Localization.t("get_booster")
-			role_action_btn.icon = ICON_GIFT
+			role_action_btn.icon = ICON_EMPTY_SLOT
 			role_action_btn.pressed.connect(func():
 				if GameManager.claim_role_potenciador(role_name):
 					SoundManager.play_sfx("potenciador")

@@ -39,6 +39,35 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-12] Fase 9 (parte 98) — Potenciadores por Nivel + espacio vacío "de persona" (Fase 1 de 4 de un plan de jugabilidad)
+
+**Qué se hizo:**
+El usuario pidió un plan de mejoras de jugabilidad en 4 fases (ver "Pendientes" abajo) inspirado en un juego de referencia. Esta es la Fase 1, la base de todo lo demás: antes, el espacio de potenciador de un piso/rol se desbloqueaba tocando manualmente un número fijo de veces (5 toques, sin relación con nada más). Ahora se desbloquea con el NIVEL real (el mismo sistema 1-1000 que ya se sube con Dinero): **Piso en Nivel 5**, **Ascensorista/Almacenero en Nivel 10**. Hasta ese momento se sigue trabajando a mano (tocando "Trabajar" o directamente al personaje, sin cambios ahí). Al llegar al Nivel, el botón para activar el potenciador ahora se ve como un **espacio vacío con forma de persona** (silueta punteada con un "+", en vez del ícono de regalo de antes) — invita a "completarlo", como pidió el usuario comparando con el juego de referencia.
+
+**Archivos afectados:**
+- `game/assets/icons/empty_slot.svg` (nuevo: silueta punteada de persona + "+").
+- `game/scripts/GameManager.gd`: `FLOOR_POTENCIADOR_THRESHOLD`/`ROLE_POTENCIADOR_THRESHOLD` (basados en toques) reemplazados por `FLOOR_POTENCIADOR_LEVEL_REQUIRED := 5`/`ROLE_POTENCIADOR_LEVEL_REQUIRED := 10` (basados en Nivel); `floor_potenciador_slot_unlocked()`/`role_potenciador_slot_unlocked()` nuevos; `claim_floor_potenciador()`/`claim_role_potenciador()` ahora chequean Nivel en vez de toques.
+- `game/scripts/Main.gd`: barras de progreso y textos de estado de piso/rol ahora miden Nivel en vez de toques; ícono del botón de potenciador cambiado a `ICON_EMPTY_SLOT`; `tap_level` ya no se lee en ningún lado de la interfaz (sigue existiendo en el guardado, sin usarse).
+- `game/scripts/Localization.gd`: textos del tutorial (parte 93/96) actualizados para describir el mecanismo real (antes decían "juntar suficientes toques", ahora dicen "Nivel 5"/"Nivel 10").
+
+**Cómo verificar:**
+1. Un piso en Nivel 4 (probado forzando el valor, incluso con el viejo contador de toques en 999) sigue sin poder reclamar potenciador; en Nivel 5 sí se puede.
+2. Lo mismo con Ascensorista/Almacenero en Nivel 9 vs. 10.
+3. El botón para activar el potenciador, una vez desbloqueado, muestra la nueva silueta punteada de persona en vez del regalo.
+4. Verificado con Godot + Xvfb (4 capturas de pantalla + prints de los valores en los umbrales exactos), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Plan completo de 4 fases para mejorar la jugabilidad (a pedido del usuario, comparando con un juego de referencia):
+1. ✅ Potenciadores por Nivel + espacio vacío de persona (esta parte).
+2. Tutorial con "nubecita" de diálogo (en inglés), mostrando este mismo flujo — reemplaza/mejora el popup de texto actual.
+3. Skins por niveles de precio: las baratas duran 15 días (no para siempre); una skin top (US$15+) es permanente y mucho más poderosa.
+4. Mascota con beneficios propios.
+
+También queda como mejora visual opcional (no crítica): reposicionar el espacio vacío del Ascensorista arriba del ascensor y el del Almacenero junto a la entrada del almacén, en la escena principal — por ahora siguen viviendo dentro de sus popups (igual que el resto de la interacción de ese rol), que es donde ya vivía el botón equivalente antes.
+
+---
+
 ## [2026-12-11] Fase 8 (parte 97) — Tanda 2 de idiomas: tooltips, títulos de popups, Ajustes y Skins
 
 **Qué se hizo:**
