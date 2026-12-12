@@ -704,56 +704,126 @@ func _show_splash_screen() -> void:
 	)
 
 
-# Tutorial de bienvenida (texto) — a pedido del usuario: un jugador nuevo no
-# entendía bien por dónde empezar (nada está automatizado todavía, no hay
-# ningún cartel que diga qué tocar). Se muestra UNA sola vez por partida
-# (ver GameManager.tutorial_seen/mark_tutorial_seen), justo después de la
-# pantalla de inicio.
+# Tutorial de bienvenida — a pedido del usuario: un jugador nuevo no entendía
+# bien por dónde empezar. Fase 2 del plan de jugabilidad: antes era un popup
+# modal con 3 párrafos; ahora es una "nubecita" de diálogo (como pidió el
+# usuario, comparando con el juego de referencia) que avanza paso a paso, sin
+# tapar toda la pantalla, con una colita que señala hacia arriba (los íconos
+# del HUD) o hacia abajo (la lista de pisos) según el paso. Se muestra UNA
+# sola vez por partida (ver GameManager.tutorial_seen/mark_tutorial_seen).
+const TUTORIAL_STEPS := [
+	{"text_key": "tutorial_step1", "tail_up": false},
+	{"text_key": "tutorial_step2", "tail_up": false},
+	{"text_key": "tutorial_step3", "tail_up": true},
+]
+var _tutorial_bubble: Control = null
+var _tutorial_step_index: int = 0
+
+
 func _maybe_show_tutorial() -> void:
 	if GameManager.tutorial_seen:
 		return
-	_open_popup("¡Bienvenido a la mina!", func(container):
-		_fill_tutorial_popup(container)
-	, Color(0.25, 0.5, 0.8))
+	_tutorial_step_index = 0
+	_show_tutorial_bubble()
 
 
-func _fill_tutorial_popup(container: VBoxContainer) -> void:
-	var intro := Label.new()
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-	intro.text = "Tu mina todavía no produce sola — así la ponés a andar:"
-	container.add_child(intro)
-	container.add_child(HSeparator.new())
-	container.add_child(_build_tutorial_step(ICON_PICKAXE, "Tocá \"Trabajar\" en el Piso 1 (más abajo, en la lista) para que el Minero empiece a picar — también podés tocar directamente al personaje."))
-	container.add_child(_build_tutorial_step(ICON_GIFT, "Mientras ese piso no tenga un potenciador instalado, vas a tener que ir tocando cada tanto para que no pare. Al juntar suficientes toques vas a poder \"Obtener potenciador\" — desde ahí ese piso trabaja solo, para siempre."))
-	container.add_child(_build_tutorial_step(ICON_SPARKLE, "Con el Dinero que ganes, subí el Nivel de cada piso (y el del Ascensorista/Recolector, tocando sus íconos arriba) para producir más rápido y en mayor cantidad."))
-	var ok_btn := Button.new()
-	ok_btn.text = "¡Entendido!"
-	ok_btn.custom_minimum_size = Vector2(0, 48)
-	ok_btn.pressed.connect(func():
-		GameManager.mark_tutorial_seen()
-		_close_popup()
-	)
-	container.add_child(ok_btn)
+func _show_tutorial_bubble() -> void:
+	if is_instance_valid(_tutorial_bubble):
+		_tutorial_bubble.queue_free()
+	var step: Dictionary = TUTORIAL_STEPS[_tutorial_step_index]
+	var is_last: bool = _tutorial_step_index == TUTORIAL_STEPS.size() - 1
+	var btn_text: String = Localization.t("tutorial_ok") if is_last else Localization.t("tutorial_next")
+	_tutorial_bubble = _build_speech_bubble(Localization.t(step["text_key"]), btn_text, step["tail_up"])
+	add_child(_tutorial_bubble)
 
 
-# Una fila ícono + texto del tutorial de arriba — mismo tipo de fila chica
-# que ya se usa en otros popups (ícono a la izquierda, texto con autowrap a
-# la derecha), hecha función aparte para no repetir el HBox 3 veces.
-func _build_tutorial_step(icon: Texture2D, text: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var icon_rect := TextureRect.new()
-	icon_rect.texture = icon
-	icon_rect.custom_minimum_size = Vector2(28, 28)
-	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	row.add_child(icon_rect)
+# "Nubecita" de diálogo: un globo con esquinas redondeadas + una colita
+# triangular (un Panel chico rotado 45°, mismo color, medio superpuesto al
+# borde del globo — truco liviano en vez de dibujar un polígono a mano) que
+# apunta hacia arriba (HUD) o hacia abajo (lista de pisos), según el paso.
+# Se ancla cerca del centro de la pantalla, debajo de la barra superior, en
+# vez de taparla entera como un popup modal — así el jugador sigue viendo lo
+# que se le está señalando.
+func _build_speech_bubble(text: String, btn_text: String, tail_up: bool) -> Control:
+	# Alto fijo (en vez de dejar que el PanelContainer se ajuste solo al
+	# texto): la colita de abajo necesita saber dónde termina el globo para
+	# pegarse ahí, y el alto real recién se conoce después de un cuadro de
+	# layout — más simple y más robusto fijarlo de antemano (de sobra para
+	# 2-3 líneas + botón) que esperar un cuadro y reposicionarla después.
+	const BUBBLE_HEIGHT := 210.0
+	var wrap := Control.new()
+	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var bubble_color := Color(0.16, 0.42, 0.68)
+	var bubble := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bubble_color
+	sb.corner_radius_top_left = 18
+	sb.corner_radius_top_right = 18
+	sb.corner_radius_bottom_left = 18
+	sb.corner_radius_bottom_right = 18
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 10
+	bubble.add_theme_stylebox_override("panel", sb)
+	bubble.mouse_filter = Control.MOUSE_FILTER_STOP
+	bubble.anchor_left = 0.5
+	bubble.anchor_right = 0.5
+	bubble.offset_left = -165
+	bubble.offset_right = 165
+	# Un poco más abajo de la barra superior si la colita apunta hacia
+	# arriba (para dejarle lugar a la colita), un poco más arriba de la
+	# lista de pisos si apunta hacia abajo.
+	var bubble_top: float = (TOP_BAR_HEIGHT + 14) if tail_up else (TOP_BAR_HEIGHT + PISO_0_HEIGHT * 0.5 - 60)
+	bubble.offset_top = bubble_top
+	bubble.offset_bottom = bubble_top + BUBBLE_HEIGHT
+	wrap.add_child(bubble)
+
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	bubble.add_child(inner)
+
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(lbl)
-	return row
+	lbl.add_theme_color_override("font_color", Color(1, 1, 1))
+	inner.add_child(lbl)
+
+	var btn := Button.new()
+	btn.text = btn_text
+	btn.pressed.connect(func():
+		if _tutorial_step_index < TUTORIAL_STEPS.size() - 1:
+			_tutorial_step_index += 1
+			_show_tutorial_bubble()
+		else:
+			GameManager.mark_tutorial_seen()
+			if is_instance_valid(_tutorial_bubble):
+				_tutorial_bubble.queue_free()
+			_tutorial_bubble = null
+	)
+	inner.add_child(btn)
+
+	# La colita: un cuadradito rotado 45° del mismo color, mitad adentro
+	# mitad afuera del globo, pegado al borde de arriba o de abajo.
+	var tail := Panel.new()
+	var tail_sb := StyleBoxFlat.new()
+	tail_sb.bg_color = bubble_color
+	tail.add_theme_stylebox_override("panel", tail_sb)
+	tail.rotation_degrees = 45
+	tail.anchor_left = 0.5
+	tail.anchor_right = 0.5
+	tail.offset_left = -11
+	tail.offset_right = 11
+	var tail_center: float = (bubble_top - 9) if tail_up else (bubble_top + BUBBLE_HEIGHT - 11)
+	tail.offset_top = tail_center
+	tail.offset_bottom = tail_center + 22
+	wrap.add_child(tail)
+
+	return wrap
 
 
 func _process(delta: float) -> void:

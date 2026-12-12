@@ -464,10 +464,14 @@ var sfx_muted: bool = false
 var music_muted: bool = false
 
 # Idioma (ver Localization.gd) — guardado acá junto con el resto de las
-# preferencias, mismo motivo que sfx_muted/music_muted de arriba. "es"
-# (default) o "en" por ahora, a pedido del usuario ("solo español + inglés
-# por ahora" — alemán/francés/chino quedan para una tanda futura).
-var language: String = "es"
+# preferencias, mismo motivo que sfx_muted/music_muted de arriba. "es" o
+# "en" por ahora (alemán/francés/chino quedan para una tanda futura). El
+# default para una partida GENUINAMENTE NUEVA es "en" — a pedido del
+# usuario, el tutorial (lo primero que ve un jugador nuevo) tiene que verse
+# "principalmente en inglés". Una partida vieja sin este campo guardado
+# (ver load_game) sigue arrancando en "es" para no cambiarle el idioma a
+# alguien que ya venía jugando en español.
+var language: String = "en"
 
 # Skins de temporada ganadas (quedan para siempre, aunque termine el
 # evento) y cuál está puesta ahora mismo ("" = ninguna, aspecto normal).

@@ -24,6 +24,7 @@ const STRINGS := {
 	"tutorial_step2": {"es": "Con el Dinero que ganes, subí el Nivel de ese piso (botón \"Nivel N\"). Al llegar a Nivel 5 aparece un espacio vacío — tocalo para colocarle un potenciador, y desde ahí ese piso trabaja solo, para siempre.", "en": "Use the Money you earn to level up that floor (the \"Level N\" button). At Level 5 an empty slot appears — tap it to place a booster there, and from then on that floor works on its own, forever."},
 	"tutorial_step3": {"es": "Lo mismo pasa con el Ascensorista y el Almacenero (tocá sus íconos arriba): mientras no lleguen a Nivel 10, tocalos para que trabajen a mano — al llegar a Nivel 10 también les aparece su espacio para el potenciador.", "en": "The same goes for the Elevator Operator and the Collector (tap their icons above): until they reach Level 10, tap them to work by hand — at Level 10 their own booster slot appears too."},
 	"tutorial_ok": {"es": "¡Entendido!", "en": "Got it!"},
+	"tutorial_next": {"es": "Siguiente", "en": "Next"},
 
 	"topbar_rate_manual": {"es": "toca cada trabajador para producir", "en": "tap each worker to produce"},
 	"topbar_rate_auto": {"es": "%s/seg (automático)", "en": "%s/sec (automatic)"},

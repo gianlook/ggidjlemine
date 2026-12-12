@@ -39,6 +39,28 @@ Dos correcciones pedidas por el usuario:
 
 ---
 
+## [2026-12-12] Fase 9 (parte 99) — Tutorial en "nubecita" de diálogo (Fase 2 de 4 del plan de jugabilidad)
+
+**Qué se hizo:**
+Se reemplazó el tutorial de bienvenida (un popup modal con 3 filas de ícono+texto y un botón "¡Entendido!") por una secuencia de **3 nubecitas de diálogo** (estilo burbuja de conversación, con colita/tail apuntando a la parte de la pantalla de la que habla cada paso), mostradas en inglés por defecto apenas arranca una partida nueva, como pidió el usuario ("que aparezca principalmente en inglés"). Los 3 pasos explican, en orden: 1) tocar "Trabajar" en el Piso 1 o directamente al personaje, 2) subir el Nivel del piso con Dinero hasta llegar a Nivel 5 para que aparezca el espacio vacío del potenciador, 3) lo mismo aplica al Ascensorista/Almacenero pero en Nivel 10. Cada nube tiene su botón ("Next"/"Got it!" en la última) y la colita apunta hacia abajo (pisos) o hacia arriba (íconos de rol), según corresponda. De paso se corrigió un bug real: los textos del tutorial viejo (parte 93) nunca estaban realmente conectados a `Localization.t()` a pesar de que las claves existían desde hace varias partes — una verificación anterior había "pasado" por coincidencia (el texto español hardcodeado coincidía con la traducción). Ahora sí están genuinamente traducidos.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: se eliminó `_fill_tutorial_popup`/`_build_tutorial_step`; nuevo `TUTORIAL_STEPS` (3 pasos con `text_key`/`tail_up`), `_show_tutorial_bubble()`, `_build_speech_bubble()` (nube con `PanelContainer` + colita hecha con un `Panel` cuadrado rotado 45°).
+- `game/scripts/Localization.gd`: nueva clave `tutorial_next`; `tutorial_step2`/`tutorial_step3` reescritos para describir el mecanismo real (Nivel 5/Nivel 10) en vez del viejo contador de toques.
+- `game/scripts/GameManager.gd`: `language` por defecto cambiado de `"es"` a `"en"` **solo para partidas nuevas** (sin guardado previo) — una partida vieja que ya tenía guardado sin el campo `language` sigue cayendo en español (`load_game()` no se tocó), para no cambiarle el idioma a nadie que ya estaba jugando.
+
+**Cómo verificar:**
+1. Con una partida nueva (sin archivo de guardado), el idioma por defecto es inglés.
+2. Al tocar "Play" en la pantalla de bienvenida aparecen las 3 nubecitas en secuencia, en inglés, con "Next" en las dos primeras y "Got it!" en la última.
+3. Al cerrar la última nube, `GameManager.tutorial_seen` queda en `true` y la nube se libera de memoria (no vuelve a aparecer).
+4. Verificado con Godot + Xvfb (3 capturas de pantalla, una por paso, revisadas visualmente: texto en inglés, colita apuntando al elemento correcto, botones funcionando), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan pendientes las Fases 3 (skins por niveles de precio/duración) y 4 (mascota) del mismo plan de 4 fases. Las claves `tutorial_title`/`tutorial_intro` de `Localization.STRINGS` quedaron sin uso (el diseño de nubecitas ya no tiene un "título" separado de la intro) — no se borraron todavía, no son críticas.
+
+---
+
 ## [2026-12-12] Fase 9 (parte 98) — Potenciadores por Nivel + espacio vacío "de persona" (Fase 1 de 4 de un plan de jugabilidad)
 
 **Qué se hizo:**
@@ -60,7 +82,7 @@ El usuario pidió un plan de mejoras de jugabilidad en 4 fases (ver "Pendientes"
 
 **Pendientes / notas:** Plan completo de 4 fases para mejorar la jugabilidad (a pedido del usuario, comparando con un juego de referencia):
 1. ✅ Potenciadores por Nivel + espacio vacío de persona (esta parte).
-2. Tutorial con "nubecita" de diálogo (en inglés), mostrando este mismo flujo — reemplaza/mejora el popup de texto actual.
+2. ✅ Tutorial con "nubecita" de diálogo en inglés (parte 99).
 3. Skins por niveles de precio: las baratas duran 15 días (no para siempre); una skin top (US$15+) es permanente y mucho más poderosa.
 4. Mascota con beneficios propios.
 
