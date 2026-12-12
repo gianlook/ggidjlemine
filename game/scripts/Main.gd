@@ -642,7 +642,7 @@ func _on_achievement_unlocked(achievement_id: String) -> void:
 		return
 	SoundManager.play_sfx("potenciador")
 	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
-	_spawn_floating_text(spawn_pos, "🏆 Logro: %s (+%s)" % [String(ach["name"]), GameManager.format_number(float(ach["reward"]))])
+	_spawn_floating_text(spawn_pos, Localization.t("achievement_unlock_notification") % [Localization.t(ach["name"]), GameManager.format_number(float(ach["reward"]))])
 
 
 # Pantalla de inicio con el nombre del juego, mostrada encima de todo lo
@@ -4691,7 +4691,7 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 	top_row.add_child(info_box)
 
 	var name_lbl := Label.new()
-	name_lbl.text = Localization.t("skins_default_look") if is_default else String(GameManager.SKINS[skin_id]["name"])
+	name_lbl.text = Localization.t("skins_default_look") if is_default else Localization.t(GameManager.SKINS[skin_id]["name"])
 	if is_equipped:
 		name_lbl.text += " ✓"
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -5419,14 +5419,14 @@ func _build_progress_bar(frac: float, fill_color: Color) -> Control:
 # sumar un segundo ícono más a una barra ya bastante llena.
 func _fill_achievements_popup(container: VBoxContainer) -> void:
 	var missions_title := Label.new()
-	missions_title.text = "Misiones diarias"
+	missions_title.text = Localization.t("daily_missions_title")
 	missions_title.add_theme_font_size_override("font_size", 16)
 	container.add_child(missions_title)
 
 	var missions_sub := Label.new()
 	missions_sub.autowrap_mode = TextServer.AUTOWRAP_WORD
 	missions_sub.modulate = Color(1, 1, 1, 0.65)
-	missions_sub.text = "Se reinician en %s." % _format_offline_duration(GameManager.daily_missions_seconds_left())
+	missions_sub.text = Localization.t("daily_missions_reset_in") % _format_offline_duration(GameManager.daily_missions_seconds_left())
 	container.add_child(missions_sub)
 
 	for m in GameManager.DAILY_MISSIONS:
@@ -5451,8 +5451,8 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		var lbl := Label.new()
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.text = "%s\n%s (%d/%d) — %s Cristales" % [
-			String(m["name"]), String(m["desc"]), min(progress, target), target, GameManager.format_number(float(m["reward"])),
+		lbl.text = "%s\n%s (%d/%d) — %s %s" % [
+			Localization.t(m["name"]), Localization.t(m["desc"]), min(progress, target), target, GameManager.format_number(float(m["reward"])), Localization.t("crystals_word"),
 		]
 		row.add_child(lbl)
 
@@ -5464,10 +5464,10 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		# _fill_mine_popup (etapa 5 del plan de mejoras visuales, BITACORA).
 		btn.clip_text = true
 		if claimed:
-			btn.text = "Reclamado"
+			btn.text = Localization.t("mission_claimed_btn")
 			btn.disabled = true
 		elif progress >= target:
-			btn.text = "Reclamar"
+			btn.text = Localization.t("mission_claim_btn")
 			btn.icon = ICON_GIFT
 			btn.pressed.connect(func():
 				if GameManager.claim_daily_mission(id) > 0.0:
@@ -5475,7 +5475,7 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 					_refresh_open_popup()
 			)
 		else:
-			btn.text = "Falta"
+			btn.text = Localization.t("mission_pending_btn")
 			btn.disabled = true
 		row.add_child(btn)
 		card.add_child(row)
@@ -5489,14 +5489,14 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 	container.add_child(HSeparator.new())
 
 	var ach_title := Label.new()
-	ach_title.text = "Logros (%d/%d)" % [GameManager.unlocked_achievements.size(), GameManager.ACHIEVEMENTS.size()]
+	ach_title.text = Localization.t("achievements_title") % [GameManager.unlocked_achievements.size(), GameManager.ACHIEVEMENTS.size()]
 	ach_title.add_theme_font_size_override("font_size", 16)
 	container.add_child(ach_title)
 
 	var ach_sub := Label.new()
 	ach_sub.autowrap_mode = TextServer.AUTOWRAP_WORD
 	ach_sub.modulate = Color(1, 1, 1, 0.65)
-	ach_sub.text = "Permanentes — ni prestigiar ni restablecer la partida los saca."
+	ach_sub.text = Localization.t("achievements_permanent_note")
 	container.add_child(ach_sub)
 
 	# Separados en 2 grupos (conseguidos primero, con un cartel de sección
@@ -5513,7 +5513,7 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 
 	if not unlocked_achievements.is_empty():
 		var unlocked_header := Label.new()
-		unlocked_header.text = "Conseguidos"
+		unlocked_header.text = Localization.t("achievements_unlocked_header")
 		unlocked_header.add_theme_font_size_override("font_size", 13)
 		unlocked_header.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
 		container.add_child(unlocked_header)
@@ -5524,7 +5524,7 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		if not unlocked_achievements.is_empty():
 			container.add_child(HSeparator.new())
 		var locked_header := Label.new()
-		locked_header.text = "Por conseguir"
+		locked_header.text = Localization.t("achievements_locked_header")
 		locked_header.add_theme_font_size_override("font_size", 13)
 		locked_header.modulate = Color(1, 1, 1, 0.65)
 		container.add_child(locked_header)
@@ -5576,10 +5576,10 @@ func _build_achievement_card(a: Dictionary, unlocked: bool) -> Control:
 	var current: float = float(a["value"]) if unlocked else GameManager.achievement_metric(a["type"])
 	var progress_text: String
 	if unlocked:
-		progress_text = "¡Conseguido!"
+		progress_text = Localization.t("achievement_unlocked_label")
 	else:
 		progress_text = "%s/%s" % [GameManager.format_number(current), GameManager.format_number(float(a["value"]))]
-	lbl.text = "%s\n%s — %s Cristales (%s)" % [String(a["name"]), String(a["desc"]), GameManager.format_number(float(a["reward"])), progress_text]
+	lbl.text = "%s\n%s — %s %s (%s)" % [Localization.t(a["name"]), Localization.t(a["desc"]), GameManager.format_number(float(a["reward"])), Localization.t("crystals_word"), progress_text]
 	row.add_child(lbl)
 	card.add_child(row)
 

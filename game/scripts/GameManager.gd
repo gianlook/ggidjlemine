@@ -125,16 +125,19 @@ const POTENCIADOR_BUY_COST := 200.0       # placeholder
 # temporal de 15 minutos que hay que reactivar, da un bono de producción
 # PERMANENTE mientras esté puesta ("permanent_pct", ver
 # skin_permanent_multiplier() — no hace falta activarlo nunca).
+# "name" es una CLAVE de Localization.gd (Localization.t(...)), no texto
+# directo — convertido en la parte 103 (i18n de Logros/Misiones diarias/
+# nombres de skins).
 const SKINS := {
-	"minero_plata": {"role": "minero", "name": "Minero Plateado", "price_usd": 0.99, "duration_days": 15},
-	"minero_esmeralda": {"role": "minero", "name": "Minero Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
-	"minero_diamante": {"role": "minero", "name": "Minero Diamante", "price_usd": 15.99, "permanent_pct": 50.0},
-	"ascensorista_plata": {"role": "ascensorista", "name": "Ascensorista Plateado", "price_usd": 0.99, "duration_days": 15},
-	"ascensorista_esmeralda": {"role": "ascensorista", "name": "Ascensorista Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
-	"ascensorista_diamante": {"role": "ascensorista", "name": "Ascensorista Diamante", "price_usd": 15.99, "permanent_pct": 50.0},
-	"recolector_plata": {"role": "recolector", "name": "Recolector Plateado", "price_usd": 0.99, "duration_days": 15},
-	"recolector_esmeralda": {"role": "recolector", "name": "Recolector Esmeralda", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
-	"recolector_diamante": {"role": "recolector", "name": "Recolector Diamante", "price_usd": 15.99, "permanent_pct": 50.0},
+	"minero_plata": {"role": "minero", "name": "skin_minero_plata_name", "price_usd": 0.99, "duration_days": 15},
+	"minero_esmeralda": {"role": "minero", "name": "skin_minero_esmeralda_name", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
+	"minero_diamante": {"role": "minero", "name": "skin_minero_diamante_name", "price_usd": 15.99, "permanent_pct": 50.0},
+	"ascensorista_plata": {"role": "ascensorista", "name": "skin_ascensorista_plata_name", "price_usd": 0.99, "duration_days": 15},
+	"ascensorista_esmeralda": {"role": "ascensorista", "name": "skin_ascensorista_esmeralda_name", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
+	"ascensorista_diamante": {"role": "ascensorista", "name": "skin_ascensorista_diamante_name", "price_usd": 15.99, "permanent_pct": 50.0},
+	"recolector_plata": {"role": "recolector", "name": "skin_recolector_plata_name", "price_usd": 0.99, "duration_days": 15},
+	"recolector_esmeralda": {"role": "recolector", "name": "skin_recolector_esmeralda_name", "price_usd": 1.99, "effect_pct": 20.0, "effect_minutes": 15.0, "duration_days": 15},
+	"recolector_diamante": {"role": "recolector", "name": "skin_recolector_diamante_name", "price_usd": 15.99, "permanent_pct": 50.0},
 }
 
 # ---------- Mascotas (Fase 9, Fase 4 de 4 del plan de jugabilidad) ----------
@@ -209,10 +212,12 @@ const DAILY_CHEST_MONEY_MIN := 25.0       # piso para que valga la pena incluso 
 # que la producción automática suba sola), para darle más sentido a entrar
 # a jugar seguido.
 const DAILY_MISSION_COOLDOWN_SECONDS := 24.0 * 3600.0
+# "name"/"desc" son CLAVES de Localization.gd (Localization.t(...)), no texto
+# directo — convertido en la parte 103 (i18n de Logros/Misiones diarias).
 const DAILY_MISSIONS := [
-	{"id": "manual_taps", "name": "Manos a la obra", "desc": "Trabajá a mano (Minero/Ascensorista/Recolector) 15 veces", "target": 15, "reward": 5.0},
-	{"id": "potenciadores", "name": "Buscador de potenciadores", "desc": "Conseguí 1 potenciador (piso, rol, o comprado)", "target": 1, "reward": 10.0},
-	{"id": "level_ups", "name": "Mejorando todo", "desc": "Subí de Nivel un piso 3 veces", "target": 3, "reward": 10.0},
+	{"id": "manual_taps", "name": "mission_manual_taps_name", "desc": "mission_manual_taps_desc", "target": 15, "reward": 5.0},
+	{"id": "potenciadores", "name": "mission_potenciadores_name", "desc": "mission_potenciadores_desc", "target": 1, "reward": 10.0},
+	{"id": "level_ups", "name": "mission_level_ups_name", "desc": "mission_level_ups_desc", "target": 3, "reward": 10.0},
 ]
 
 var daily_missions_cycle_start: float = 0.0
@@ -228,22 +233,24 @@ var daily_mission_claimed: Dictionary = {"manual_taps": false, "potenciadores": 
 # total_floors_unlocked_count/max_floor_level_ever/prestige_count/
 # total_potenciadores_collected más abajo, todos distintos de sus
 # equivalentes "de la partida actual" que sí se resetean).
+# "name"/"desc" son CLAVES de Localization.gd (Localization.t(...)), no texto
+# directo — convertido en la parte 103 (i18n de Logros/Misiones diarias).
 const ACHIEVEMENTS := [
-	{"id": "floors_5", "name": "Picapiedra", "desc": "Desbloqueá 5 pisos en total (sumando todas las minas y prestigios)", "type": "floors_unlocked_total", "value": 5, "reward": 5.0},
-	{"id": "floors_25", "name": "Excavador", "desc": "Desbloqueá 25 pisos en total", "type": "floors_unlocked_total", "value": 25, "reward": 15.0},
-	{"id": "floors_100", "name": "Topo incansable", "desc": "Desbloqueá 100 pisos en total", "type": "floors_unlocked_total", "value": 100, "reward": 40.0},
-	{"id": "level_50", "name": "Especialista", "desc": "Subí un piso a Nivel 50", "type": "max_floor_level", "value": 50, "reward": 10.0},
-	{"id": "level_100", "name": "Maestro minero", "desc": "Subí un piso a Nivel 100", "type": "max_floor_level", "value": 100, "reward": 25.0},
-	{"id": "prestige_1", "name": "Primer renacer", "desc": "Prestigiá por primera vez", "type": "prestige_count", "value": 1, "reward": 10.0},
-	{"id": "prestige_5", "name": "Veterano", "desc": "Prestigiá 5 veces", "type": "prestige_count", "value": 5, "reward": 25.0},
-	{"id": "prestige_20", "name": "Leyenda de la mina", "desc": "Prestigiá 20 veces", "type": "prestige_count", "value": 20, "reward": 60.0},
-	{"id": "pot_1", "name": "Primer potenciador", "desc": "Conseguí tu primer potenciador", "type": "potenciadores_collected", "value": 1, "reward": 5.0},
-	{"id": "pot_10", "name": "Coleccionista", "desc": "Conseguí 10 potenciadores en total", "type": "potenciadores_collected", "value": 10, "reward": 20.0},
-	{"id": "mines_3", "name": "Explorador", "desc": "Desbloqueá 3 minas distintas", "type": "mines_unlocked_count", "value": 3, "reward": 15.0},
-	{"id": "mines_all_c1", "name": "Dueño del Continente 1", "desc": "Desbloqueá las 5 minas del Continente 1", "type": "mines_unlocked_count", "value": 5, "reward": 30.0},
-	{"id": "continent_2", "name": "Nuevo continente", "desc": "Desbloqueá el Continente 2", "type": "continents_unlocked_count", "value": 2, "reward": 40.0},
-	{"id": "money_1m", "name": "Primer millón", "desc": "Ganá 1.000.000 de Dinero en total (de toda la partida)", "type": "lifetime_money_earned", "value": 1000000.0, "reward": 10.0},
-	{"id": "money_1b", "name": "Magnate", "desc": "Ganá 1.000.000.000 de Dinero en total", "type": "lifetime_money_earned", "value": 1000000000.0, "reward": 35.0},
+	{"id": "floors_5", "name": "ach_floors_5_name", "desc": "ach_floors_5_desc", "type": "floors_unlocked_total", "value": 5, "reward": 5.0},
+	{"id": "floors_25", "name": "ach_floors_25_name", "desc": "ach_floors_25_desc", "type": "floors_unlocked_total", "value": 25, "reward": 15.0},
+	{"id": "floors_100", "name": "ach_floors_100_name", "desc": "ach_floors_100_desc", "type": "floors_unlocked_total", "value": 100, "reward": 40.0},
+	{"id": "level_50", "name": "ach_level_50_name", "desc": "ach_level_50_desc", "type": "max_floor_level", "value": 50, "reward": 10.0},
+	{"id": "level_100", "name": "ach_level_100_name", "desc": "ach_level_100_desc", "type": "max_floor_level", "value": 100, "reward": 25.0},
+	{"id": "prestige_1", "name": "ach_prestige_1_name", "desc": "ach_prestige_1_desc", "type": "prestige_count", "value": 1, "reward": 10.0},
+	{"id": "prestige_5", "name": "ach_prestige_5_name", "desc": "ach_prestige_5_desc", "type": "prestige_count", "value": 5, "reward": 25.0},
+	{"id": "prestige_20", "name": "ach_prestige_20_name", "desc": "ach_prestige_20_desc", "type": "prestige_count", "value": 20, "reward": 60.0},
+	{"id": "pot_1", "name": "ach_pot_1_name", "desc": "ach_pot_1_desc", "type": "potenciadores_collected", "value": 1, "reward": 5.0},
+	{"id": "pot_10", "name": "ach_pot_10_name", "desc": "ach_pot_10_desc", "type": "potenciadores_collected", "value": 10, "reward": 20.0},
+	{"id": "mines_3", "name": "ach_mines_3_name", "desc": "ach_mines_3_desc", "type": "mines_unlocked_count", "value": 3, "reward": 15.0},
+	{"id": "mines_all_c1", "name": "ach_mines_all_c1_name", "desc": "ach_mines_all_c1_desc", "type": "mines_unlocked_count", "value": 5, "reward": 30.0},
+	{"id": "continent_2", "name": "ach_continent_2_name", "desc": "ach_continent_2_desc", "type": "continents_unlocked_count", "value": 2, "reward": 40.0},
+	{"id": "money_1m", "name": "ach_money_1m_name", "desc": "ach_money_1m_desc", "type": "lifetime_money_earned", "value": 1000000.0, "reward": 10.0},
+	{"id": "money_1b", "name": "ach_money_1b_name", "desc": "ach_money_1b_desc", "type": "lifetime_money_earned", "value": 1000000000.0, "reward": 35.0},
 ]
 
 var unlocked_achievements: Array = []

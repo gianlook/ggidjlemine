@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 9 (parte 103) — Idiomas: Logros, Misiones diarias y nombres de Skins
+
+**Qué se hizo:**
+Seguí sumando cobertura de idiomas (pendiente de larga data — partes 96/97 habían quedado con cobertura parcial), eligiendo yo mismo qué avanzar. Esta tanda cubre el popup de "Logros y misiones diarias" completo (título, textos fijos, y las 3 misiones + 15 logros, cada uno con su nombre y descripción) y los 9 nombres de skins de personaje (antes vivían como texto español directo adentro de `GameManager.SKINS`/`ACHIEVEMENTS`/`DAILY_MISSIONS`, nunca pasaban por `Localization.t()`).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: los campos `"name"`/`"desc"` de `ACHIEVEMENTS` y `DAILY_MISSIONS`, y `"name"` de `SKINS`, ahora son CLAVES de Localization (antes texto español directo).
+- `game/scripts/Main.gd`: `_fill_achievements_popup()`/`_build_achievement_card()`/`_build_skin_card()`/`_on_achievement_unlocked()` ahora llaman a `Localization.t(...)` para esos campos, en vez de `String(...)` directo; textos fijos del popup ("Misiones diarias", "Se reinician en...", "Reclamar"/"Reclamado"/"Falta", "Logros (%d/%d)", "Permanentes...", "Conseguidos"/"Por conseguir", "¡Conseguido!") también localizados.
+- `game/scripts/Localization.gd`: ~45 claves nuevas (3 misiones x2, 15 logros x2, 9 nombres de skin, más las de la interfaz fija del popup y la notificación flotante de logro desbloqueado).
+
+**Cómo verificar:**
+1. Con el idioma en inglés, el popup de Logros muestra todo en inglés (misiones, logros, textos fijos); cambiando a español desde Ajustes, todo pasa a español, incluidos los nombres de las 15 logros y 3 misiones.
+2. El popup de Skins muestra "Silver Miner"/"Minero Plateado", etc. según el idioma.
+3. Verificado con Godot + Xvfb (4 capturas: Logros y Skins, cada uno en inglés y en español), sin errores de script ni claves sin traducir (si una clave faltara, `Localization.t()` devuelve la clave cruda en vez de texto — ninguna apareció en las capturas).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Queda sin traducir: nombres de las 25 minas y 5 Continentes, descripciones del popup de Prestigio y del Mapa de Continentes, y alemán/francés/chino (fuera de alcance, el usuario pidió solo español+inglés por ahora). De paso se encontró (sin corregir, bajo impacto real) que el TÍTULO de un popup ya abierto no se vuelve a traducir si el idioma cambia mientras sigue abierto (`_open_popup` guarda el título ya traducido en un closure) — el contenido de adentro sí se actualiza bien; en el uso normal (cerrar/abrir de nuevo) no se nota.
+
+---
+
 ## [2026-12-12] Fase 9 (parte 102) — Espacios de potenciador VISIBLES en la escena + caminata del Almacenero a ritmo constante
 
 **Qué se hizo:**
