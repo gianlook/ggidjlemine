@@ -493,6 +493,17 @@ var wheel_btn: Button
 var wheel_badge_dot: Panel
 var achievements_btn: Button
 var achievements_badge_dot: Panel
+var skins_btn: Button
+
+# Fase 11 (parte 108) — puntito rojo de "todavía no abriste esto" en los 6
+# íconos que un jugador nuevo puede no saber para qué sirven (ver
+# GameManager.feature_discovered / _add_discovery_dot).
+var prestige_discovery_dot: Panel
+var mine_discovery_dot: Panel
+var premium_discovery_dot: Panel
+var skins_discovery_dot: Panel
+var pet_discovery_dot: Panel
+var event_discovery_dot: Panel
 # Último premio ganado en la Rueda de bonus, para mostrarlo en el popup justo
 # después de girar (ver _fill_wheel_popup) — se limpia cada vez que el popup
 # se abre de nuevo "en limpio" (ver _open_wheel_popup), para no mostrar un
@@ -763,6 +774,7 @@ const TUTORIAL_STEPS := [
 	{"text_key": "tutorial_step1", "tail_up": false},
 	{"text_key": "tutorial_step2", "tail_up": false},
 	{"text_key": "tutorial_step3", "tail_up": true},
+	{"text_key": "tutorial_step4", "tail_up": false},
 ]
 var _tutorial_bubble: Control = null
 var _tutorial_step_index: int = 0
@@ -1205,6 +1217,7 @@ func _build_ui() -> void:
 	prestige_btn.pressed.connect(func(): _open_prestige_popup())
 	_style_util_btn.call(prestige_btn)
 	utility_row.add_child(prestige_btn)
+	prestige_discovery_dot = _add_discovery_dot(prestige_btn)
 
 	mine_btn = Button.new()
 	mine_btn.icon = ICON_SWAP
@@ -1213,6 +1226,7 @@ func _build_ui() -> void:
 	mine_btn.pressed.connect(func(): _open_mine_popup())
 	_style_util_btn.call(mine_btn)
 	utility_row.add_child(mine_btn)
+	mine_discovery_dot = _add_discovery_dot(mine_btn)
 
 	# El ícono del globo terráqueo deja claro de un vistazo que es sobre
 	# progreso geográfico (minas agrupadas), no solo otro botón de texto —
@@ -1359,6 +1373,7 @@ func _build_ui() -> void:
 	event_button.pressed.connect(func(): _open_event_popup())
 	_style_util_btn.call(event_button)
 	utility_row.add_child(event_button)
+	event_discovery_dot = _add_discovery_dot(event_button)
 
 	premium_btn = Button.new()
 	premium_btn.icon = ICON_CROWN
@@ -1368,10 +1383,11 @@ func _build_ui() -> void:
 	premium_btn.pressed.connect(func(): _open_premium_popup())
 	_style_util_btn.call(premium_btn)
 	utility_row.add_child(premium_btn)
+	premium_discovery_dot = _add_discovery_dot(premium_btn)
 
 	# Skins de personaje — a pedido del usuario, junto al ícono de PREMIUM
 	# ("de repente puede ser en donde está la corona... ese iconito ahí").
-	var skins_btn := Button.new()
+	skins_btn = Button.new()
 	skins_btn.icon = ICON_SHIRT
 	skins_btn.tooltip_text = "Skins"
 	skins_btn.custom_minimum_size = UTILITY_ICON_SIZE
@@ -1379,6 +1395,7 @@ func _build_ui() -> void:
 	skins_btn.pressed.connect(func(): _open_skins_popup())
 	_style_util_btn.call(skins_btn)
 	utility_row.add_child(skins_btn)
+	skins_discovery_dot = _add_discovery_dot(skins_btn)
 
 	# Mascota (Fase 9, Fase 4 de 4 del plan de jugabilidad) — mismo lugar que
 	# Skins (otra "colocación" permanente con beneficio propio). El ícono
@@ -1392,6 +1409,7 @@ func _build_ui() -> void:
 	pet_badge.pressed.connect(func(): _open_pets_popup())
 	_style_util_btn.call(pet_badge)
 	utility_row.add_child(pet_badge)
+	pet_discovery_dot = _add_discovery_dot(pet_badge)
 
 	settings_btn = Button.new()
 	settings_btn.icon = ICON_GEAR
@@ -2401,6 +2419,14 @@ func _refresh_labels() -> void:
 	continents_button.tooltip_text = Localization.t("tooltip_continents")
 	if continents_badge_dot.visible:
 		continents_button.tooltip_text = Localization.t("tooltip_continents_pending") % GameManager.format_number(GameManager.total_pending_mine_offline_earnings())
+
+	# Fase 11 (parte 108): puntitos de "todavía no abriste esto".
+	prestige_discovery_dot.visible = not GameManager.feature_discovered.get("prestige", true)
+	mine_discovery_dot.visible = not GameManager.feature_discovered.get("mine", true)
+	premium_discovery_dot.visible = not GameManager.feature_discovered.get("premium", true)
+	skins_discovery_dot.visible = not GameManager.feature_discovered.get("skins", true)
+	pet_discovery_dot.visible = not GameManager.feature_discovered.get("pet", true)
+	event_discovery_dot.visible = not GameManager.feature_discovered.get("event", true)
 
 	# Bonificación por anuncio — chequeado acá (cada frame, como el resto de
 	# _refresh_labels) porque GameManager NO emite state_changed en su tick
@@ -3803,6 +3829,34 @@ func _add_notification_pulse(dot: Control) -> void:
 	tw.tween_property(dot, "scale", Vector2(1.0, 1.0), 0.5)
 
 
+# Fase 11 (parte 108) — mismo puntito rojo que continents_badge_dot/
+# achievements_badge_dot, pero para "nunca toqué este ícono" en vez de "hay
+# algo para reclamar acá" (ver GameManager.feature_discovered). La visibilidad
+# se actualiza en _refresh_labels y se apaga para siempre la primera vez que
+# se abre el popup correspondiente (ver GameManager.mark_feature_discovered).
+func _add_discovery_dot(btn: Button) -> Panel:
+	var dot := Panel.new()
+	var dot_sb := StyleBoxFlat.new()
+	dot_sb.bg_color = Color(0.867, 0.204, 0.204)
+	dot_sb.corner_radius_top_left = 8
+	dot_sb.corner_radius_top_right = 8
+	dot_sb.corner_radius_bottom_left = 8
+	dot_sb.corner_radius_bottom_right = 8
+	dot.add_theme_stylebox_override("panel", dot_sb)
+	dot.anchor_left = 1.0
+	dot.anchor_right = 1.0
+	dot.anchor_top = 0.0
+	dot.anchor_bottom = 0.0
+	dot.offset_left = -6
+	dot.offset_right = 8
+	dot.offset_top = -4
+	dot.offset_bottom = 8
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(dot)
+	_add_notification_pulse(dot)
+	return dot
+
+
 func _shake_node(node: Control) -> void:
 	if not is_instance_valid(node):
 		return
@@ -4632,12 +4686,14 @@ func _open_general_popup() -> void:
 
 
 func _open_prestige_popup() -> void:
+	GameManager.mark_feature_discovered("prestige")
 	_open_popup(Localization.t("prestige_title"), func(container):
 		_fill_prestige_popup(container)
 	, Color(0.45, 0.55, 0.95))
 
 
 func _open_mine_popup() -> void:
+	GameManager.mark_feature_discovered("mine")
 	_open_popup(Localization.t("choose_mine_title"), func(container):
 		_fill_mine_popup(container)
 	)
@@ -4723,6 +4779,7 @@ func _fill_remove_ads_popup(container: VBoxContainer) -> void:
 # pasarela de pago real) y, en algunas, un efecto de velocidad temporal
 # activable (reusa active_buffs["efecto_<rol>"], igual que un potenciador).
 func _open_skins_popup() -> void:
+	GameManager.mark_feature_discovered("skins")
 	_open_popup("Skins", func(container):
 		_fill_skins_popup(container)
 	, Color(0.55, 0.35, 0.75))
@@ -4877,6 +4934,7 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 # se compran con Cristales en vez de dinero real, y son todas permanentes
 # (no hay nada parecido a skin_expiry acá).
 func _open_pets_popup() -> void:
+	GameManager.mark_feature_discovered("pet")
 	_open_popup("Mascota", func(container):
 		_fill_pets_popup(container)
 	, Color(0.35, 0.55, 0.4))
@@ -4996,6 +5054,7 @@ func _build_pet_card(pet_id: String) -> Control:
 
 
 func _open_premium_popup() -> void:
+	GameManager.mark_feature_discovered("premium")
 	_open_popup("PREMIUM", func(container):
 		_fill_premium_popup(container)
 	)
@@ -5073,6 +5132,59 @@ func _fill_premium_popup(container: VBoxContainer) -> void:
 	container.add_child(subscribe_btn)
 
 
+# Fase 11 (parte 108) — Guía / Cómo jugar: a pedido del usuario ("no se
+# explica muy bien cómo funciona el juego"), un repaso de TODO el juego
+# siempre disponible desde Ajustes, no solo el tutorial de 3 pasos inicial
+# (que solo cubre Pisos/Ascensorista/Recolector y nunca más se vuelve a ver).
+func _open_guide_popup() -> void:
+	_open_popup(Localization.t("guide_title"), func(container):
+		_fill_guide_popup(container)
+	)
+
+
+func _build_guide_section(container: VBoxContainer, icon: Texture2D, title_key: String, desc_key: String) -> void:
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	var icon_rect := TextureRect.new()
+	icon_rect.texture = icon
+	icon_rect.custom_minimum_size = Vector2(26, 26)
+	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	header.add_child(icon_rect)
+	var title_lbl := Label.new()
+	title_lbl.text = Localization.t(title_key)
+	title_lbl.add_theme_font_size_override("font_size", 16)
+	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	header.add_child(title_lbl)
+	container.add_child(header)
+
+	var desc_lbl := Label.new()
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	desc_lbl.text = Localization.t(desc_key)
+	container.add_child(desc_lbl)
+	container.add_child(HSeparator.new())
+
+
+func _fill_guide_popup(container: VBoxContainer) -> void:
+	var intro_lbl := Label.new()
+	intro_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro_lbl.text = Localization.t("guide_intro")
+	intro_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+	container.add_child(intro_lbl)
+	container.add_child(HSeparator.new())
+
+	_build_guide_section(container, ICON_PICKAXE, "guide_section_floors_title", "guide_section_floors_desc")
+	_build_guide_section(container, ICON_CRATE, "guide_section_roles_title", "guide_section_roles_desc")
+	_build_guide_section(container, ICON_POT_EFECTO, "guide_section_potenciadores_title", "guide_section_potenciadores_desc")
+	_build_guide_section(container, ICON_CRYSTAL, "guide_section_prestige_title", "guide_section_prestige_desc")
+	_build_guide_section(container, ICON_GLOBE, "guide_section_mines_title", "guide_section_mines_desc")
+	_build_guide_section(container, ICON_TROPHY, "guide_section_achievements_title", "guide_section_achievements_desc")
+	_build_guide_section(container, ICON_SHIRT, "guide_section_skins_pets_title", "guide_section_skins_pets_desc")
+	_build_guide_section(container, ICON_CROWN, "guide_section_premium_title", "guide_section_premium_desc")
+	_build_guide_section(container, ICON_PLAY, "guide_section_boost_title", "guide_section_boost_desc")
+	_build_guide_section(container, ICON_SPARKLE, "guide_section_events_title", "guide_section_events_desc")
+
+
 func _open_settings_popup() -> void:
 	_open_popup(Localization.t("settings_title"), func(container):
 		_fill_settings_popup(container)
@@ -5141,6 +5253,13 @@ func _fill_settings_popup(container: VBoxContainer) -> void:
 		)
 		lang_row.add_child(lang_btn)
 	container.add_child(lang_row)
+
+	container.add_child(HSeparator.new())
+
+	var guide_btn := Button.new()
+	guide_btn.text = Localization.t("settings_guide_btn")
+	guide_btn.pressed.connect(func(): _open_guide_popup())
+	container.add_child(guide_btn)
 
 	container.add_child(HSeparator.new())
 
@@ -5422,6 +5541,7 @@ func _fill_ad_bonus_popup(container: VBoxContainer) -> void:
 
 
 func _open_event_popup() -> void:
+	GameManager.mark_feature_discovered("event")
 	_open_popup(Localization.t("event_title"), func(container):
 		_fill_event_popup(container)
 	)

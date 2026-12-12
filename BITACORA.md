@@ -15,6 +15,31 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 11 (parte 108) — Plan de mejoras de jugabilidad/explicación: descubrimiento de secciones + Guía completa
+
+**Qué se hizo:**
+El usuario pidió un plan de mejoras de JUGABILIDAD (no visuales, eso ya se cerró en la Fase 10), apuntando puntualmente a que "no se explica muy bien cómo funciona el juego". El tutorial de bienvenida solo cubría Pisos/Ascensorista/Recolector/Potenciadores (3 pasos) y nunca se volvía a ver — el resto de las secciones (Prestigio, Minas, Logros/Misiones, Skins, Mascota, PREMIUM, Eventos) eran íconos sin ninguna explicación de qué hacían ni cuándo convenía tocarlos. Se armaron 2 mejoras que atacan esto directamente:
+1. **Puntitos rojos de "todavía no abriste esto"** en los 6 íconos menos obvios (Prestigio, Mina, PREMIUM, Skins, Mascota, Evento) — igual mecánica que ya existía para Logros/Continentes (algo para reclamar), pero ahora para "nunca toqué este ícono". Se apagan para siempre la primera vez que se abre cada popup. Una partida ya avanzada (guardado viejo) no los ve — se infieren "ya vistos" con el mismo criterio que `tutorial_seen`.
+2. **Guía — Cómo jugar**: un popup nuevo, siempre accesible desde Ajustes, con una sección por cada parte del juego (Pisos, Roles, Potenciadores, Prestigio, Minas/Continentes, Logros/Misiones, Skins/Mascota, PREMIUM, Potenciar/Fueguito, Eventos/Rueda) explicada en 1-2 oraciones simples, con su ícono — para cuando el jugador se olvida para qué sirve tal o cual botón.
+3. El tutorial de bienvenida ahora tiene un 4to paso que avisa de la existencia de los puntitos rojos y de la Guía, para que el jugador sepa desde el principio que puede volver a repasar todo.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `feature_discovered` (Dictionary nuevo) + `mark_feature_discovered()`; guardado/cargado con el mismo criterio de compatibilidad hacia atrás que `tutorial_seen`.
+- `game/scripts/Main.gd`: `_add_discovery_dot()` (helper reusable); `prestige_discovery_dot`/`mine_discovery_dot`/`premium_discovery_dot`/`skins_discovery_dot`/`pet_discovery_dot`/`event_discovery_dot`; `GameManager.mark_feature_discovered(...)` agregado a cada `_open_*_popup()` correspondiente; `_open_guide_popup()`/`_fill_guide_popup()`/`_build_guide_section()` nuevos; botón "📖 Guía" en Ajustes; `TUTORIAL_STEPS` con un 4to paso; `skins_btn` pasó de variable local a variable de instancia (hacía falta para poder engancharle el puntito y refrescarlo después).
+- `game/scripts/Localization.gd`: ~22 claves nuevas (`guide_title`, `settings_guide_btn`, `guide_intro`, `guide_section_*_title`/`*_desc` por cada sección, `tutorial_step4`).
+
+**Cómo verificar:**
+1. Partida nueva: al terminar el tutorial (4 pasos), los 6 íconos (Prestigio/Mina/PREMIUM/Skins/Mascota/Evento) de la barra inferior muestran un puntito rojo pulsante.
+2. Ajustes → "📖 Guía — Cómo jugar" abre un popup scrolleable con las 10 secciones explicadas.
+3. Al abrir, por ejemplo, Prestigio, su puntito desaparece para siempre (se mantiene así incluso después de cerrar y reabrir el popup).
+4. Verificado con Godot + Xvfb (5 capturas: paso 1 del tutorial, paso 4 nuevo, pantalla principal con los 6 puntitos, popup de Guía, y pantalla principal después de abrir Prestigio confirmando que solo ese puntito se apagó), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El panel de rol (Ascensorista/Almacenero, "Nivel N/10"/"manual") todavía no pasó por el repaso de i18n — se nota mezclado con el resto de la UI en inglés (idioma por defecto). No es parte de este pedido (jugabilidad/explicación), queda anotado para una futura tanda de i18n.
+
+---
+
 ## [2026-12-12] Fase 10 (parte 107) — Jerarquía de la barra inferior (punto 5/5 del plan de mejoras visuales)
 
 **Qué se hizo:**

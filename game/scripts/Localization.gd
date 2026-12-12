@@ -23,6 +23,7 @@ const STRINGS := {
 	"tutorial_step1": {"es": "Tocá \"Trabajar\" en el Piso 1 (más abajo, en la lista) para que el Minero empiece a picar — también podés tocar directamente al personaje.", "en": "Tap \"Work\" on Floor 1 (below, in the list) to get the Miner picking — you can also tap the character directly."},
 	"tutorial_step2": {"es": "Con el Dinero que ganes, subí el Nivel de ese piso (botón \"Nivel N\"). Al llegar a Nivel 5 aparece un espacio vacío — tocalo para colocarle un potenciador, y desde ahí ese piso trabaja solo, para siempre.", "en": "Use the Money you earn to level up that floor (the \"Level N\" button). At Level 5 an empty slot appears — tap it to place a booster there, and from then on that floor works on its own, forever."},
 	"tutorial_step3": {"es": "Lo mismo pasa con el Ascensorista y el Almacenero (tocá sus íconos arriba): mientras no lleguen a Nivel 10, tocalos para que trabajen a mano — al llegar a Nivel 10 también les aparece su espacio para el potenciador.", "en": "The same goes for the Elevator Operator and the Collector (tap their icons above): until they reach Level 10, tap them to work by hand — at Level 10 their own booster slot appears too."},
+	"tutorial_step4": {"es": "Abajo del todo hay más secciones (Prestigio, Minas, PREMIUM, Skins, Mascota, Eventos...) — los puntitos rojos te muestran cuáles todavía no abriste. Si en algún momento te perdés, Ajustes ⚙️ tiene una Guía con todo explicado.", "en": "Further down there are more sections (Prestige, Mines, PREMIUM, Skins, Pet, Events...) — the red dots show you which ones you haven't opened yet. If you ever get lost, Settings ⚙️ has a Guide that explains everything."},
 	"tutorial_ok": {"es": "¡Entendido!", "en": "Got it!"},
 	"tutorial_next": {"es": "Siguiente", "en": "Next"},
 
@@ -269,6 +270,33 @@ const STRINGS := {
 	"memory_game_mistakes_status": {"es": "Errores: %d/%d", "en": "Mistakes: %d/%d"},
 	"memory_game_continue_btn": {"es": "Continuar", "en": "Continue"},
 	"memory_game_quit_btn": {"es": "Salir del minijuego", "en": "Quit minigame"},
+
+	# Fase 11 (parte 108) — Guía / Cómo jugar: a pedido del usuario, un
+	# resumen de TODO el juego siempre accesible (Ajustes → Guía), para el
+	# jugador que no se acuerda para qué sirve tal o cual ícono.
+	"guide_title": {"es": "Guía — Cómo jugar", "en": "Guide — How to play"},
+	"settings_guide_btn": {"es": "📖 Guía — Cómo jugar", "en": "📖 Guide — How to play"},
+	"guide_intro": {"es": "Un repaso rápido de cada parte del juego. Podés volver acá cuando quieras desde Ajustes.", "en": "A quick rundown of every part of the game. You can come back here anytime from Settings."},
+	"guide_section_floors_title": {"es": "Pisos y Minero", "en": "Floors and Miner"},
+	"guide_section_floors_desc": {"es": "Cada piso tiene un Minero. Tocá \"Trabajar\" (o al personaje) para picar a mano y ganar Dinero. Con ese Dinero subís el Nivel del piso — cuanto más alto, más produce.", "en": "Each floor has a Miner. Tap \"Work\" (or the character) to mine by hand and earn Money. Use that Money to level up the floor — the higher the level, the more it produces."},
+	"guide_section_roles_title": {"es": "Ascensorista y Almacenero", "en": "Elevator Operator and Collector"},
+	"guide_section_roles_desc": {"es": "El Ascensorista sube el Dinero de cada piso, y el Almacenero lo deposita. Mientras no tengan Nivel, hay que tocarlos a mano (arriba de la pantalla) para que trabajen, igual que un Minero.", "en": "The Elevator Operator carries the Money up from each floor, and the Collector deposits it. Until they're leveled up, tap them by hand (at the top of the screen) to get them working, just like a Miner."},
+	"guide_section_potenciadores_title": {"es": "Potenciadores (automatización)", "en": "Boosters (automation)"},
+	"guide_section_potenciadores_desc": {"es": "Al llegar a cierto Nivel (Piso: 5. Ascensorista/Almacenero: 10) aparece un espacio vacío — tocalo para colocar un potenciador. Desde ese momento, ese piso o rol trabaja solo para siempre, sin que lo toques.", "en": "At a certain Level (Floor: 5. Elevator Operator/Collector: 10) an empty slot appears — tap it to place a booster. From then on, that floor or role works on its own forever, without you tapping it."},
+	"guide_section_prestige_title": {"es": "Prestigio (ícono del cristal)", "en": "Prestige (crystal icon)"},
+	"guide_section_prestige_desc": {"es": "Cuando toda la mina ya está automatizada, Prestigiar la reinicia a cambio de Cristales permanentes, que suben un bono para siempre. Conviene hacerlo cuando el progreso se sienta lento.", "en": "Once the whole mine is fully automated, Prestiging resets it in exchange for permanent Crystals, which raise a bonus forever. It's worth doing once progress starts to feel slow."},
+	"guide_section_mines_title": {"es": "Minas y Continentes", "en": "Mines and Continents"},
+	"guide_section_mines_desc": {"es": "Hay varias minas para desbloquear (ícono de flechas) agrupadas en Continentes (ícono del globo). Cada mina tiene su propio progreso de pisos, pero el Dinero y los Cristales son compartidos entre todas.", "en": "There are several mines to unlock (swap-arrows icon) grouped into Continents (globe icon). Each mine has its own floor progress, but Money and Crystals are shared across all of them."},
+	"guide_section_achievements_title": {"es": "Logros y Misiones diarias", "en": "Achievements and Daily Missions"},
+	"guide_section_achievements_desc": {"es": "El trofeo arriba de la pantalla abre los Logros (premios permanentes por hitos) y las Misiones diarias (se reinician cada día, dan Cristales o Dinero al completarlas).", "en": "The trophy icon at the top opens Achievements (permanent rewards for milestones) and Daily Missions (reset every day, give Crystals or Money when completed)."},
+	"guide_section_skins_pets_title": {"es": "Skins y Mascota", "en": "Skins and Pet"},
+	"guide_section_skins_pets_desc": {"es": "Las Skins cambian el aspecto de tus trabajadores (algunas también dan un efecto extra). La Mascota se compra con Cristales y da un bono permanente mientras esté puesta.", "en": "Skins change how your workers look (some also give an extra effect). The Pet is bought with Crystals and gives a permanent bonus while equipped."},
+	"guide_section_premium_title": {"es": "PREMIUM", "en": "PREMIUM"},
+	"guide_section_premium_desc": {"es": "Una suscripción opcional con bonos extra todo el tiempo que esté activa (producción, sin anuncios, etc.).", "en": "An optional subscription with extra bonuses for as long as it's active (production, no ads, etc.)."},
+	"guide_section_boost_title": {"es": "Potenciar / Fueguito", "en": "Boost / Fire boost"},
+	"guide_section_boost_desc": {"es": "El botón grande y verde de abajo (\"Potenciar\") da x2 a la ganancia por un rato — es gratis, simulando ver un anuncio. \"Fueguito\" aparece después de desbloquear los 5 Continentes y hace lo mismo pero en todos a la vez.", "en": "The big green button at the bottom (\"Boost\") gives x2 earnings for a while — it's free, simulating watching an ad. \"Fire boost\" appears after unlocking all 5 Continents and does the same across all of them at once."},
+	"guide_section_events_title": {"es": "Eventos y Rueda de bonus", "en": "Events and Bonus Wheel"},
+	"guide_section_events_desc": {"es": "El ícono de destello (abajo) muestra el evento temporal activo, si hay alguno. La Rueda de bonus (arriba) da un giro gratis por día con premios variados.", "en": "The sparkle icon (bottom) shows the current temporary event, if there is one. The Bonus Wheel (top) gives one free spin per day with varied prizes."},
 }
 
 

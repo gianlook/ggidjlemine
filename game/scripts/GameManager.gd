@@ -507,6 +507,28 @@ var wheel_last_ad_spin: float = 0.0
 # no vuelva a aparecer en partidas ya empezadas ni en la próxima sesión.
 var tutorial_seen: bool = false
 
+# Fase 11 (parte 108) — plan de mejoras de jugabilidad/explicación: el
+# tutorial de bienvenida solo cubre Pisos/Ascensorista/Recolector, pero el
+# juego tiene varias secciones más (Prestigio, Mina, PREMIUM, Skins,
+# Mascota, Evento) que un jugador nuevo puede no notar que existen. Cada una
+# prende un puntito rojo en su ícono hasta la primera vez que se abre (ver
+# _add_discovery_dot en Main.gd), igual que ya se hacía con Logros/
+# Continentes pero para "nunca la abrí" en vez de "hay algo para reclamar".
+var feature_discovered: Dictionary = {
+	"prestige": false,
+	"mine": false,
+	"premium": false,
+	"skins": false,
+	"pet": false,
+	"event": false,
+}
+
+
+func mark_feature_discovered(key: String) -> void:
+	if not feature_discovered.get(key, true):
+		feature_discovered[key] = true
+		state_changed.emit()
+
 # Compra única real ("quitar anuncios", $20 USD) — el cobro real todavía no
 # se puede procesar (falta el export a Android + la cuenta de Google Play
 # con Billing configurado), así que por ahora esto queda "cableado" pero
@@ -2103,6 +2125,7 @@ func save_game() -> void:
 		"active_buffs": active_buffs,
 		"ads_removed": ads_removed,
 		"tutorial_seen": tutorial_seen,
+		"feature_discovered": feature_discovered,
 		"skins_owned": skins_owned,
 		"skin_expiry": skin_expiry,
 		"equipped_skin": equipped_skin,
@@ -2156,6 +2179,16 @@ func load_game() -> void:
 	# se agregara el tutorial), no hay que mostrárselo a alguien que ya venía
 	# jugando — se infiere "ya visto" si hay plata ganada en total.
 	tutorial_seen = parsed.get("tutorial_seen", parsed.get("total_money_earned", 0.0) > 0.0)
+	# Mismo criterio que tutorial_seen: si la partida ya venía de antes de que
+	# existiera este sistema, no tiene sentido mostrarle puntitos de "nunca lo
+	# abriste" a alguien que ya lleva rato jugando.
+	var saved_discovered = parsed.get("feature_discovered", null)
+	if typeof(saved_discovered) == TYPE_DICTIONARY:
+		for key in feature_discovered.keys():
+			feature_discovered[key] = bool(saved_discovered.get(key, tutorial_seen))
+	else:
+		for key in feature_discovered.keys():
+			feature_discovered[key] = tutorial_seen
 	skins_owned = parsed.get("skins_owned", [])
 	skin_expiry = parsed.get("skin_expiry", {})
 	equipped_skin = parsed.get("equipped_skin", {"minero": "", "ascensorista": "", "recolector": ""})
