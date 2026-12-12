@@ -96,6 +96,13 @@ const STRINGS := {
 	"skins_duration_notice": {"es": "Dura %d días desde la compra", "en": "Lasts %d days after purchase"},
 	"skins_permanent_notice": {"es": "¡Para siempre, nunca vence!", "en": "Forever, never expires!"},
 	"skins_expires_in": {"es": "Vence en %d día(s)", "en": "Expires in %d day(s)"},
+	"pets_intro": {"es": "Colocá una mascota en la mina — cada una da un beneficio PERMANENTE distinto mientras esté puesta. Se compran con Cristales (la moneda de Prestigio).", "en": "Place a pet in the mine — each one gives a different PERMANENT benefit while equipped. They're bought with Crystals (the Prestige currency)."},
+	"pets_default_look": {"es": "Sin mascota", "en": "No pet"},
+	"pets_buy": {"es": "Comprar %d Cristales", "en": "Buy %d Crystals"},
+	"pets_bonus_production": {"es": "+%d%% a TODA la producción, para siempre", "en": "+%d%% to ALL production, forever"},
+	"pets_bonus_offline": {"es": "+%d%% a lo que ganás por Ganancia Offline", "en": "+%d%% to your Offline Earnings"},
+	"pets_bonus_discount": {"es": "-%d%% al costo de desbloquear pisos", "en": "-%d%% off the cost of unlocking floors"},
+	"pets_bonus_ad_bonus": {"es": "+%d%% al premio de \"¡Veta encontrada!\"", "en": "+%d%% to the \"Vein found!\" ad bonus reward"},
 }
 
 

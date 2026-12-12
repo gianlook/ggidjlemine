@@ -137,6 +137,30 @@ const SKINS := {
 	"recolector_diamante": {"role": "recolector", "name": "Recolector Diamante", "price_usd": 15.99, "permanent_pct": 50.0},
 }
 
+# ---------- Mascotas (Fase 9, Fase 4 de 4 del plan de jugabilidad) ----------
+# A pedido del usuario: "la mina también tenga la opción de colocar una
+# mascota, y que esa mascota también tenga beneficios" — a diferencia de las
+# skins (dinero real), las mascotas se compran con Cristales (la moneda de
+# Prestigio, ver PRESTIGE_PCT_PER_CRYSTAL más abajo), para darle otro uso a
+# prestigiar aparte del bono de producción. Solo una puede estar colocada a
+# la vez ("active_pet", "" = ninguna) — cada una da un beneficio PERMANENTE
+# distinto mientras esté puesta:
+# - Topo: +% a TODA la producción (igual que un potenciador de Efecto, pero
+#   permanente y sin importar el rol).
+# - Búho: +% a lo que se gana por Ganancia Offline (la propia y la de las
+#   minas no activas pendientes de reclamar).
+# - Zorro: -% al costo de desbloquear pisos (se combina con el descuento de
+#   PREMIUM, ver floor_unlock_discount_multiplier()).
+# - Canario: +% al premio de la bonificación por anuncio ("¡Veta
+#   encontrada!") — históricamente se usaban canarios en las minas reales
+#   para detectar peligro, de ahí la referencia temática.
+const PETS := {
+	"topo": {"name": "Topo Minero", "price_crystals": 8, "bonus_type": "production", "bonus_pct": 10.0},
+	"buho": {"name": "Búho Vigía", "price_crystals": 12, "bonus_type": "offline", "bonus_pct": 30.0},
+	"zorro": {"name": "Zorro Astuto", "price_crystals": 15, "bonus_type": "discount", "bonus_pct": 12.0},
+	"canario": {"name": "Canario Minero", "price_crystals": 10, "bonus_type": "ad_bonus", "bonus_pct": 40.0},
+}
+
 # ---------- Anuncio recompensado (simulado en esta fase) ----------
 const AD_BOOST_MULTIPLIER := 2.0
 const AD_BOOST_DURATION := 30.0 * 60.0    # 30 minutos
@@ -422,6 +446,12 @@ var equipped_skin: Dictionary = {"minero": "", "ascensorista": "", "recolector":
 # _check_skins_expiry()/skin_seconds_left().
 var skin_expiry: Dictionary = {}
 
+# Mascotas (ver PETS más arriba) compradas con Cristales y cuál está colocada
+# en la mina ahora mismo ("" = ninguna). Son permanentes (no vencen, a
+# diferencia de las skins baratas).
+var pets_owned: Array = []
+var active_pet: String = ""
+
 # Buffs activos en este momento. Claves: "descuento", "velocidad",
 # "efecto_minero", "efecto_ascensorista", "efecto_recolector".
 var active_buffs: Dictionary = {}
@@ -675,11 +705,11 @@ func role_effect_multiplier(role_name: String) -> float:
 func floor_unlock_discount_multiplier() -> float:
 	var buff: Dictionary = active_buffs["descuento"]
 	var base: float = 1.0 - buff["pct"] / 100.0 if buff["active"] else 1.0
-	return base * premium_discount_multiplier()
+	return base * premium_discount_multiplier() * pet_discount_multiplier()
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name)
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier()
 
 
 # ---------- Beneficios de PREMIUM ----------
@@ -1282,6 +1312,73 @@ func skin_permanent_multiplier(role_name: String) -> float:
 	return 1.0 + skin["permanent_pct"] / 100.0
 
 
+# ---------- Mascotas (ver PETS más arriba) ----------
+
+func pet_owned(pet_id: String) -> bool:
+	return pets_owned.has(pet_id)
+
+
+# A diferencia de las skins (dinero real, todavía simulado), las mascotas se
+# pagan con Cristales de verdad — el descuento sale de la partida ya mismo,
+# no hace falta ninguna pasarela de pago.
+func buy_pet(pet_id: String) -> bool:
+	if not PETS.has(pet_id) or pet_owned(pet_id):
+		return false
+	var price: float = PETS[pet_id]["price_crystals"]
+	if crystals < price:
+		return false
+	crystals -= price
+	pets_owned.append(pet_id)
+	emit_signal("state_changed")
+	save_game()
+	return true
+
+
+# pet_id == "" quita la mascota puesta (vuelve a "sin mascota").
+func set_active_pet(pet_id: String) -> bool:
+	if pet_id != "" and not pet_owned(pet_id):
+		return false
+	active_pet = pet_id
+	emit_signal("state_changed")
+	save_game()
+	return true
+
+
+func _active_pet_bonus_pct(bonus_type: String) -> float:
+	if active_pet == "" or not PETS.has(active_pet):
+		return 0.0
+	var pet: Dictionary = PETS[active_pet]
+	if pet.get("bonus_type") != bonus_type:
+		return 0.0
+	return pet["bonus_pct"]
+
+
+# Topo: bono PERMANENTE a TODA la producción (los dos roles, mina activa Y
+# ganancia offline de las demás — se suma en _speed_and_effect_multiplier()/
+# _speed_and_effect_multiplier_for_mine()).
+func pet_production_multiplier() -> float:
+	return 1.0 + _active_pet_bonus_pct("production") / 100.0
+
+
+# Búho: bono a lo que se gana por Ganancia Offline (propia y de las minas no
+# activas pendientes de reclamar — ver _apply_offline_earnings()/
+# _compute_pending_mine_offline_earnings()).
+func pet_offline_multiplier() -> float:
+	return 1.0 + _active_pet_bonus_pct("offline") / 100.0
+
+
+# Zorro: descuento extra al desbloquear pisos, se combina con el de PREMIUM
+# (ver floor_unlock_discount_multiplier()).
+func pet_discount_multiplier() -> float:
+	return 1.0 - _active_pet_bonus_pct("discount") / 100.0
+
+
+# Canario: bono al premio de la bonificación por anuncio ("¡Veta
+# encontrada!", ver claim_ad_bonus()).
+func pet_ad_bonus_multiplier() -> float:
+	return 1.0 + _active_pet_bonus_pct("ad_bonus") / 100.0
+
+
 func equip_skin(skin_id: String) -> bool:
 	if not SKINS.has(skin_id) or not skin_owned(skin_id):
 		return false
@@ -1646,7 +1743,7 @@ func claim_wheel_prize(index: int) -> float:
 func claim_ad_bonus() -> float:
 	if not ad_bonus_available:
 		return 0.0
-	var reward: float = mine_potential_rate() * ad_bonus_minutes * 60.0
+	var reward: float = mine_potential_rate() * ad_bonus_minutes * 60.0 * pet_ad_bonus_multiplier()
 	_add_money(reward)
 	ad_bonus_available = false
 	ad_bonus_next_in = _rng.randf_range(AD_BONUS_MIN_INTERVAL_SECONDS, AD_BONUS_MAX_INTERVAL_SECONDS)
@@ -1994,6 +2091,8 @@ func save_game() -> void:
 		"skins_owned": skins_owned,
 		"skin_expiry": skin_expiry,
 		"equipped_skin": equipped_skin,
+		"pets_owned": pets_owned,
+		"active_pet": active_pet,
 		"premium_active": premium_active,
 		"sfx_muted": sfx_muted,
 		"music_muted": music_muted,
@@ -2045,6 +2144,8 @@ func load_game() -> void:
 	skins_owned = parsed.get("skins_owned", [])
 	skin_expiry = parsed.get("skin_expiry", {})
 	equipped_skin = parsed.get("equipped_skin", {"minero": "", "ascensorista": "", "recolector": ""})
+	pets_owned = parsed.get("pets_owned", [])
+	active_pet = parsed.get("active_pet", "")
 	premium_active = parsed.get("premium_active", false)
 	sfx_muted = parsed.get("sfx_muted", false)
 	music_muted = parsed.get("music_muted", false)
@@ -2116,7 +2217,7 @@ func _speed_and_effect_multiplier_for_mine(role_name: String, mine_index: int) -
 	var mine_speed: float = 1.0
 	if mine_index >= 0 and mine_index < MINES.size():
 		mine_speed = MINES[mine_index].get("speed", 1.0)
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * mine_speed * premium_production_multiplier() * skin_permanent_multiplier(role_name)
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * mine_speed * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier()
 
 
 # Mismo cálculo que floor_installed_multiplier()/role_installed_multiplier(),
@@ -2174,7 +2275,7 @@ func _compute_pending_mine_offline_earnings(elapsed: float) -> void:
 			continue
 		var key := str(i)
 		var prev: float = pending_mine_offline_earnings.get(key, 0.0)
-		pending_mine_offline_earnings[key] = prev + rate * elapsed
+		pending_mine_offline_earnings[key] = prev + rate * elapsed * pet_offline_multiplier()
 
 
 # Cuánto tiene pendiente de reclamar una mina (0.0 si no hay nada).
@@ -2244,7 +2345,7 @@ func _apply_offline_earnings(last_save_time: float) -> void:
 
 	if not is_fully_automatic():
 		return
-	var earnings: float = estimated_rate_per_second() * elapsed
+	var earnings: float = estimated_rate_per_second() * elapsed * pet_offline_multiplier()
 	if earnings > 0.0:
 		_add_money(earnings)
 		last_offline_earnings = earnings

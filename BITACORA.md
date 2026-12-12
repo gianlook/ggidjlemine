@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 9 (parte 101) — Mascotas con beneficios propios (Fase 4 de 4 del plan de jugabilidad — plan completo)
+
+**Qué se hizo:**
+Última fase del plan de 4 que pidió el usuario: ahora se puede **colocar una mascota en la mina**, cada una con su propio beneficio PERMANENTE mientras esté puesta (solo una a la vez). A diferencia de las skins (dinero real, todavía simulado), las mascotas se pagan con **Cristales** (la moneda de Prestigio) — le da otro uso a prestigiar, aparte del bono de producción de siempre. Las 4 mascotas:
+- 🦫 **Topo Minero** (8 Cristales): +10% a TODA la producción, para siempre.
+- 🦉 **Búho Vigía** (12 Cristales): +30% a lo que se gana por Ganancia Offline.
+- 🦊 **Zorro Astuto** (15 Cristales): -12% al costo de desbloquear pisos.
+- 🐤 **Canario Minero** (10 Cristales): +40% al premio de la bonificación por anuncio ("¡Veta encontrada!") — referencia a los canarios que se usaban en minas reales para detectar peligro.
+
+Se accede desde un ícono nuevo (patita) en la misma fila que Skins/PREMIUM/Ajustes; ese mismo ícono muestra el retrato de la mascota puesta ahora mismo, como recordatorio visual de "la mascota está en la mina".
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `PETS` (4 mascotas), `pets_owned`/`active_pet` (guardados); `pet_owned()`, `buy_pet()` (descuenta Cristales de verdad, sin pasarela — es moneda del juego), `set_active_pet()`, `pet_production_multiplier()`/`pet_offline_multiplier()`/`pet_discount_multiplier()`/`pet_ad_bonus_multiplier()` nuevos; se suman a `_speed_and_effect_multiplier()`/`_speed_and_effect_multiplier_for_mine()` (Topo), `floor_unlock_discount_multiplier()` (Zorro), `_apply_offline_earnings()`/`_compute_pending_mine_offline_earnings()` (Búho) y `claim_ad_bonus()` (Canario).
+- `game/scripts/Main.gd`: `PET_TEXTURES`, ícono `ICON_PAW`, botón `pet_badge` nuevo en la barra de íconos (su ícono cambia al retrato de la mascota activa); `_open_pets_popup()`/`_fill_pets_popup()`/`_build_pet_card()` (mismo patrón que el popup de Skins).
+- `game/assets/icons/paw.svg`, `game/assets/pets/topo.svg`, `buho.svg`, `zorro.svg`, `canario.svg` (nuevos).
+- `game/scripts/Localization.gd`: claves nuevas `pets_intro`, `pets_default_look`, `pets_buy`, `pets_bonus_production/offline/discount/ad_bonus`.
+
+**Cómo verificar:**
+1. Sin Cristales suficientes, `buy_pet()` devuelve `false` y no descuenta nada (probado con 2 Cristales contra un precio de 8).
+2. Con Cristales suficientes, comprar y equipar una mascota activa su bono (`pet_production_multiplier()` da 1.1 con el Topo puesto) y lo saca al poner otra (con el Zorro puesto, `pet_production_multiplier()` vuelve a 1.0 y `pet_discount_multiplier()` da 0.88).
+3. El ícono de Mascota en la barra inferior muestra el retrato correcto según cuál esté puesta.
+4. Verificado con Godot + Xvfb (3 capturas de pantalla del popup en los distintos estados + prints de todos los multiplicadores en los umbrales exactos), sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto se completan las 4 fases del plan de mejoras de jugabilidad que pidió el usuario (Potenciadores por Nivel, tutorial en nubecita, skins por nivel de precio, mascotas). Queda como mejora visual opcional (no pedida explícitamente): mostrar la mascota puesta como un sprite animado DENTRO de la escena de la mina en vez de solo en el ícono de la barra — por ahora el "colocarla en la mina" es funcional (el beneficio aplica) pero no tiene una representación visual propia dentro de la escena, solo el retrato en el ícono de acceso.
+
+---
+
 ## [2026-12-06] Fase 8 (parte 91) — Barra superior de punta a punta + tope real de Nivel en 1000
 
 **Qué se hizo:**
@@ -106,7 +135,7 @@ El usuario pidió un plan de mejoras de jugabilidad en 4 fases (ver "Pendientes"
 1. ✅ Potenciadores por Nivel + espacio vacío de persona (esta parte).
 2. ✅ Tutorial con "nubecita" de diálogo en inglés (parte 99).
 3. ✅ Skins por niveles de precio: baratas temporales (15 días), Diamante permanente y poderosa (parte 100).
-4. Mascota con beneficios propios.
+4. ✅ Mascota con beneficios propios (parte 101) — plan completo.
 
 También queda como mejora visual opcional (no crítica): reposicionar el espacio vacío del Ascensorista arriba del ascensor y el del Almacenero junto a la entrada del almacén, en la escena principal — por ahora siguen viviendo dentro de sus popups (igual que el resto de la interacción de ese rol), que es donde ya vivía el botón equivalente antes.
 

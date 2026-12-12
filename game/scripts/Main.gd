@@ -224,6 +224,16 @@ const CHARACTER_SKIN_TEXTURES := {
 	"recolector_diamante": preload("res://assets/characters/skins/recolector_diamante.svg"),
 }
 
+# Retratos de mascota (ver GameManager.PETS) — se usan tanto en el popup de
+# Mascota como en pet_badge (el ícono flotante que la muestra "colocada en la
+# mina", ver _refresh_pet_badge()).
+const PET_TEXTURES := {
+	"topo": preload("res://assets/pets/topo.svg"),
+	"buho": preload("res://assets/pets/buho.svg"),
+	"zorro": preload("res://assets/pets/zorro.svg"),
+	"canario": preload("res://assets/pets/canario.svg"),
+}
+
 # Skins de temporada (Fase 6) — mismo formato que MINE_PALETTES, pero se
 # desbloquean en un evento en vez de venir con cada mina. Mientras haya una
 # puesta, reemplaza a la paleta normal de la mina activa (ver _mine_tex()).
@@ -265,6 +275,7 @@ const TEX_CONTINENT_SHAPE_B := preload("res://assets/map/continent_shape_b.svg")
 const ICON_CROWN := preload("res://assets/icons/crown.svg")
 const ICON_CHEST := preload("res://assets/icons/chest.svg")
 const ICON_SHIRT := preload("res://assets/icons/shirt.svg")
+const ICON_PAW := preload("res://assets/icons/paw.svg")
 const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
 const ICON_ARROW_DOWN := preload("res://assets/icons/arrow_down.svg")
 const ICON_WHEEL := preload("res://assets/icons/wheel.svg")
@@ -452,6 +463,7 @@ var continents_button: Button
 var continents_badge_dot: Panel
 var premium_btn: Button
 var settings_btn: Button
+var pet_badge: Button
 var daily_chest_btn: Button
 var daily_chest_badge_dot: Panel
 var wheel_btn: Button
@@ -1326,6 +1338,19 @@ func _build_ui() -> void:
 	skins_btn.pressed.connect(func(): _open_skins_popup())
 	_style_util_btn.call(skins_btn)
 	utility_row.add_child(skins_btn)
+
+	# Mascota (Fase 9, Fase 4 de 4 del plan de jugabilidad) — mismo lugar que
+	# Skins (otra "colocación" permanente con beneficio propio). El ícono
+	# muestra el retrato de la mascota puesta ahora mismo (o la patita si no
+	# hay ninguna) — ver _refresh_pet_badge().
+	pet_badge = Button.new()
+	pet_badge.icon = ICON_PAW
+	pet_badge.tooltip_text = "Mascota"
+	pet_badge.custom_minimum_size = UTILITY_ICON_SIZE
+	pet_badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pet_badge.pressed.connect(func(): _open_pets_popup())
+	_style_util_btn.call(pet_badge)
+	utility_row.add_child(pet_badge)
 
 	settings_btn = Button.new()
 	settings_btn.icon = ICON_GEAR
@@ -2222,6 +2247,14 @@ func _refresh_labels() -> void:
 	# completo cambiaba a "Anuncios desactivados"; una insignia chica que ya
 	# no aplica es mejor sacarla del medio).
 	no_ads_badge.visible = not GameManager.ads_are_removed()
+
+	# El ícono de Mascota muestra el retrato de la que está puesta ahora mismo
+	# (la "colocada en la mina" que pidió el usuario) — patita genérica si no
+	# hay ninguna.
+	if GameManager.active_pet != "" and PET_TEXTURES.has(GameManager.active_pet):
+		pet_badge.icon = PET_TEXTURES[GameManager.active_pet]
+	else:
+		pet_badge.icon = ICON_PAW
 
 	if GameManager.can_claim_daily_chest():
 		daily_chest_badge_dot.visible = true
@@ -4514,6 +4547,129 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 				_refresh_open_popup()
 			)
 			card_box.add_child(effect_btn)
+
+	return card
+
+
+# Mascotas (Fase 9, Fase 4 de 4 del plan de jugabilidad) — mismo patrón que
+# el popup de Skins (_fill_skins_popup/_build_skin_card de más arriba), pero
+# se compran con Cristales en vez de dinero real, y son todas permanentes
+# (no hay nada parecido a skin_expiry acá).
+func _open_pets_popup() -> void:
+	_open_popup("Mascota", func(container):
+		_fill_pets_popup(container)
+	, Color(0.35, 0.55, 0.4))
+
+
+func _fill_pets_popup(container: VBoxContainer) -> void:
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = Localization.t("pets_intro")
+	container.add_child(intro)
+
+	var crystals_lbl := Label.new()
+	crystals_lbl.text = "💎 %s" % GameManager.format_number(GameManager.crystals)
+	crystals_lbl.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
+	container.add_child(crystals_lbl)
+
+	container.add_child(HSeparator.new())
+	container.add_child(_build_pet_card(""))
+	for pet_id in GameManager.PETS.keys():
+		container.add_child(_build_pet_card(pet_id))
+
+
+const PET_BONUS_DESC_KEYS := {
+	"production": "pets_bonus_production",
+	"offline": "pets_bonus_offline",
+	"discount": "pets_bonus_discount",
+	"ad_bonus": "pets_bonus_ad_bonus",
+}
+
+
+# `pet_id == ""` es la opción "sin mascota" (volver a no tener ninguna
+# puesta), igual que skin_id == "" en _build_skin_card.
+func _build_pet_card(pet_id: String) -> Control:
+	var is_default: bool = pet_id == ""
+	var is_equipped: bool = GameManager.active_pet == pet_id
+	var owned: bool = is_default or GameManager.pet_owned(pet_id)
+
+	var card := PanelContainer.new()
+	var card_sb := StyleBoxFlat.new()
+	card_sb.bg_color = Color(1.0, 0.85, 0.3, 0.12) if is_equipped else Color(1, 1, 1, 0.04)
+	card_sb.corner_radius_top_left = 10
+	card_sb.corner_radius_top_right = 10
+	card_sb.corner_radius_bottom_left = 10
+	card_sb.corner_radius_bottom_right = 10
+	card_sb.content_margin_left = 8
+	card_sb.content_margin_right = 8
+	card_sb.content_margin_top = 6
+	card_sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", card_sb)
+
+	var card_box := VBoxContainer.new()
+	card_box.add_theme_constant_override("separation", 6)
+	card.add_child(card_box)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 10)
+	card_box.add_child(top_row)
+
+	if not is_default:
+		var portrait := TextureRect.new()
+		portrait.texture = PET_TEXTURES[pet_id]
+		portrait.custom_minimum_size = Vector2(44, 48)
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		top_row.add_child(portrait)
+	else:
+		var portrait := TextureRect.new()
+		portrait.texture = ICON_PAW
+		portrait.custom_minimum_size = Vector2(44, 48)
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		top_row.add_child(portrait)
+
+	var info_box := VBoxContainer.new()
+	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_box.add_theme_constant_override("separation", 2)
+	top_row.add_child(info_box)
+
+	var name_lbl := Label.new()
+	name_lbl.text = Localization.t("pets_default_look") if is_default else String(GameManager.PETS[pet_id]["name"])
+	if is_equipped:
+		name_lbl.text += " ✓"
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	info_box.add_child(name_lbl)
+
+	if not is_default:
+		var pet: Dictionary = GameManager.PETS[pet_id]
+		var sub_lbl := Label.new()
+		sub_lbl.add_theme_font_size_override("font_size", 12)
+		sub_lbl.modulate = Color(0.6, 1.0, 0.7, 0.9)
+		sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		var desc_key: String = PET_BONUS_DESC_KEYS.get(pet["bonus_type"], "")
+		sub_lbl.text = Localization.t(desc_key) % int(pet["bonus_pct"]) if desc_key != "" else ""
+		info_box.add_child(sub_lbl)
+
+	if not owned:
+		var pet: Dictionary = GameManager.PETS[pet_id]
+		var price: int = int(pet["price_crystals"])
+		var buy_btn := Button.new()
+		buy_btn.text = Localization.t("pets_buy") % price
+		buy_btn.disabled = GameManager.crystals < price
+		buy_btn.pressed.connect(func():
+			GameManager.buy_pet(pet_id)
+			_refresh_open_popup()
+		)
+		card_box.add_child(buy_btn)
+	elif not is_equipped:
+		var equip_btn := Button.new()
+		equip_btn.text = Localization.t("skins_equip")
+		equip_btn.pressed.connect(func():
+			GameManager.set_active_pet(pet_id)
+			_refresh_open_popup()
+		)
+		card_box.add_child(equip_btn)
 
 	return card
 
