@@ -15,6 +15,35 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-12] Fase 9 (parte 102) — Espacios de potenciador VISIBLES en la escena + caminata del Almacenero a ritmo constante
+
+**Qué se hizo:**
+El usuario avisó, mirando el juego en vivo, que los espacios vacíos de potenciador seguían sin verse en la escena principal (solo vivían dentro de popups/tarjetas de texto) y pidió además mejorar la caminata del Almacenero (Recolector) "así como se mejoró la del Minero". Dos arreglos:
+
+1. **Espacios de potenciador físicos, en la escena de verdad** — ahora los 3 son íconos chicos SIEMPRE visibles (atenuados si todavía no se puede reclamar, a toda opacidad y pulsando una vez desbloqueados, y mostrando el ícono real del tipo de potenciador una vez instalado):
+   - **Minero:** al lado del botón "Nivel" de cada piso (dentro de la fila, a la derecha de "Trabajar").
+   - **Ascensorista:** junto al pozo del ascensor, en la escena de superficie.
+   - **Recolector:** al costado de la entradita del almacén.
+   El botón "Trabajar" ahora queda SIEMPRE disponible mientras el piso/rol no esté automatizado (antes desaparecía apenas el espacio se desbloqueaba, reemplazado por "Obtener potenciador" — contradecía lo que el usuario pidió en la Fase 1: trabajar a mano sigue haciendo falta hasta tocar el espacio). Encontrado y corregido en el camino: un ícono-solo de 36x36 con `flat = true` quedaba casi invisible (el Theme global le seguía aplicando 14px de margen de contenido pensados para botones de texto) — se le agregó un StyleBoxEmpty sin márgenes; y la posición inicial pensada para el Ascensorista chocaba con la fila fija de íconos (cofre diario, rueda, logros, etc.) que flota siempre arriba de la mina sin scrollear — se la bajó lo justo para quedar debajo de esa fila.
+
+2. **Caminata del Almacenero a ritmo constante** — antes repartía un número FIJO de "pisadas" (3) sobre la duración COMPLETA del tramo, que varía mucho según qué tan rápido produce (0.5 a 3 segundos): en producciones lentas se veían 1-2 rebotes lentos en vez de una caminata real, y en las rápidas, un temblor exagerado. Ahora la cadencia es temporal (pisadas por SEGUNDO, `COLLECTOR_STEP_RATE`), igual que el Minero — un tramo más largo se ve con MÁS pisadas, no con las mismas pisadas más lentas.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: `_build_potenciador_slot_icon()` nuevo (ícono-botón compartido con 3 estados); `_build_floor_row()` usa ese ícono en vez del botón "Reclamar" de texto, y "Trabajar" ya no desaparece; `ascensorista_slot_btn`/`recolector_slot_btn` (persistentes, actualizados en `_refresh_role_potenciador_slots()`, nuevo) + `_on_role_potenciador_slot_pressed()`; `_collector_pass()`/`COLLECTOR_STEP_RATE` (reemplaza `COLLECTOR_BOB_STEPS`).
+- `game/scripts/Localization.gd`: claves nuevas `potenciador_locked_tooltip`, `potenciador_installed_tooltip`.
+
+**Cómo verificar:**
+1. Con un piso/rol por debajo del Nivel requerido, el espacio aparece atenuado en su lugar fijo (no hace falta abrir ningún popup para verlo).
+2. Al llegar al Nivel, se ve a toda opacidad y pulsando; al tocarlo se reclama al instante (mismo resultado que antes, ahora con feedback visual en la escena).
+3. Una vez instalado, muestra el ícono real del tipo de potenciador (Descuento/Velocidad/Efecto).
+4. Verificado con Godot + Xvfb (3 capturas en los 3 estados, con zooms puntuales para confirmar cada ícono) y 4 capturas más de la caminata del Almacenero en movimiento, sin errores de script.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Ninguno nuevo — esto completa lo que había quedado pendiente de la Fase 1 original (mostrar los espacios en la escena, no solo en popups).
+
+---
+
 ## [2026-12-12] Fase 9 (parte 101) — Mascotas con beneficios propios (Fase 4 de 4 del plan de jugabilidad — plan completo)
 
 **Qué se hizo:**

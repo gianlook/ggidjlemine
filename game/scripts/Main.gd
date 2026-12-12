@@ -365,7 +365,11 @@ const COLLECTOR_BASE_PASS_SECONDS := 1.6
 const COLLECTOR_MIN_PASS_SECONDS := 0.5
 const COLLECTOR_MAX_PASS_SECONDS := 3.0
 const COLLECTOR_BOB_AMPLITUDE := 4.0        # rebote de "pisada" mientras camina al almacén
-const COLLECTOR_BOB_STEPS := 3.0            # pisadas por tramo (tramo más largo que el del Minero)
+# Pisadas por SEGUNDO (no por tramo) — mismo ritmo que el Minero
+# (MINER_BOB_STEPS / MINER_WALK_SECONDS = 2.0 / 0.5 = 4.0), para que la
+# caminata se vea igual de natural sin importar cuánto dure el tramo
+# completo (ver _collector_pass).
+const COLLECTOR_STEP_RATE := 4.0
 
 # Barra fija de arriba (ver _build_top_bar): solo el HUD de Dinero — antes
 # esta franja incluía además una "escena de superficie" aparte
@@ -483,6 +487,16 @@ var _ad_bonus_was_visible: bool = false
 # botón de trabajar/obtener potenciador viven en el popup de "Cambiar
 # potenciador" (_fill_install_popup), no acá.
 var role_level_badges: Dictionary = {}
+
+# Espacio vacío "de persona" físico del Ascensorista/Recolector en la propia
+# escena de superficie (a pedido del usuario: "arriba del ascensor"/"al
+# costado de la entradita del almacén") — persistentes (viven en piso0_layer,
+# que no se reconstruye en cada _refresh_floors), su ícono/estado se
+# actualiza en cada refresh (ver _refresh_role_potenciador_slots()), igual
+# que role_level_badges de más arriba.
+var ascensorista_slot_btn: Button
+var recolector_slot_btn: Button
+var role_slot_pulse_tweens: Dictionary = {}
 
 var floors_container: VBoxContainer
 var floors_stack: Control
@@ -2082,6 +2096,59 @@ func _build_floors_section() -> ScrollContainer:
 	recolector_tap.offset_bottom = PISO_0_HEIGHT
 	piso0_layer.add_child(recolector_tap)
 
+	# Espacio vacío "de persona" físico del Ascensorista — a pedido del
+	# usuario, "arriba del ascensor". Lo más arriba posible DENTRO de
+	# piso0_layer, pero no en y=0: ahí arriba, fijos sobre TODA la pantalla
+	# (no scrollean con la mina), están no_ads_badge/daily_chest_btn/
+	# floor_nav_up/floor_nav_down/wheel_btn/achievements_btn (ver más arriba
+	# en _build_ui, "TOP_BAR_HEIGHT + 8" hasta "+ 8 + 46") — un espacio puesto
+	# ahí quedaría tapado por esos íconos (encontrado comparando screenshots:
+	# hasta la propia insignia de Nivel del Ascensorista, que vive en ese
+	# mismo rincón, termina detrás de ellos). Por eso baja lo justo para
+	# quedar DEBAJO de esa franja fija, a la derecha del pozo (no choca con el
+	# propio Ascensorista, que ocupa x 4-62). Se agrega DESPUÉS de
+	# ascensorista_tap para que, al estar encima en el árbol, reciba el toque
+	# él solo en su propio rectángulo chico, sin que la zona tocable grande se
+	# lo robe.
+	# `flat = true` no alcanza solo (ver nota igual en
+	# _build_potenciador_slot_icon): el Theme global le agrega 14px de margen
+	# de contenido a cada lado pensados para botones de texto, que en un
+	# ícono de 36x36 lo dejaban casi invisible — StyleBoxEmpty sin márgenes
+	# en los 2 nuevos botones de acá abajo.
+	var no_margin_slot_sb := StyleBoxEmpty.new()
+
+	ascensorista_slot_btn = Button.new()
+	ascensorista_slot_btn.custom_minimum_size = Vector2(36, 36)
+	ascensorista_slot_btn.icon = ICON_EMPTY_SLOT
+	ascensorista_slot_btn.flat = true
+	ascensorista_slot_btn.add_theme_stylebox_override("normal", no_margin_slot_sb)
+	ascensorista_slot_btn.add_theme_stylebox_override("hover", no_margin_slot_sb)
+	ascensorista_slot_btn.add_theme_stylebox_override("pressed", no_margin_slot_sb)
+	ascensorista_slot_btn.add_theme_stylebox_override("focus", no_margin_slot_sb)
+	ascensorista_slot_btn.expand_icon = true
+	ascensorista_slot_btn.add_theme_constant_override("icon_max_width", 30)
+	ascensorista_slot_btn.position = Vector2(ELEVATOR_SHAFT_WIDTH + 6.0, 46.0)
+	ascensorista_slot_btn.pressed.connect(func(): _on_role_potenciador_slot_pressed("ascensorista"))
+	piso0_layer.add_child(ascensorista_slot_btn)
+
+	# Espacio vacío "de persona" físico del Recolector — a pedido del usuario,
+	# "al costado de la entradita del almacén": justo pasando el final de su
+	# carril (COLLECTOR_START_X + COLLECTOR_TRACK_WIDTH), a la misma altura
+	# que camina.
+	recolector_slot_btn = Button.new()
+	recolector_slot_btn.custom_minimum_size = Vector2(36, 36)
+	recolector_slot_btn.icon = ICON_EMPTY_SLOT
+	recolector_slot_btn.flat = true
+	recolector_slot_btn.add_theme_stylebox_override("normal", no_margin_slot_sb)
+	recolector_slot_btn.add_theme_stylebox_override("hover", no_margin_slot_sb)
+	recolector_slot_btn.add_theme_stylebox_override("pressed", no_margin_slot_sb)
+	recolector_slot_btn.add_theme_stylebox_override("focus", no_margin_slot_sb)
+	recolector_slot_btn.expand_icon = true
+	recolector_slot_btn.add_theme_constant_override("icon_max_width", 30)
+	recolector_slot_btn.position = Vector2(COLLECTOR_START_X + COLLECTOR_TRACK_WIDTH + 8.0, PISO_0_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 24.0 + 14.0)
+	recolector_slot_btn.pressed.connect(func(): _on_role_potenciador_slot_pressed("recolector"))
+	piso0_layer.add_child(recolector_slot_btn)
+
 	floors_container = VBoxContainer.new()
 	floors_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	floors_container.add_theme_constant_override("separation", 0)
@@ -2321,6 +2388,7 @@ func _refresh_labels() -> void:
 func _refresh_ui() -> void:
 	_refresh_labels()
 	_refresh_role_badges()
+	_refresh_role_potenciador_slots()
 	_refresh_equipped_skins()
 	_refresh_floors()
 
@@ -2448,6 +2516,68 @@ func _refresh_role_badges() -> void:
 		var level: int = int(role.get("level", 1))
 		var required: int = GameManager.ROLE_POTENCIADOR_LEVEL_REQUIRED
 		badge.text = "¡Listo!" if GameManager.role_potenciador_slot_unlocked(role_name) else "Nivel %d/%d" % [level, required]
+
+
+# Estado (ícono/opacidad/tooltip/pulso) de ascensorista_slot_btn/
+# recolector_slot_btn, los espacios vacíos "de persona" físicos del
+# Ascensorista/Recolector en la propia escena (ver _build_ui) — a diferencia
+# de los del Minero (que viven adentro de cada fila de piso, reconstruida en
+# cada _refresh_floors), estos 2 botones son persistentes, así que acá solo
+# se los actualiza en el lugar, nunca se recrean.
+func _refresh_role_potenciador_slots() -> void:
+	for role_name in SINGLE_ROLE_ORDER:
+		var slot_btn: Button = ascensorista_slot_btn if role_name == "ascensorista" else recolector_slot_btn
+		if not is_instance_valid(slot_btn):
+			continue
+		var role: Dictionary = GameManager.roles[role_name]
+		var installed = role.get("potenciador")
+		var level: int = int(role.get("level", 1))
+		var required: int = GameManager.ROLE_POTENCIADOR_LEVEL_REQUIRED
+		var unlocked: bool = GameManager.role_potenciador_slot_unlocked(role_name)
+		var should_pulse: bool = installed == null and unlocked
+		if installed != null and typeof(installed) == TYPE_DICTIONARY:
+			slot_btn.icon = _icon_for_potenciador(installed)
+			slot_btn.modulate = Color(1, 1, 1, 1)
+			slot_btn.tooltip_text = Localization.t("potenciador_installed_tooltip")
+		elif unlocked:
+			slot_btn.icon = ICON_EMPTY_SLOT
+			slot_btn.modulate = Color(1, 1, 1, 1)
+			slot_btn.tooltip_text = Localization.t("get_booster")
+		else:
+			slot_btn.icon = ICON_EMPTY_SLOT
+			slot_btn.modulate = Color(1, 1, 1, 0.35)
+			slot_btn.tooltip_text = Localization.t("potenciador_locked_tooltip") % [level, required]
+
+		var existing_tween: Tween = role_slot_pulse_tweens.get(role_name)
+		var is_pulsing_now: bool = is_instance_valid(existing_tween) and existing_tween.is_running()
+		if should_pulse and not is_pulsing_now:
+			slot_btn.pivot_offset = slot_btn.size / 2.0
+			var tw := create_tween()
+			tw.set_loops()
+			tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tw.tween_property(slot_btn, "scale", Vector2(1.14, 1.14), 0.5)
+			tw.tween_property(slot_btn, "scale", Vector2(1.0, 1.0), 0.5)
+			role_slot_pulse_tweens[role_name] = tw
+		elif not should_pulse and is_pulsing_now:
+			existing_tween.kill()
+			slot_btn.scale = Vector2(1.0, 1.0)
+
+
+# Al tocar el espacio vacío de Ascensorista/Recolector en la escena: si ya
+# tiene un potenciador instalado, o todavía no llegó al Nivel requerido,
+# abre el popup de "Cambiar potenciador" (mismo destino que tocar al
+# personaje una vez automatizado) — si ya se puede reclamar, lo reclama al
+# instante, igual que el botón físico del Minero en cada fila de piso.
+func _on_role_potenciador_slot_pressed(role_name: String) -> void:
+	var role: Dictionary = GameManager.roles[role_name]
+	if role.get("potenciador") != null:
+		_open_role_popup(role_name)
+		return
+	if GameManager.role_potenciador_slot_unlocked(role_name):
+		if GameManager.claim_role_potenciador(role_name):
+			SoundManager.play_sfx("potenciador")
+		return
+	_open_role_popup(role_name)
 
 
 func _format_offline_duration(seconds: float) -> String:
@@ -2583,6 +2713,69 @@ func _icon_for_potenciador(pot: Dictionary) -> Texture2D:
 			return ICON_POT_EFECTO
 		_:
 			return ICON_SPARKLE
+
+
+# El "espacio vacío de persona" físico del potenciador, en la escena en vez
+# de solo adentro de un popup — a pedido del usuario (comparando con el juego
+# de referencia): "cuando el juego recién inicia, ese espacio parece vacío.
+# Y una vez que alguien da clic en ese espacio vacío, ahí te da la opción de
+# colocar el potenciador". Un solo botón-ícono chico con 3 estados:
+# - instalado (installed_pot != null): muestra el ícono de ESE potenciador
+#   (ver _icon_for_potenciador), siempre a toda opacidad.
+# - desbloqueado (installed_pot == null, slot_unlocked == true): silueta
+#   punteada ICON_EMPTY_SLOT a toda opacidad, con un pulso continuo para que
+#   se note que ya se puede tocar — on_claim() reclama al instante, igual que
+#   el botón de texto que había antes adentro del popup.
+# - bloqueado (installed_pot == null, slot_unlocked == false): la misma
+#   silueta pero bien atenuada (semi-transparente), para que se vea "el
+#   espacio ya existe, todavía no" desde el principio — on_info_tap() deja
+#   ver el progreso real (abre el popup de Nivel correspondiente). El mismo
+#   callback se usa también cuando YA está instalado, para ver sus detalles.
+func _build_potenciador_slot_icon(installed_pot, slot_unlocked: bool, level_now: int, level_required: int, on_claim: Callable, on_info_tap: Callable) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(36, 36)
+	btn.flat = true
+	# `flat = true` solo esconde el FONDO — el Theme global (ver _build_theme)
+	# igual sigue aplicando sus márgenes de contenido (14px a cada lado) para
+	# acomodar ícono/texto, pensados para botones de TEXTO más grandes. En un
+	# botón de 36x36 solo-ícono eso dejaba apenas 8px visibles de ícono real
+	# (encontrado comparando con captura de pantalla: el ícono directamente no
+	# se veía). Un StyleBoxEmpty sin márgenes, iguales que el de los íconos de
+	# la barra inferior (ver util_normal en _build_ui), lo soluciona.
+	var no_margin_sb := StyleBoxEmpty.new()
+	btn.add_theme_stylebox_override("normal", no_margin_sb)
+	btn.add_theme_stylebox_override("hover", no_margin_sb)
+	btn.add_theme_stylebox_override("pressed", no_margin_sb)
+	btn.add_theme_stylebox_override("focus", no_margin_sb)
+	btn.icon = ICON_EMPTY_SLOT
+	btn.expand_icon = true
+	btn.add_theme_constant_override("icon_max_width", 30)
+	if installed_pot != null and typeof(installed_pot) == TYPE_DICTIONARY:
+		btn.icon = _icon_for_potenciador(installed_pot)
+		btn.modulate = Color(1, 1, 1, 1)
+		btn.tooltip_text = Localization.t("potenciador_installed_tooltip")
+		if on_info_tap.is_valid():
+			btn.pressed.connect(on_info_tap)
+	elif slot_unlocked:
+		btn.modulate = Color(1, 1, 1, 1)
+		btn.tooltip_text = Localization.t("get_booster")
+		if on_claim.is_valid():
+			btn.pressed.connect(on_claim)
+		btn.pivot_offset = btn.custom_minimum_size / 2.0
+		# `set_loops(500)`, no infinito — mismo motivo que claim_btn/fx_tw en
+		# _build_floor_row: este nodo puede vivir adentro de floors_container,
+		# reconstruido en cada _refresh_floors.
+		var tw := create_tween()
+		tw.set_loops(500)
+		tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(btn, "scale", Vector2(1.14, 1.14), 0.5)
+		tw.tween_property(btn, "scale", Vector2(1.0, 1.0), 0.5)
+	else:
+		btn.modulate = Color(1, 1, 1, 0.35)
+		btn.tooltip_text = Localization.t("potenciador_locked_tooltip") % [level_now, level_required]
+		if on_info_tap.is_valid():
+			btn.pressed.connect(on_info_tap)
+	return btn
 
 
 func _floor_row_height(f: Dictionary) -> float:
@@ -3119,6 +3312,23 @@ func _build_floor_row(i: int) -> Control:
 		level_btn.pressed.connect(func(): _open_floor_level_popup(idx0))
 		row.add_child(level_btn)
 		_pulse_icon(level_btn)
+
+		# Potenciador instalado del Minero, a la izquierda del botón de Nivel
+		# — a pedido del usuario, el espacio del potenciador va "donde está el
+		# botón para subir el nivel del piso". Acá ya está siempre instalado
+		# (un piso solo llega a `is_automated` después de reclamarlo), así
+		# que solo hace falta mostrar su ícono, sin pulso ni callback de
+		# reclamar.
+		var floor_pot_badge := _build_potenciador_slot_icon(f.get("potenciador"), true, 0, 0, Callable(), func(): _open_floor_level_popup(idx0))
+		floor_pot_badge.anchor_left = 1.0
+		floor_pot_badge.anchor_right = 1.0
+		floor_pot_badge.anchor_top = 1.0
+		floor_pot_badge.anchor_bottom = 1.0
+		floor_pot_badge.offset_left = -102
+		floor_pot_badge.offset_right = -66
+		floor_pot_badge.offset_top = -48
+		floor_pot_badge.offset_bottom = -12
+		row.add_child(floor_pot_badge)
 		return row
 
 	# Tarjeta semitransparente para que el texto se lea bien encima del fondo
@@ -3210,73 +3420,64 @@ func _build_floor_row(i: int) -> Control:
 	level_btn.pressed.connect(func(): _open_floor_level_popup(idx1))
 	btn_row.add_child(level_btn)
 
-	if slot_unlocked:
-		var claim_btn := Button.new()
-		claim_btn.text = Localization.t("claim")
-		claim_btn.tooltip_text = Localization.t("get_booster")
-		claim_btn.icon = ICON_EMPTY_SLOT
-		claim_btn.add_theme_font_size_override("font_size", 13)
-		claim_btn.add_theme_constant_override("icon_max_width", 15)
-		claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		claim_btn.clip_text = true
-		var idx2 := i
-		claim_btn.pressed.connect(func():
-			if GameManager.claim_floor_potenciador(idx2):
-				SoundManager.play_sfx("potenciador")
-		)
-		btn_row.add_child(claim_btn)
-		# Pulso continuo mientras el potenciador está listo para reclamar —
-		# a pedido del usuario (plan de 100+ mejoras, categoría C): antes se
-		# podía pasar por alto fácil entre tantos botones iguales.
-		claim_btn.pivot_offset = claim_btn.size / 2.0
-		var claim_tw := create_tween()
-		# `set_loops(500)`, no infinito — mismo motivo que fx_tw más arriba:
-		# este botón vive adentro de floors_container, reconstruido en cada
-		# _refresh_floors.
-		claim_tw.set_loops(500)
-		claim_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		claim_tw.tween_property(claim_btn, "scale", Vector2(1.08, 1.08), 0.5)
-		claim_tw.tween_property(claim_btn, "scale", Vector2(1.0, 1.0), 0.5)
-	else:
-		var work_btn := Button.new()
-		work_btn.text = Localization.t("work")
-		work_btn.icon = ICON_PICKAXE
-		work_btn.add_theme_font_size_override("font_size", 13)
-		work_btn.add_theme_constant_override("icon_max_width", 15)
-		work_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		work_btn.clip_text = true
-		var idx3 := i
-		var miner_for_tap := manual_miner_sprite
-		work_btn.pressed.connect(func():
-			var spawn_pos: Vector2 = work_btn.global_position + work_btn.size / 2.0
-			# OJO: la posición del Minero se toma ACÁ, ANTES de llamar a
-			# tap_floor() — ese llamado emite "state_changed", que reconstruye
-			# toda la lista de pisos EN EL MISMO cuadro (ver _refresh_ui), así
-			# que el sprite de este piso ya no existe (fue destruido y
-			# reemplazado por uno nuevo) apenas tap_floor() vuelve. Intentar
-			# animar/leer ese sprite DESPUÉS tiraba "Target object freed
-			# before starting" (encontrado probando con clics reales de
-			# verdad, no solo con GameManager en consola).
-			var chip_pos := Vector2.ZERO
-			var has_sprite := is_instance_valid(miner_for_tap)
+	# "Trabajar" queda SIEMPRE disponible mientras el piso no esté
+	# automatizado — a pedido del usuario: "antes de que tú le coloques un
+	# potenciador, debes trabajar manualmente", sin importar si el espacio ya
+	# se desbloqueó o no (antes este botón directamente desaparecía apenas
+	# slot_unlocked era true, reemplazado por el de reclamar).
+	var work_btn := Button.new()
+	work_btn.text = Localization.t("work")
+	work_btn.icon = ICON_PICKAXE
+	work_btn.add_theme_font_size_override("font_size", 13)
+	work_btn.add_theme_constant_override("icon_max_width", 15)
+	work_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	work_btn.clip_text = true
+	var idx3 := i
+	var miner_for_tap := manual_miner_sprite
+	work_btn.pressed.connect(func():
+		var spawn_pos: Vector2 = work_btn.global_position + work_btn.size / 2.0
+		# OJO: la posición del Minero se toma ACÁ, ANTES de llamar a
+		# tap_floor() — ese llamado emite "state_changed", que reconstruye
+		# toda la lista de pisos EN EL MISMO cuadro (ver _refresh_ui), así
+		# que el sprite de este piso ya no existe (fue destruido y
+		# reemplazado por uno nuevo) apenas tap_floor() vuelve. Intentar
+		# animar/leer ese sprite DESPUÉS tiraba "Target object freed
+		# before starting" (encontrado probando con clics reales de
+		# verdad, no solo con GameManager en consola).
+		var chip_pos := Vector2.ZERO
+		var has_sprite := is_instance_valid(miner_for_tap)
+		if has_sprite:
+			chip_pos = miner_for_tap.global_position + Vector2(miner_for_tap.size.x * 0.8, miner_for_tap.size.y * 0.4)
+		# Highlight del envase al tocar "Trabajar" — a pedido del usuario
+		# (plan de 100+ mejoras, categoría C). Tiene que dispararse ANTES
+		# de tap_floor() (como con miner_for_tap más arriba): ese llamado
+		# reconstruye toda la fila en el mismo cuadro, así que el
+		# crate_icon de ahora ya no existiría si se intentara pulsar
+		# después.
+		if is_instance_valid(crate_icon):
+			_pulse_icon(crate_icon)
+		var produced: float = GameManager.tap_floor(idx3)
+		SoundManager.play_sfx("tap")
+		if produced > 0.0:
+			_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
 			if has_sprite:
-				chip_pos = miner_for_tap.global_position + Vector2(miner_for_tap.size.x * 0.8, miner_for_tap.size.y * 0.4)
-			# Highlight del envase al tocar "Trabajar" — a pedido del usuario
-			# (plan de 100+ mejoras, categoría C). Tiene que dispararse ANTES
-			# de tap_floor() (como con miner_for_tap más arriba): ese llamado
-			# reconstruye toda la fila en el mismo cuadro, así que el
-			# crate_icon de ahora ya no existiría si se intentara pulsar
-			# después.
-			if is_instance_valid(crate_icon):
-				_pulse_icon(crate_icon)
-			var produced: float = GameManager.tap_floor(idx3)
-			SoundManager.play_sfx("tap")
-			if produced > 0.0:
-				_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
-				if has_sprite:
-					_spawn_coal_chips(chip_pos)
-		)
-		btn_row.add_child(work_btn)
+				_spawn_coal_chips(chip_pos)
+	)
+	btn_row.add_child(work_btn)
+
+	# El espacio vacío de persona físico, siempre visible (atenuado si
+	# todavía no llegó al Nivel requerido, a toda opacidad y pulsando una vez
+	# que ya se puede reclamar) — ver _build_potenciador_slot_icon más arriba.
+	# Los 2 callbacks se arman ANTES de la llamada (no como lambdas inline en
+	# medio de la lista de argumentos) para no depender de cómo GDScript
+	# interpreta una coma justo después del cuerpo indentado de un lambda.
+	var idx2 := i
+	var on_claim_floor_slot := func():
+		if GameManager.claim_floor_potenciador(idx2):
+			SoundManager.play_sfx("potenciador")
+	var on_info_floor_slot := func(): _open_floor_level_popup(idx2)
+	var floor_slot_badge := _build_potenciador_slot_icon(null, slot_unlocked, floor_level_now, required_level, on_claim_floor_slot, on_info_floor_slot)
+	btn_row.add_child(floor_slot_badge)
 
 	return row
 
@@ -3572,15 +3773,26 @@ func _collector_pass(going_right: bool) -> void:
 	var tween := create_tween()
 	tween.set_parallel(true)
 	# Antes deslizaba en línea recta a velocidad constante; ahora acelera y
-	# frena suave (set_trans/ease) y además rebota como pisadas al caminar
-	# (tween_method con el progreso 0→1 de la propia curva), en vez de
-	# patinar sobre el piso.
+	# frena suave (set_trans/ease) para el desplazamiento en sí.
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(collector_sprite, "position:x", target_x, duration)
-	var bob_step := func(p: float) -> void:
+	# Pisadas a un RITMO FIJO (COLLECTOR_STEP_RATE pisadas/seg, igual que el
+	# Minero) — a pedido del usuario: "mejorar los movimientos de caminata del
+	# almacenero, así como se mejoró el del minero". Antes el rebote usaba un
+	# número FIJO de pisadas (COLLECTOR_BOB_STEPS) repartidas sobre la
+	# duración completa del tramo (0→1 de progreso) — como esa duración varía
+	# mucho según qué tan rápido produce el Recolector (0.5 a 3 segundos), el
+	# mismo puñado de pisadas quedaba estirado o comprimido: en producciones
+	# lentas se veía como 1-2 rebotes lentos en vez de una caminata de
+	# verdad, y en las rápidas, un temblor demasiado veloz. Ahora el argumento
+	# del seno es el TIEMPO TRANSCURRIDO (no la fracción 0-1), así que la
+	# cadencia es siempre la misma sin importar cuánto dure el tramo — un
+	# tramo más largo simplemente se ve con MÁS pisadas, no con las mismas
+	# pisadas más lentas.
+	var bob_step := func(elapsed: float) -> void:
 		if is_instance_valid(collector_sprite):
-			collector_sprite.position.y = base_y - absf(sin(p * PI * COLLECTOR_BOB_STEPS)) * COLLECTOR_BOB_AMPLITUDE
-	tween.tween_method(bob_step, 0.0, 1.0, duration)
+			collector_sprite.position.y = base_y - absf(sin(elapsed * COLLECTOR_STEP_RATE * PI)) * COLLECTOR_BOB_AMPLITUDE
+	tween.tween_method(bob_step, 0.0, duration, duration)
 	await tween.finished
 	if is_instance_valid(collector_sprite):
 		collector_sprite.position.y = base_y

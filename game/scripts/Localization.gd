@@ -37,6 +37,8 @@ const STRINGS := {
 	"work": {"es": "Trabajar", "en": "Work"},
 	"get_booster": {"es": "Obtener potenciador", "en": "Get booster"},
 	"claim": {"es": "Obtener", "en": "Claim"},
+	"potenciador_locked_tooltip": {"es": "Nivel %d/%d para desbloquear el potenciador", "en": "Level %d/%d to unlock the booster"},
+	"potenciador_installed_tooltip": {"es": "Potenciador instalado — tocá para ver detalles", "en": "Booster installed — tap for details"},
 	"manual_mode": {"es": "manual", "en": "manual"},
 
 	"level_up_buy": {"es": "Subir x%d — %s", "en": "Level up x%d — %s"},
