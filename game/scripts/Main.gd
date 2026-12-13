@@ -533,6 +533,9 @@ var floors_stack: Control
 var floors_scroll: ScrollContainer
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
+# Fase 13 (parte 111): sombra del Almacenero, ver _process/_build_ground_
+# shadow_node — NO es hija de collector_sprite (ver más abajo el porqué).
+var collector_shadow: TextureRect
 var top_bar_crate_icon: TextureRect
 var elevator_status_label: Label
 # Pozo + jaula del Ascensorista (propuesta de realismo, ver
@@ -657,6 +660,8 @@ func _ready() -> void:
 	_build_ui()
 	GameManager.state_changed.connect(_refresh_ui)
 	GameManager.achievement_unlocked.connect(_on_achievement_unlocked)
+	GameManager.floor_potenciador_unlocked.connect(_on_floor_potenciador_unlocked)
+	GameManager.role_potenciador_unlocked.connect(_on_role_potenciador_unlocked)
 	_refresh_ui()
 	_run_elevator_loop()
 	_run_collector_loop()
@@ -673,6 +678,27 @@ func _on_achievement_unlocked(achievement_id: String) -> void:
 	SoundManager.play_sfx("potenciador")
 	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
 	_spawn_floating_text(spawn_pos, Localization.t("achievement_unlock_notification") % [Localization.t(ach["name"]), GameManager.format_number(float(ach["reward"]))])
+
+
+# Fase 13 (parte 110) — a pedido del usuario: avisar en el momento justo en
+# que un piso/rol llega al Nivel que desbloquea su espacio de potenciador,
+# en vez de depender solo del tutorial inicial (que ya quedó atrás para
+# cuando esto realmente pasa la primera vez).
+func _on_floor_potenciador_unlocked(floor_index: int) -> void:
+	if not is_instance_valid(money_label):
+		return
+	SoundManager.play_sfx("potenciador")
+	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
+	_spawn_floating_text(spawn_pos, Localization.t("floor_potenciador_unlocked_msg") % [floor_index + 1, GameManager.FLOOR_POTENCIADOR_LEVEL_REQUIRED])
+
+
+func _on_role_potenciador_unlocked(role_name: String) -> void:
+	if not is_instance_valid(money_label):
+		return
+	SoundManager.play_sfx("potenciador")
+	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
+	var role_key := "role_ascensorista" if role_name == "ascensorista" else "role_recolector"
+	_spawn_floating_text(spawn_pos, Localization.t("role_potenciador_unlocked_msg") % [Localization.t(role_key), GameManager.ROLE_POTENCIADOR_LEVEL_REQUIRED])
 
 
 # Pantalla de inicio con el nombre del juego, mostrada encima de todo lo
@@ -891,6 +917,11 @@ func _process(delta: float) -> void:
 	_pickaxe_sfx_cooldown = max(0.0, _pickaxe_sfx_cooldown - delta)
 	_update_miner_bob()
 	_update_elevator_cable()
+	# Fase 13 (parte 111): la sombra del Almacenero sigue su X (camina al
+	# almacén y vuelve) pero nunca su Y (ver collector_shadow más arriba) —
+	# así se queda pegada al piso en vez de flotar con sus pisadas.
+	if is_instance_valid(collector_shadow) and is_instance_valid(collector_sprite):
+		collector_shadow.position.x = collector_sprite.position.x + (COLLECTOR_SPRITE_SIZE.x - collector_shadow.custom_minimum_size.x) / 2.0
 	_structure_refresh_accum += delta
 	if _structure_refresh_accum >= STRUCTURE_REFRESH_INTERVAL:
 		_structure_refresh_accum = 0.0
@@ -1054,6 +1085,22 @@ func _build_theme() -> Theme:
 
 func _build_ui() -> void:
 	theme = _build_theme()
+
+	# Fase 13 (parte 111) — a pedido del usuario: "partes del juego que aún no
+	# se ven a pantalla completa", una separación gris entre el menú de abajo/
+	# arriba y el juego. La mina y los paneles de rol ya llegan a los bordes
+	# reales (ver comentario de `margin` más abajo, de una pasada anterior),
+	# pero nada pintaba un fondo sólido para TODA la pantalla — el espaciador
+	# del final de la lista de pisos (`bottom_spacer`, debajo de la barra de
+	# abajo) y cualquier borde que un aspecto de pantalla distinto deje
+	# descubierto mostraban el gris por defecto del motor en vez del marrón
+	# oscuro del resto del juego. Este ColorRect, de fondo de TODO y detrás de
+	# todo lo demás, se asegura de que nunca se vea ese gris.
+	var full_bg := ColorRect.new()
+	full_bg.color = Color(0.067, 0.055, 0.047)
+	full_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	full_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(full_bg)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2125,8 +2172,21 @@ func _build_floors_section() -> ScrollContainer:
 	collector_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	collector_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	collector_sprite.position = Vector2(COLLECTOR_START_X, PISO_0_HEIGHT - COLLECTOR_SPRITE_SIZE.y - 24)
+	# Fase 13 (parte 111) — a pedido del usuario: "una nube negrita que no
+	# permite que se vea realista la caminata" del Almacenero. Causa: la
+	# sombra era HIJA de collector_sprite (ver _add_ground_shadow), así que
+	# heredaba también el rebote vertical de sus "pisadas" (ver
+	# _collector_pass/_play_manual_collector_hop) — subía y bajaba pegada al
+	# personaje en vez de quedarse quieta en el piso, como una sombra de
+	# verdad. Ahora es HERMANA (mismo padre, agregada ANTES para quedar
+	# detrás) y solo sigue la X del personaje (ver _process), nunca su Y.
+	collector_shadow = _build_ground_shadow_node(COLLECTOR_SPRITE_SIZE, 0.85)
+	collector_shadow.position = Vector2(
+		collector_sprite.position.x + (COLLECTOR_SPRITE_SIZE.x - collector_shadow.custom_minimum_size.x) / 2.0,
+		collector_sprite.position.y + COLLECTOR_SPRITE_SIZE.y - collector_shadow.custom_minimum_size.y * 0.65,
+	)
+	piso0_layer.add_child(collector_shadow)
 	piso0_layer.add_child(collector_sprite)
-	_add_ground_shadow(collector_sprite)
 
 	elevator_status_label = Label.new()
 	elevator_status_label.text = "Piso 1/%d" % GameManager.NUM_FLOORS
@@ -2843,6 +2903,35 @@ func _build_potenciador_slot_icon(installed_pot, slot_unlocked: bool, level_now:
 		btn.tooltip_text = Localization.t("get_booster")
 		if on_claim.is_valid():
 			btn.pressed.connect(on_claim)
+		# Fase 13 (parte 110) — a pedido del usuario: "una animación que le dé
+		# como un brillo alrededor de la silueta... que incite el clic". El
+		# pulso de escala que ya había (más abajo) se notaba poco a simple
+		# vista — ahora, además, un halo circular dorado DETRÁS del ícono
+		# (`show_behind_parent`, más grande que el botón) que late en opacidad
+		# sin parar, bien visible aunque el jugador no esté mirando fijo este
+		# punto exacto de la pantalla.
+		var glow := Panel.new()
+		var glow_size: Vector2 = btn.custom_minimum_size * 1.8
+		var glow_sb := StyleBoxFlat.new()
+		glow_sb.bg_color = Color(1.0, 0.82, 0.25, 0.55)
+		var glow_radius: int = int(glow_size.x / 2.0)
+		glow_sb.corner_radius_top_left = glow_radius
+		glow_sb.corner_radius_top_right = glow_radius
+		glow_sb.corner_radius_bottom_left = glow_radius
+		glow_sb.corner_radius_bottom_right = glow_radius
+		glow.add_theme_stylebox_override("panel", glow_sb)
+		glow.custom_minimum_size = glow_size
+		glow.position = (btn.custom_minimum_size - glow_size) / 2.0
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glow.show_behind_parent = true
+		glow.modulate.a = 0.3
+		btn.add_child(glow)
+		glow.pivot_offset = glow_size / 2.0
+		var glow_tw := create_tween()
+		glow_tw.set_loops(500)
+		glow_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		glow_tw.tween_property(glow, "modulate:a", 1.0, 0.6)
+		glow_tw.tween_property(glow, "modulate:a", 0.3, 0.6)
 		btn.pivot_offset = btn.custom_minimum_size / 2.0
 		# `set_loops(500)`, no infinito — mismo motivo que claim_btn/fx_tw en
 		# _build_floor_row: este nodo puede vivir adentro de floors_container,
@@ -3558,22 +3647,16 @@ func _build_floor_row(i: int) -> Control:
 	var level_btn := _build_level_badge(int(f.get("level", 1)), func(): _open_floor_level_popup(idx1), false)
 	btn_row.add_child(level_btn)
 
-	# "Trabajar" queda SIEMPRE disponible mientras el piso no esté
-	# automatizado — a pedido del usuario: "antes de que tú le coloques un
-	# potenciador, debes trabajar manualmente", sin importar si el espacio ya
-	# se desbloqueó o no (antes este botón directamente desaparecía apenas
-	# slot_unlocked era true, reemplazado por el de reclamar).
-	var work_btn := Button.new()
-	work_btn.text = Localization.t("work")
-	work_btn.icon = ICON_PICKAXE
-	work_btn.add_theme_font_size_override("font_size", 13)
-	work_btn.add_theme_constant_override("icon_max_width", 15)
-	work_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	work_btn.clip_text = true
+	# Fase 13 (parte 110) — a pedido del usuario: el botón "Trabajar" al lado
+	# del Minero no debería estar — lo correcto es tocar al personaje mismo,
+	# como ya decía (sin cumplirlo de verdad) el primer paso del tutorial
+	# ("también podés tocar directamente al personaje"). Ahora ESE es el
+	# único gesto para picar a mano: una zona de toque invisible del mismo
+	# tamaño que el sprite, encima suyo (ver _make_tap_zone, mismo truco que
+	# ya se usa para el Ascensorista/Recolector arriba de todo).
 	var idx3 := i
 	var miner_for_tap := manual_miner_sprite
-	work_btn.pressed.connect(func():
-		var spawn_pos: Vector2 = work_btn.global_position + work_btn.size / 2.0
+	var on_miner_tap := func():
 		# OJO: la posición del Minero se toma ACÁ, ANTES de llamar a
 		# tap_floor() — ese llamado emite "state_changed", que reconstruye
 		# toda la lista de pisos EN EL MISMO cuadro (ver _refresh_ui), así
@@ -3582,16 +3665,17 @@ func _build_floor_row(i: int) -> Control:
 		# animar/leer ese sprite DESPUÉS tiraba "Target object freed
 		# before starting" (encontrado probando con clics reales de
 		# verdad, no solo con GameManager en consola).
-		var chip_pos := Vector2.ZERO
 		var has_sprite := is_instance_valid(miner_for_tap)
+		var spawn_pos := Vector2.ZERO
+		var chip_pos := Vector2.ZERO
 		if has_sprite:
+			spawn_pos = miner_for_tap.global_position + Vector2(miner_for_tap.size.x * 0.5, 0.0)
 			chip_pos = miner_for_tap.global_position + Vector2(miner_for_tap.size.x * 0.8, miner_for_tap.size.y * 0.4)
-		# Highlight del envase al tocar "Trabajar" — a pedido del usuario
-		# (plan de 100+ mejoras, categoría C). Tiene que dispararse ANTES
-		# de tap_floor() (como con miner_for_tap más arriba): ese llamado
-		# reconstruye toda la fila en el mismo cuadro, así que el
-		# crate_icon de ahora ya no existiría si se intentara pulsar
-		# después.
+		# Highlight del envase al tocar — a pedido del usuario (plan de 100+
+		# mejoras, categoría C). Tiene que dispararse ANTES de tap_floor()
+		# (mismo motivo que arriba): ese llamado reconstruye toda la fila en
+		# el mismo cuadro, así que el crate_icon de ahora ya no existiría si
+		# se intentara pulsar después.
 		if is_instance_valid(crate_icon):
 			_pulse_icon(crate_icon)
 		var produced: float = GameManager.tap_floor(idx3)
@@ -3600,8 +3684,15 @@ func _build_floor_row(i: int) -> Control:
 			_spawn_floating_text(spawn_pos, "+%s" % GameManager.format_number(produced), produced)
 			if has_sprite:
 				_spawn_coal_chips(chip_pos)
-	)
-	btn_row.add_child(work_btn)
+	if manual_miner_sprite != null:
+		var miner_tap_zone := _make_tap_zone(on_miner_tap)
+		miner_tap_zone.set_anchors_preset(Control.PRESET_FULL_RECT)
+		manual_miner_sprite.add_child(miner_tap_zone)
+		# Respira/pulsa suave todo el tiempo mientras espera el toque — a
+		# pedido del usuario ("cada uno de los personajes tiene que sentirse
+		# vivo"), para que no se vea parado del todo quieto ahora que ya no
+		# hay un botón de texto al lado marcando "acá es".
+		_invite_tap_animation(manual_miner_sprite)
 
 	# El espacio vacío de persona físico, siempre visible (atenuado si
 	# todavía no llegó al Nivel requerido, a toda opacidad y pulsando una vez
@@ -3796,6 +3887,21 @@ func _play_manual_collector_hop() -> void:
 	)
 
 
+# Construye el TextureRect de la sombra en sí (sin agregarlo a nadie ni
+# posicionarlo) — extraído de _add_ground_shadow para poder reusarlo también
+# en una sombra SIN padre (ver collector_shadow más abajo).
+func _build_ground_shadow_node(sprite_size: Vector2, width_ratio: float) -> TextureRect:
+	var shadow := TextureRect.new()
+	shadow.texture = TEX_GROUND_SHADOW
+	shadow.stretch_mode = TextureRect.STRETCH_SCALE
+	shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shadow_w: float = sprite_size.x * width_ratio
+	var shadow_h: float = shadow_w * 0.32
+	shadow.custom_minimum_size = Vector2(shadow_w, shadow_h)
+	return shadow
+
+
 # Sombra ovalada a los pies de un personaje (Minero/Ascensorista/Recolector)
 # — categoría D del plan de 50+ mejoras ("pulido general" de realismo). Se
 # agrega como HIJO de `sprite` (no hermano) para que siga cualquier Tween de
@@ -3803,15 +3909,8 @@ func _play_manual_collector_hop() -> void:
 # la sombra respecto al ancho del sprite (los personajes son más angostos que
 # altos, una sombra del mismo ancho se ve demasiado ancha).
 func _add_ground_shadow(sprite: Control, width_ratio: float = 0.85) -> void:
-	var shadow := TextureRect.new()
-	shadow.texture = TEX_GROUND_SHADOW
-	shadow.stretch_mode = TextureRect.STRETCH_SCALE
-	shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shadow_w: float = sprite.custom_minimum_size.x * width_ratio
-	var shadow_h: float = shadow_w * 0.32
-	shadow.custom_minimum_size = Vector2(shadow_w, shadow_h)
-	shadow.position = Vector2((sprite.custom_minimum_size.x - shadow_w) / 2.0, sprite.custom_minimum_size.y - shadow_h * 0.65)
+	var shadow := _build_ground_shadow_node(sprite.custom_minimum_size, width_ratio)
+	shadow.position = Vector2((sprite.custom_minimum_size.x - shadow.custom_minimum_size.x) / 2.0, sprite.custom_minimum_size.y - shadow.custom_minimum_size.y * 0.65)
 	sprite.add_child(shadow)
 	shadow.show_behind_parent = true
 
@@ -3830,6 +3929,23 @@ func _add_notification_pulse(dot: Control) -> void:
 	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(dot, "scale", Vector2(1.3, 1.3), 0.5)
 	tw.tween_property(dot, "scale", Vector2(1.0, 1.0), 0.5)
+
+
+# Fase 13 (parte 110): pulso lento y sutil (bastante más chico que
+# _add_notification_pulse, que es para avisos) — para el Minero manual, que
+# ahora se toca directamente a él (ya no hay botón "Trabajar" al lado) y
+# necesita sentirse "vivo"/tocable en vez de una estatua. `set_loops(500)`,
+# no infinito — mismo motivo que el resto de los tweens de pisos (viven
+# adentro de floors_container, que se reconstruye hasta 1 vez por segundo;
+# un loop infinito sobre un nodo que se libera así de seguido tira "Infinite
+# loop detected" la próxima vez que Godot intenta seguirlo).
+func _invite_tap_animation(sprite: Control) -> void:
+	sprite.pivot_offset = sprite.custom_minimum_size / 2.0
+	var tw := create_tween()
+	tw.set_loops(500)
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(sprite, "scale", Vector2(1.05, 1.05), 0.55)
+	tw.tween_property(sprite, "scale", Vector2(1.0, 1.0), 0.55)
 
 
 # Fase 11 (parte 108) — mismo puntito rojo que continents_badge_dot/

@@ -15,6 +15,42 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-13] Fase 13 (parte 110) — Tocar al Minero en vez de "Trabajar", brillo que invita a colocar el potenciador, aviso al llegar al Nivel que lo desbloquea, sombra del Almacenero pegada al piso, y fondo de pantalla completa
+
+**Qué se hizo:**
+Pedido grande del usuario con varios puntos concretos, todos ejecutados salvo uno que se dejó como plan sin ejecutar (ver Pendientes):
+1. **Tocar al Minero reemplaza al botón "Trabajar"**: el primer paso del tutorial ya decía "también podés tocar directamente al personaje", pero eso no estaba implementado de verdad — el único gesto que servía era el botón. Ahora el botón de texto desapareció y una zona de toque invisible, del mismo tamaño que el sprite, va encima del Minero (mismo truco que ya se usa para el Ascensorista/Recolector arriba de todo). Además, mientras espera el toque, el Minero late suavemente (pulso de escala) para no verse como una estatua ahora que no hay ningún botón marcando "acá es".
+2. **Brillo en el espacio vacío del potenciador**: cuando un piso/rol ya llegó al Nivel necesario y se puede reclamar el potenciador, además del pulso de escala que ya había (poco visible), ahora un halo circular dorado detrás del ícono late en opacidad sin parar — bien visible, invitando el toque.
+3. **Aviso al llegar al Nivel que desbloquea el potenciador**: antes esto solo se explicaba una vez, de forma abstracta, en el tutorial inicial. Ahora, justo cuando un piso llega a Nivel 5 (o el Ascensorista/Almacenero a Nivel 10) por primera vez, un aviso flotante lo dice en el momento ("¡Piso 3 llegó a Nivel 5! Ya podés colocarle un potenciador...").
+4. **Sombra del Almacenero pegada al piso**: el usuario reportó "una nube negrita" que no dejaba ver realista la caminata. La causa era que la sombra era HIJA del sprite del Almacenero, así que heredaba también el rebote vertical de sus "pisadas" — flotaba y se hundía con él en vez de quedarse quieta en el piso. Ahora es una sombra hermana que solo sigue la posición horizontal del personaje, nunca la vertical.
+5. **Fondo de pantalla completa**: el usuario notó una separación/gris entre los menús de arriba y abajo y el juego, como que no se ve a pantalla completa. Se agregó un ColorRect de fondo sólido (mismo tono oscuro del resto del juego) detrás de absolutamente todo, para que nunca se vea el gris por defecto del motor en ningún hueco (el espaciador del final de la lista de pisos, o el borde que un aspecto de pantalla distinto pueda dejar descubierto).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: señales nuevas `floor_potenciador_unlocked`/`role_potenciador_unlocked`, emitidas en `level_up_floor`/`level_up_floor_multi`/`level_up_role`/`level_up_role_multi` al cruzar el umbral de Nivel.
+- `game/scripts/Main.gd`: `_on_floor_potenciador_unlocked`/`_on_role_potenciador_unlocked` (avisos flotantes); halo de brillo en `_build_potenciador_slot_icon`; `work_btn` eliminado de `_build_floor_row`, reemplazado por una zona de toque sobre `manual_miner_sprite` + `_invite_tap_animation` nuevo; `collector_shadow` (sombra del Almacenero, ya no hija de `collector_sprite`) + `_build_ground_shadow_node` (extraído de `_add_ground_shadow` para reusar sin padre) + seguimiento de su X en `_process`; `full_bg` (ColorRect de fondo completo) al principio de `_build_ui`.
+- `game/scripts/Localization.gd`: `floor_potenciador_unlocked_msg`/`role_potenciador_unlocked_msg` nuevos.
+
+**Cómo verificar:**
+1. Un piso en modo manual ya no muestra el botón "Trabajar" — tocar al Minero directamente lo pone a picar (sube el Dinero, aparece el "+X" flotante).
+2. Un piso/rol con el espacio de potenciador ya desbloqueado (pero sin reclamar) muestra un halo dorado pulsante detrás del ícono, además del pulso de escala que ya había.
+3. Al subir un piso de Nivel 4 a Nivel 5 (o un rol de 9 a 10), aparece un aviso flotante explicando que ya se puede colocar un potenciador.
+4. El Almacenero, mientras camina, deja su sombra siempre pegada al piso (no flota ni se hunde con sus pasos).
+5. No se ve ningún gris por defecto del motor en ningún borde de la pantalla.
+6. Verificado con Godot + Xvfb (7 capturas: piso sin botón "Trabajar", toque del Minero, aviso + brillo de Nivel 5 de piso, el mismo brillo un rato después, aviso de Nivel 10 de rol, y 2 capturas de la sombra del Almacenero en distintos momentos de su caminata), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:**
+- **Plan de simplificación de botones — armado pero NO ejecutado, a pedido explícito del usuario** ("armalo y déjalo pendiente"): el usuario siente que hay demasiados íconos y puede marear. Opciones a evaluar, sin implementar todavía:
+  - Agrupar Logros + Misiones diarias + Rueda de bonus bajo un solo ícono "Recompensas" (hoy son 3 entradas distintas: achievements_btn arriba, wheel_btn arriba, y el popup combinado de Logros ya incluye Misiones).
+  - Mover Skins + Mascota + PREMIUM a un solo ícono "Tienda"/"Personalizar", ya que las 3 son compras/cosméticos.
+  - Evaluar si Evento necesita ícono propio siempre visible o puede vivir dentro de "Recompensas" (ya casi no tiene contenido cuando no hay un evento corriendo).
+  - Alternativa más chica: dejar los 8 íconos como están pero bajarles un poco más el tamaño/contraste frente a "Potenciar" (ya hecho en la Fase 10) y sumar textos cortos debajo de cada ícono (como el juego de referencia) en vez de depender solo del ícono + tooltip.
+  - Cualquiera de estas opciones cambia bastante la navegación — se recomienda decidir con el usuario antes de tocar nada acá.
+- La comparación con el juego de referencia (capturas enviadas en partes anteriores) ya está en gran parte cubierta por las Fases 10-13 (insignias de Nivel, HUD de producción, cuadrillas de Mineros, jerarquía de la barra inferior, aviso de desbloqueo, brillo de potenciador). Si el usuario quiere, se puede pedir la captura de nuevo para un repaso punto por punto más fino.
+
+---
+
 ## [2026-12-13] Fase 12 (parte 109) — Revisión visual general: emojis rotos y botones con texto invisible
 
 **Qué se hizo:**

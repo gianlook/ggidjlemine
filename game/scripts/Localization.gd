@@ -305,6 +305,12 @@ const STRINGS := {
 	"guide_section_boost_desc": {"es": "El botón grande y verde de abajo (\"Potenciar\") da x2 a la ganancia por un rato — es gratis, simulando ver un anuncio. \"Fueguito\" aparece después de desbloquear los 5 Continentes y hace lo mismo pero en todos a la vez.", "en": "The big green button at the bottom (\"Boost\") gives x2 earnings for a while — it's free, simulating watching an ad. \"Fire boost\" appears after unlocking all 5 Continents and does the same across all of them at once."},
 	"guide_section_events_title": {"es": "Eventos y Rueda de bonus", "en": "Events and Bonus Wheel"},
 	"guide_section_events_desc": {"es": "El ícono de destello (abajo) muestra el evento temporal activo, si hay alguno. La Rueda de bonus (arriba) da un giro gratis por día con premios variados.", "en": "The sparkle icon (bottom) shows the current temporary event, if there is one. The Bonus Wheel (top) gives one free spin per day with varied prizes."},
+
+	# Fase 13 (parte 110) — aviso al llegar al Nivel que desbloquea el espacio
+	# de potenciador de un piso/rol (ver GameManager.floor_potenciador_
+	# unlocked/role_potenciador_unlocked), a pedido del usuario.
+	"floor_potenciador_unlocked_msg": {"es": "¡Piso %d llegó a Nivel %d! Ya podés colocarle un potenciador para que trabaje solo.", "en": "Floor %d reached Level %d! You can now place a booster so it works on its own."},
+	"role_potenciador_unlocked_msg": {"es": "¡%s llegó a Nivel %d! Ya podés colocarle un potenciador para que trabaje solo.", "en": "%s reached Level %d! You can now place a booster so it works on its own."},
 }
 
 

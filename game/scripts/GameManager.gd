@@ -14,6 +14,15 @@ signal state_changed
 # completa en el popup de Logros.
 signal achievement_unlocked(achievement_id)
 
+# Fase 13 (parte 110) — a pedido del usuario: cuando un piso/rol llega por
+# primera vez al Nivel que desbloquea su espacio de potenciador, un aviso
+# flotante lo explica en el momento (antes esto solo se explicaba una vez, de
+# forma abstracta, en el tutorial inicial). Se emiten exactamente en el
+# cruce del umbral (ver level_up_floor/level_up_floor_multi/level_up_role/
+# level_up_role_multi), nunca de nuevo para ese mismo piso/rol.
+signal floor_potenciador_unlocked(floor_index)
+signal role_potenciador_unlocked(role_name)
+
 # ---------- Configuración de los pisos de la mina (Minero) ----------
 const NUM_FLOORS := 30
 const FLOOR_PRODUCTION_GROWTH := 4.5      # cada piso produce ~4.5x el anterior
@@ -970,8 +979,11 @@ func level_up_floor(index: int) -> bool:
 	if money < cost:
 		return false
 	money -= cost
-	f["level"] = int(f.get("level", 1)) + 1
+	var old_level: int = int(f.get("level", 1))
+	f["level"] = old_level + 1
 	max_floor_level_ever = max(max_floor_level_ever, int(f["level"]))
+	if old_level < FLOOR_POTENCIADOR_LEVEL_REQUIRED and int(f["level"]) >= FLOOR_POTENCIADOR_LEVEL_REQUIRED:
+		emit_signal("floor_potenciador_unlocked", index)
 	_register_daily_mission_progress("level_ups")
 	_check_achievements()
 	emit_signal("state_changed")
@@ -1037,8 +1049,11 @@ func level_up_floor_multi(index: int, count: int) -> int:
 	if actual <= 0:
 		return 0
 	money -= floor_bulk_level_cost(index, actual)
-	f["level"] = int(f.get("level", 1)) + actual
+	var old_level: int = int(f.get("level", 1))
+	f["level"] = old_level + actual
 	max_floor_level_ever = max(max_floor_level_ever, int(f["level"]))
+	if old_level < FLOOR_POTENCIADOR_LEVEL_REQUIRED and int(f["level"]) >= FLOOR_POTENCIADOR_LEVEL_REQUIRED:
+		emit_signal("floor_potenciador_unlocked", index)
 	_register_daily_mission_progress("level_ups", actual)
 	_check_achievements()
 	emit_signal("state_changed")
@@ -1074,7 +1089,10 @@ func level_up_role(role_name: String) -> bool:
 	if money < cost:
 		return false
 	money -= cost
-	role["level"] = int(role.get("level", 1)) + 1
+	var old_level: int = int(role.get("level", 1))
+	role["level"] = old_level + 1
+	if old_level < ROLE_POTENCIADOR_LEVEL_REQUIRED and int(role["level"]) >= ROLE_POTENCIADOR_LEVEL_REQUIRED:
+		emit_signal("role_potenciador_unlocked", role_name)
 	_register_daily_mission_progress("level_ups")
 	_check_achievements()
 	emit_signal("state_changed")
@@ -1119,7 +1137,10 @@ func level_up_role_multi(role_name: String, count: int) -> int:
 	if actual <= 0:
 		return 0
 	money -= role_bulk_level_cost(role_name, actual)
-	roles[role_name]["level"] = int(roles[role_name].get("level", 1)) + actual
+	var old_level: int = int(roles[role_name].get("level", 1))
+	roles[role_name]["level"] = old_level + actual
+	if old_level < ROLE_POTENCIADOR_LEVEL_REQUIRED and int(roles[role_name]["level"]) >= ROLE_POTENCIADOR_LEVEL_REQUIRED:
+		emit_signal("role_potenciador_unlocked", role_name)
 	_register_daily_mission_progress("level_ups", actual)
 	_check_achievements()
 	emit_signal("state_changed")
