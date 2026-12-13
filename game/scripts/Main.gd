@@ -293,6 +293,7 @@ const ICON_PAW := preload("res://assets/icons/paw.svg")
 const ICON_ARROW_UP := preload("res://assets/icons/arrow_up.svg")
 const ICON_ARROW_DOWN := preload("res://assets/icons/arrow_down.svg")
 const ICON_WHEEL := preload("res://assets/icons/wheel.svg")
+const ICON_SHOP_BAG := preload("res://assets/icons/shop_bag.svg")
 const TEX_WHEEL_DIAL := preload("res://assets/mine/wheel_dial.svg")
 
 # Barra fija de íconos (Ver anuncio/Prestigio/Mina/Continentes), pegada abajo
@@ -481,29 +482,30 @@ var ascensorista_btn: Button
 var ad_boost_button: Button
 var mega_boost_button: Button
 var no_ads_badge: Button
-var event_button: Button
 var continents_button: Button
 var continents_badge_dot: Panel
-var premium_btn: Button
 var settings_btn: Button
-var pet_badge: Button
 var daily_chest_btn: Button
 var daily_chest_badge_dot: Panel
-var wheel_btn: Button
-var wheel_badge_dot: Panel
-var achievements_btn: Button
-var achievements_badge_dot: Panel
-var skins_btn: Button
 
-# Fase 11 (parte 108) — puntito rojo de "todavía no abriste esto" en los 6
+# Fase 14 (parte 111) — a pedido del usuario, plan de simplificación de
+# botones: Evento + PREMIUM + Skins + Mascota (4 íconos de la barra de abajo)
+# pasan a vivir juntos bajo un solo ícono "Tienda" (ver _open_tienda_popup);
+# Logros + Misiones diarias + Rueda de bonus (2 íconos de arriba) pasan a
+# vivir juntos bajo un solo ícono "Recompensas" (ver _open_recompensas_popup).
+# Mismo patrón ya probado en el popup de Logros (varias secciones en 1 solo
+# popup scrolleable) — las funciones `_fill_*_popup` de cada uno de los 6
+# originales se reusan tal cual, solo cambia desde dónde se abren.
+var tienda_btn: Button
+var tienda_discovery_dot: Panel
+var recompensas_btn: Button
+var recompensas_badge_dot: Panel
+
+# Fase 11 (parte 108) — puntito rojo de "todavía no abriste esto" en los
 # íconos que un jugador nuevo puede no saber para qué sirven (ver
 # GameManager.feature_discovered / _add_discovery_dot).
 var prestige_discovery_dot: Panel
 var mine_discovery_dot: Panel
-var premium_discovery_dot: Panel
-var skins_discovery_dot: Panel
-var pet_discovery_dot: Panel
-var event_discovery_dot: Panel
 # Último premio ganado en la Rueda de bonus, para mostrarlo en el popup justo
 # después de girar (ver _fill_wheel_popup) — se limpia cada vez que el popup
 # se abre de nuevo "en limpio" (ver _open_wheel_popup), para no mostrar un
@@ -1407,56 +1409,19 @@ func _build_ui() -> void:
 	mega_boost_button.pressed.connect(func(): GameManager.activate_mega_boost())
 	hero_row.add_child(mega_boost_button)
 
-	# Antes "Evento" era un botón de texto que solo aparecía en la pantalla
-	# principal mientras había un evento corriendo (y no ocupaba lugar el
-	# resto del año). Ahora es un ícono fijo más acá — el popup ya avisa
-	# solo si no hay ningún evento corriendo ahora mismo (ver
-	# _fill_event_popup), así que no hace falta esconderlo.
-	event_button = Button.new()
-	event_button.icon = ICON_SPARKLE
-	event_button.tooltip_text = Localization.t("tooltip_events")
-	event_button.custom_minimum_size = UTILITY_ICON_SIZE
-	event_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	event_button.pressed.connect(func(): _open_event_popup())
-	_style_util_btn.call(event_button)
-	utility_row.add_child(event_button)
-	event_discovery_dot = _add_discovery_dot(event_button)
-
-	premium_btn = Button.new()
-	premium_btn.icon = ICON_CROWN
-	premium_btn.tooltip_text = "PREMIUM"
-	premium_btn.custom_minimum_size = UTILITY_ICON_SIZE
-	premium_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	premium_btn.pressed.connect(func(): _open_premium_popup())
-	_style_util_btn.call(premium_btn)
-	utility_row.add_child(premium_btn)
-	premium_discovery_dot = _add_discovery_dot(premium_btn)
-
-	# Skins de personaje — a pedido del usuario, junto al ícono de PREMIUM
-	# ("de repente puede ser en donde está la corona... ese iconito ahí").
-	skins_btn = Button.new()
-	skins_btn.icon = ICON_SHIRT
-	skins_btn.tooltip_text = "Skins"
-	skins_btn.custom_minimum_size = UTILITY_ICON_SIZE
-	skins_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	skins_btn.pressed.connect(func(): _open_skins_popup())
-	_style_util_btn.call(skins_btn)
-	utility_row.add_child(skins_btn)
-	skins_discovery_dot = _add_discovery_dot(skins_btn)
-
-	# Mascota (Fase 9, Fase 4 de 4 del plan de jugabilidad) — mismo lugar que
-	# Skins (otra "colocación" permanente con beneficio propio). El ícono
-	# muestra el retrato de la mascota puesta ahora mismo (o la patita si no
-	# hay ninguna) — ver _refresh_pet_badge().
-	pet_badge = Button.new()
-	pet_badge.icon = ICON_PAW
-	pet_badge.tooltip_text = "Mascota"
-	pet_badge.custom_minimum_size = UTILITY_ICON_SIZE
-	pet_badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pet_badge.pressed.connect(func(): _open_pets_popup())
-	_style_util_btn.call(pet_badge)
-	utility_row.add_child(pet_badge)
-	pet_discovery_dot = _add_discovery_dot(pet_badge)
+	# Fase 14 (parte 111) — a pedido del usuario: Evento, PREMIUM, Skins y
+	# Mascota (4 íconos) pasan a vivir juntos bajo un solo ícono "Tienda" (ver
+	# _open_tienda_popup/_fill_tienda_popup) — la barra de abajo baja de 8
+	# íconos a 5.
+	tienda_btn = Button.new()
+	tienda_btn.icon = ICON_SHOP_BAG
+	tienda_btn.tooltip_text = Localization.t("tooltip_tienda")
+	tienda_btn.custom_minimum_size = UTILITY_ICON_SIZE
+	tienda_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tienda_btn.pressed.connect(func(): _open_tienda_popup())
+	_style_util_btn.call(tienda_btn)
+	utility_row.add_child(tienda_btn)
+	tienda_discovery_dot = _add_discovery_dot(tienda_btn)
 
 	settings_btn = Button.new()
 	settings_btn.icon = ICON_GEAR
@@ -1578,83 +1543,48 @@ func _build_ui() -> void:
 	floor_nav_down_btn.pressed.connect(func(): _scroll_floors_to(_frontier_floor_scroll_y()))
 	add_child(floor_nav_down_btn)
 
-	# Rueda de bonus: último ícono de esta misma fila flotante (NO ADS, cofre,
-	# ▲/▼, rueda) — mismo tamaño 46x46, mismo rincón vacío de arriba-izquierda
-	# (ver comentario de floor_nav_up_btn más arriba).
-	wheel_btn = Button.new()
-	wheel_btn.icon = ICON_WHEEL
-	wheel_btn.expand_icon = true
-	wheel_btn.anchor_left = 0.0
-	wheel_btn.anchor_right = 0.0
-	wheel_btn.anchor_top = 0.0
-	wheel_btn.anchor_bottom = 0.0
-	wheel_btn.offset_left = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10
-	wheel_btn.offset_top = TOP_BAR_HEIGHT + 8
-	wheel_btn.offset_right = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46
-	wheel_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
-	wheel_btn.pressed.connect(func(): _open_wheel_popup())
-	add_child(wheel_btn)
+	# Fase 14 (parte 111) — a pedido del usuario: Logros + Misiones diarias +
+	# Rueda de bonus (antes 2 íconos acá, Logros ya traía Misiones adentro)
+	# pasan a vivir juntos bajo un solo ícono "Recompensas" (ver
+	# _open_recompensas_popup/_fill_recompensas_popup). Mismo rincón vacío de
+	# arriba-izquierda, último ícono de esta fila flotante.
+	recompensas_btn = Button.new()
+	recompensas_btn.icon = ICON_TROPHY
+	recompensas_btn.expand_icon = true
+	recompensas_btn.tooltip_text = Localization.t("tooltip_recompensas")
+	recompensas_btn.anchor_left = 0.0
+	recompensas_btn.anchor_right = 0.0
+	recompensas_btn.anchor_top = 0.0
+	recompensas_btn.anchor_bottom = 0.0
+	recompensas_btn.offset_left = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10
+	recompensas_btn.offset_top = TOP_BAR_HEIGHT + 8
+	recompensas_btn.offset_right = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46
+	recompensas_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
+	recompensas_btn.pressed.connect(func(): _open_recompensas_popup())
+	add_child(recompensas_btn)
 
-	wheel_badge_dot = Panel.new()
-	var wheel_dot_sb := StyleBoxFlat.new()
-	wheel_dot_sb.bg_color = Color(0.867, 0.204, 0.204)
-	wheel_dot_sb.corner_radius_top_left = 8
-	wheel_dot_sb.corner_radius_top_right = 8
-	wheel_dot_sb.corner_radius_bottom_left = 8
-	wheel_dot_sb.corner_radius_bottom_right = 8
-	wheel_badge_dot.add_theme_stylebox_override("panel", wheel_dot_sb)
-	wheel_badge_dot.anchor_left = 1.0
-	wheel_badge_dot.anchor_right = 1.0
-	wheel_badge_dot.anchor_top = 0.0
-	wheel_badge_dot.anchor_bottom = 0.0
-	wheel_badge_dot.offset_left = -6
-	wheel_badge_dot.offset_right = 10
-	wheel_badge_dot.offset_top = -6
-	wheel_badge_dot.offset_bottom = 10
-	wheel_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wheel_btn.add_child(wheel_badge_dot)
-	_add_notification_pulse(wheel_badge_dot)
-
-	# Logros + misiones diarias: último ícono de esta fila flotante (mismo
-	# rincón vacío de arriba-izquierda). El puntito rojo avisa cuando hay
-	# alguna misión diaria lista para reclamar (mismo criterio que el cofre
-	# diario/la rueda) — los logros se avisan con su propio aviso flotante
-	# al desbloquearse (ver _on_achievement_unlocked), no hace falta además
-	# un puntito permanente para ellos.
-	achievements_btn = Button.new()
-	achievements_btn.icon = ICON_TROPHY
-	achievements_btn.expand_icon = true
-	achievements_btn.tooltip_text = Localization.t("tooltip_achievements")
-	achievements_btn.anchor_left = 0.0
-	achievements_btn.anchor_right = 0.0
-	achievements_btn.anchor_top = 0.0
-	achievements_btn.anchor_bottom = 0.0
-	achievements_btn.offset_left = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10
-	achievements_btn.offset_top = TOP_BAR_HEIGHT + 8
-	achievements_btn.offset_right = 14 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46 + 10 + 46
-	achievements_btn.offset_bottom = TOP_BAR_HEIGHT + 8 + 46
-	achievements_btn.pressed.connect(func(): _open_achievements_popup())
-	add_child(achievements_btn)
-
-	achievements_badge_dot = Panel.new()
-	var ach_dot_sb := StyleBoxFlat.new()
-	ach_dot_sb.bg_color = Color(0.867, 0.204, 0.204)
-	ach_dot_sb.corner_radius_top_left = 8
-	ach_dot_sb.corner_radius_top_right = 8
-	ach_dot_sb.corner_radius_bottom_left = 8
-	ach_dot_sb.corner_radius_bottom_right = 8
-	achievements_badge_dot.add_theme_stylebox_override("panel", ach_dot_sb)
-	achievements_badge_dot.anchor_left = 1.0
-	achievements_badge_dot.anchor_right = 1.0
-	achievements_badge_dot.anchor_top = 0.0
-	achievements_badge_dot.anchor_bottom = 0.0
-	achievements_badge_dot.offset_left = -6
-	achievements_badge_dot.offset_right = 10
-	achievements_badge_dot.offset_top = -6
-	achievements_badge_dot.offset_bottom = 10
-	achievements_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	achievements_btn.add_child(achievements_badge_dot)
-	_add_notification_pulse(achievements_badge_dot)
+	# El puntito avisa cuando hay ALGO para reclamar ahí adentro — una misión
+	# diaria lista, o el giro gratis de la Rueda (antes eran 2 puntitos
+	# separados, uno por ícono; ver _refresh_labels).
+	recompensas_badge_dot = Panel.new()
+	var recompensas_dot_sb := StyleBoxFlat.new()
+	recompensas_dot_sb.bg_color = Color(0.867, 0.204, 0.204)
+	recompensas_dot_sb.corner_radius_top_left = 8
+	recompensas_dot_sb.corner_radius_top_right = 8
+	recompensas_dot_sb.corner_radius_bottom_left = 8
+	recompensas_dot_sb.corner_radius_bottom_right = 8
+	recompensas_badge_dot.add_theme_stylebox_override("panel", recompensas_dot_sb)
+	recompensas_badge_dot.anchor_left = 1.0
+	recompensas_badge_dot.anchor_right = 1.0
+	recompensas_badge_dot.anchor_top = 0.0
+	recompensas_badge_dot.anchor_bottom = 0.0
+	recompensas_badge_dot.offset_left = -6
+	recompensas_badge_dot.offset_right = 10
+	recompensas_badge_dot.offset_top = -6
+	recompensas_badge_dot.offset_bottom = 10
+	recompensas_badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	recompensas_btn.add_child(recompensas_badge_dot)
+	_add_notification_pulse(recompensas_badge_dot)
 
 	# Bonificación por anuncio ("¡Veta encontrada!") — ícono del Minero que
 	# aparece solo, en el medio-derecha de la pantalla (encima de la mina,
@@ -2223,7 +2153,7 @@ func _build_floors_section() -> ScrollContainer:
 	# usuario, "arriba del ascensor". Lo más arriba posible DENTRO de
 	# piso0_layer, pero no en y=0: ahí arriba, fijos sobre TODA la pantalla
 	# (no scrollean con la mina), están no_ads_badge/daily_chest_btn/
-	# floor_nav_up/floor_nav_down/wheel_btn/achievements_btn (ver más arriba
+	# floor_nav_up/floor_nav_down/recompensas_btn (ver más arriba
 	# en _build_ui, "TOP_BAR_HEIGHT + 8" hasta "+ 8 + 46") — un espacio puesto
 	# ahí quedaría tapado por esos íconos (encontrado comparando screenshots:
 	# hasta la propia insignia de Nivel del Ascensorista, que vive en ese
@@ -2449,14 +2379,6 @@ func _refresh_labels() -> void:
 	# no aplica es mejor sacarla del medio).
 	no_ads_badge.visible = not GameManager.ads_are_removed()
 
-	# El ícono de Mascota muestra el retrato de la que está puesta ahora mismo
-	# (la "colocada en la mina" que pidió el usuario) — patita genérica si no
-	# hay ninguna.
-	if GameManager.active_pet != "" and PET_TEXTURES.has(GameManager.active_pet):
-		pet_badge.icon = PET_TEXTURES[GameManager.active_pet]
-	else:
-		pet_badge.icon = ICON_PAW
-
 	if GameManager.can_claim_daily_chest():
 		daily_chest_badge_dot.visible = true
 		daily_chest_btn.tooltip_text = "Cofre diario — ¡listo para abrir!"
@@ -2464,32 +2386,27 @@ func _refresh_labels() -> void:
 		daily_chest_badge_dot.visible = false
 		daily_chest_btn.tooltip_text = "Cofre diario — volvé en %s" % _format_offline_duration(GameManager.daily_chest_seconds_left())
 
-	if GameManager.can_spin_wheel_free():
-		wheel_badge_dot.visible = true
-		wheel_btn.tooltip_text = "Rueda de bonus — ¡giro gratis listo!"
-	else:
-		wheel_badge_dot.visible = false
-		wheel_btn.tooltip_text = "Rueda de bonus — volvé en %s" % _format_offline_duration(GameManager.wheel_free_spin_seconds_left())
-
+	# Fase 14 (parte 111): un solo puntito para "Recompensas" (antes 2
+	# separados, uno por ícono) — se prende si hay una misión diaria lista
+	# para reclamar O el giro gratis de la Rueda listo.
 	var any_mission_claimable := false
 	for m in GameManager.DAILY_MISSIONS:
 		if GameManager.can_claim_daily_mission(m["id"]):
 			any_mission_claimable = true
 			break
-	achievements_badge_dot.visible = any_mission_claimable
+	recompensas_badge_dot.visible = any_mission_claimable or GameManager.can_spin_wheel_free()
 
 	continents_badge_dot.visible = GameManager.has_any_pending_mine_offline_earnings()
 	continents_button.tooltip_text = Localization.t("tooltip_continents")
 	if continents_badge_dot.visible:
 		continents_button.tooltip_text = Localization.t("tooltip_continents_pending") % GameManager.format_number(GameManager.total_pending_mine_offline_earnings())
 
-	# Fase 11 (parte 108): puntitos de "todavía no abriste esto".
+	# Fase 11 (parte 108)/Fase 14 (parte 111): puntitos de "todavía no abriste
+	# esto" — Tienda reemplaza a los 3 que tenían PREMIUM/Skins/Mascota por
+	# separado.
 	prestige_discovery_dot.visible = not GameManager.feature_discovered.get("prestige", true)
 	mine_discovery_dot.visible = not GameManager.feature_discovered.get("mine", true)
-	premium_discovery_dot.visible = not GameManager.feature_discovered.get("premium", true)
-	skins_discovery_dot.visible = not GameManager.feature_discovered.get("skins", true)
-	pet_discovery_dot.visible = not GameManager.feature_discovered.get("pet", true)
-	event_discovery_dot.visible = not GameManager.feature_discovered.get("event", true)
+	tienda_discovery_dot.visible = not GameManager.feature_discovered.get("tienda", true)
 
 	# Bonificación por anuncio — chequeado acá (cada frame, como el resto de
 	# _refresh_labels) porque GameManager NO emite state_changed en su tick
@@ -2506,20 +2423,17 @@ func _refresh_labels() -> void:
 		pop_tween.tween_property(ad_bonus_btn, "scale", Vector2.ONE, 0.3)
 	_ad_bonus_was_visible = GameManager.ad_bonus_available
 
-	# Ahora es un ícono fijo de la barra de abajo (ver _build_ui), siempre
-	# visible — el tooltip avisa si hay un evento corriendo ahora mismo.
-	var ev := GameManager.current_event()
-	event_button.tooltip_text = Localization.t("tooltip_event_active") % String(ev["name"]) if not ev.is_empty() else Localization.t("tooltip_events")
-
 	# "Insignia PREMIUM" (uno de los 4 beneficios prometidos en el popup): un
-	# resplandor dorado en el ícono de la barra de abajo mientras esté activo,
-	# para que se note de un vistazo que la suscripción está funcionando.
+	# resplandor dorado en el ícono de Tienda de la barra de abajo mientras
+	# esté activo, para que se note de un vistazo que la suscripción está
+	# funcionando (antes era en el ícono de PREMIUM, que ahora vive adentro
+	# de Tienda).
 	if GameManager.premium_active:
-		premium_btn.modulate = Color(1.0, 0.85, 0.35)
-		premium_btn.tooltip_text = "PREMIUM activo"
+		tienda_btn.modulate = Color(1.0, 0.85, 0.35)
+		tienda_btn.tooltip_text = "PREMIUM activo"
 	else:
-		premium_btn.modulate = Color(1, 1, 1)
-		premium_btn.tooltip_text = "PREMIUM"
+		tienda_btn.modulate = Color(1, 1, 1)
+		tienda_btn.tooltip_text = Localization.t("tooltip_tienda")
 
 
 # Actualización pesada: reconstruye las listas (pisos, panel de roles). Solo se
@@ -4892,18 +4806,61 @@ func _fill_remove_ads_popup(container: VBoxContainer) -> void:
 	container.add_child(buy_btn)
 
 
+# Fase 14 (parte 111) — a pedido del usuario, plan de simplificación de
+# botones: Evento, PREMIUM, Skins y Mascota (antes 4 íconos separados en la
+# barra de abajo) ahora viven juntos en un solo popup con una sección por
+# cada uno — mismo patrón ya probado en el popup de Logros (Misiones diarias
+# + Logros, 2 secciones en 1 solo popup scrolleable). Las 4 funciones
+# `_fill_*_popup` de abajo se reusan tal cual, sin tocar su contenido.
+func _open_tienda_popup() -> void:
+	GameManager.mark_feature_discovered("tienda")
+	_open_popup(Localization.t("tienda_title"), func(container):
+		_fill_tienda_popup(container)
+	, Color(0.55, 0.35, 0.75))
+
+
+func _fill_tienda_popup(container: VBoxContainer) -> void:
+	var ev := GameManager.current_event()
+	if not ev.is_empty():
+		var event_title := Label.new()
+		event_title.text = Localization.t("tienda_section_event")
+		event_title.add_theme_font_size_override("font_size", 16)
+		event_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+		container.add_child(event_title)
+		_fill_event_popup(container)
+		container.add_child(HSeparator.new())
+
+	var premium_title := Label.new()
+	premium_title.text = "PREMIUM"
+	premium_title.add_theme_font_size_override("font_size", 16)
+	premium_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(premium_title)
+	_fill_premium_popup(container)
+
+	container.add_child(HSeparator.new())
+
+	var skins_title := Label.new()
+	skins_title.text = Localization.t("tienda_section_skins")
+	skins_title.add_theme_font_size_override("font_size", 16)
+	skins_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(skins_title)
+	_fill_skins_popup(container)
+
+	container.add_child(HSeparator.new())
+
+	var pets_title := Label.new()
+	pets_title.text = Localization.t("tienda_section_pets")
+	pets_title.add_theme_font_size_override("font_size", 16)
+	pets_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(pets_title)
+	_fill_pets_popup(container)
+
+
 # Skins de personaje — a pedido del usuario: cambiar el traje de Minero/
 # Ascensorista/Recolector, con costo (simulado, ver GameManager.
 # buy_skin_simulated — mismo caso que PREMIUM/quitar anuncios, todavía sin
 # pasarela de pago real) y, en algunas, un efecto de velocidad temporal
 # activable (reusa active_buffs["efecto_<rol>"], igual que un potenciador).
-func _open_skins_popup() -> void:
-	GameManager.mark_feature_discovered("skins")
-	_open_popup("Skins", func(container):
-		_fill_skins_popup(container)
-	, Color(0.55, 0.35, 0.75))
-
-
 func _fill_skins_popup(container: VBoxContainer) -> void:
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -5052,13 +5009,6 @@ func _build_skin_card(role_name: String, skin_id: String) -> Control:
 # el popup de Skins (_fill_skins_popup/_build_skin_card de más arriba), pero
 # se compran con Cristales en vez de dinero real, y son todas permanentes
 # (no hay nada parecido a skin_expiry acá).
-func _open_pets_popup() -> void:
-	GameManager.mark_feature_discovered("pet")
-	_open_popup("Mascota", func(container):
-		_fill_pets_popup(container)
-	, Color(0.35, 0.55, 0.4))
-
-
 func _fill_pets_popup(container: VBoxContainer) -> void:
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -5182,13 +5132,6 @@ func _build_pet_card(pet_id: String) -> Control:
 		card_box.add_child(equip_btn)
 
 	return card
-
-
-func _open_premium_popup() -> void:
-	GameManager.mark_feature_discovered("premium")
-	_open_popup("PREMIUM", func(container):
-		_fill_premium_popup(container)
-	)
 
 
 # Suscripción mensual real ($2.99 USD/mes) con funciones especiales. Mismo
@@ -5474,20 +5417,42 @@ func _fill_daily_chest_popup(container: VBoxContainer) -> void:
 
 
 # ============================================================
+# Fase 14 (parte 111) — a pedido del usuario, plan de simplificación de
+# botones: Logros + Misiones diarias (ya vivían juntos en _fill_achievements_
+# popup) + Rueda de bonus (antes su propio ícono arriba) ahora viven juntos
+# bajo un solo ícono "Recompensas". Mismo patrón que _fill_tienda_popup: cada
+# función `_fill_*_popup` original se reusa tal cual, como una sección más
+# adentro de un solo popup scrolleable.
+# ============================================================
+
+func _open_recompensas_popup() -> void:
+	_wheel_last_result = {}
+	_open_popup(Localization.t("recompensas_title"), func(container):
+		_fill_recompensas_popup(container)
+	, Color(0.95, 0.8, 0.3))
+
+
+func _fill_recompensas_popup(container: VBoxContainer) -> void:
+	_fill_achievements_popup(container)
+
+	container.add_child(HSeparator.new())
+
+	var wheel_title := Label.new()
+	wheel_title.text = Localization.t("recompensas_section_wheel")
+	wheel_title.add_theme_font_size_override("font_size", 16)
+	wheel_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(wheel_title)
+	_fill_wheel_popup(container)
+
+
+# ============================================================
 # Rueda de bonus — distinta de la bonificación por anuncio ("¡Veta
 # encontrada!", que aparece sola): esta la pide el jugador tocando el ícono
-# de la rueda (ver wheel_btn). Girar gratis una vez por día, o ver un
-# anuncio (simulado) para un giro extra cada 10 minutos. Ver
+# de Recompensas (ver recompensas_btn). Girar gratis una vez por día, o ver
+# un anuncio (simulado) para un giro extra cada 10 minutos. Ver
 # GameManager.WHEEL_PRIZES / spin_wheel_free() / spin_wheel_ad() /
 # claim_wheel_prize().
 # ============================================================
-
-func _open_wheel_popup() -> void:
-	_wheel_last_result = {}
-	_open_popup(Localization.t("wheel_title"), func(container):
-		_fill_wheel_popup(container)
-	)
-
 
 func _fill_wheel_popup(container: VBoxContainer) -> void:
 	if not _wheel_last_result.is_empty():
@@ -5671,13 +5636,6 @@ func _fill_ad_bonus_popup(container: VBoxContainer) -> void:
 	container.add_child(claim_btn)
 
 
-func _open_event_popup() -> void:
-	GameManager.mark_feature_discovered("event")
-	_open_popup(Localization.t("event_title"), func(container):
-		_fill_event_popup(container)
-	)
-
-
 # Prueba de concepto de eventos de temporada (Fase 6): mientras dure el
 # evento, cambia el aspecto de la mina activa. Reclamar la skin la deja
 # para siempre — se puede seguir usando aunque el evento ya haya terminado.
@@ -5734,10 +5692,6 @@ func _fill_event_popup(container: VBoxContainer) -> void:
 	container.add_child(toggle_btn)
 
 
-func _open_achievements_popup() -> void:
-	_open_popup(Localization.t("tooltip_achievements"), func(container):
-		_fill_achievements_popup(container)
-	, Color(0.95, 0.8, 0.3))
 
 
 # Barra de progreso chica y reutilizable (pensada para filas de popups: logros,
@@ -5816,22 +5770,22 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		]
 		row.add_child(lbl)
 
+		card.add_child(row)
+
 		var btn := Button.new()
-		# Sin esto, el botón le pedía a este HBox todo el ancho de su texto
-		# sin achicarse, y como `lbl` de al lado sí puede ceder (EXPAND_FILL),
-		# el texto de la misión terminaba envuelto en una columna angosta de
-		# una palabra por línea — mismo bug y mismo fix que en
-		# _fill_mine_popup (etapa 5 del plan de mejoras visuales, BITACORA).
-		btn.clip_text = true
-		# Fase 12 (parte 109) — bug encontrado en una revisión visual: igual
-		# que en _fill_mine_popup, clip_text=true SIN un ancho mínimo propio
-		# hacía que Godot no le reservara nada de espacio al texto — el botón
-		# quedaba con el ícono solo (reclamable) o totalmente vacío
-		# ("Reclamado"/"Falta" nunca se leían). También se estiraba a la altura
-		# completa del texto de 3 líneas de al lado, quedando como una
-		# pastillita vertical rarísima — ahora se centra en vez de estirarse.
-		btn.custom_minimum_size = Vector2(108, 0)
-		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		# Fase 14 (parte 111) — bug encontrado al revisar el popup combinado de
+		# Recompensas: el botón AL LADO del texto (ver versión anterior en
+		# git log) competía por ancho con `lbl` — con clip_text=true SIN ancho
+		# mínimo, el botón quedaba invisible (bug de la parte 109, ya
+		# corregido); dándole un ancho mínimo fijo para que el texto se vea
+		# (fix de la parte 109) volvía a empujar a `lbl` a una columna angosta
+		# de una palabra por línea para misiones con nombre/descripción larga
+		# (el MISMO bug que el comentario original de esta función advertía,
+		# solo que con los roles invertidos). La solución de fondo: el botón
+		# ya no compite por ancho con el texto — va en SU PROPIA fila, debajo,
+		# pegado a la derecha, donde puede tener su ancho natural sin afectar
+		# el ajuste de línea del texto de arriba.
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 		if claimed:
 			btn.text = Localization.t("mission_claimed_btn")
 			btn.disabled = true
@@ -5846,8 +5800,7 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		else:
 			btn.text = Localization.t("mission_pending_btn")
 			btn.disabled = true
-		row.add_child(btn)
-		card.add_child(row)
+		card.add_child(btn)
 
 		var mission_frac: float = 0.0 if target <= 0 else float(min(progress, target)) / float(target)
 		var mission_bar_color := Color(0.231, 0.447, 0.722) if not claimed else Color(0.298, 0.686, 0.314)
@@ -6946,6 +6899,8 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 
 	for i in range(GameManager.MINES.size()):
 		var mine: Dictionary = GameManager.MINES[i]
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 
@@ -6968,24 +6923,17 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 
+		# Fase 14 (parte 111) — bug encontrado al revisar el popup combinado de
+		# Recompensas (mismo bug, en _fill_achievements_popup): un botón AL
+		# LADO de `lbl` con ancho mínimo fijo (para que su propio texto se
+		# viera, fix de la parte 109) volvía a empujar el texto de la mina a
+		# una columna angosta — el MISMO bug que el comentario original de
+		# esta función advertía, con los roles invertidos. Ahora el botón va
+		# en su PROPIA fila, debajo, pegado a la derecha — no compite por
+		# ancho con el texto de arriba, así que puede tener su ancho natural
+		# sin volver a angostar nada.
 		var btn := Button.new()
-		# Sin esto, un botón deshabilitado como "Bloqueada" (texto + ícono de
-		# candado) le pedía a este HBox TODO el ancho que su texto necesita
-		# sin achicarse — como `lbl` de al lado SÍ puede ceder ancho
-		# (EXPAND_FILL), terminaba quedándose con casi nada y el texto de la
-		# mina se envolvía en una columna angosta de una palabra por línea.
-		# Mismo fix que ya se usa en otros botones al lado de texto largo
-		# (ver level_btn/claim_btn/work_btn en _build_floor_row).
-		btn.clip_text = true
-		# Fase 12 (parte 109) — bug encontrado en una revisión visual: con
-		# clip_text=true PERO sin ancho mínimo propio, Godot no le reserva NADA
-		# de espacio al texto (se la pasa entera a `lbl`), así que el botón
-		# quedaba con su ícono solo (o completamente vacío si no tiene ícono,
-		# como "Activa") — "Bloqueada"/"Entrar"/"Activa" nunca se veían. Un
-		# mínimo fijo (le sobra para las 3 variantes, en los 2 idiomas) le deja
-		# lugar real al texto sin volver a comerse el ancho de `lbl`.
-		btn.custom_minimum_size = Vector2(108, 0)
-		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 		var idx := i
 
 		var speed_note := Localization.t("mine_speed_note") % float(mine.get("speed", 1.0))
@@ -7010,8 +6958,9 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 			btn.disabled = true
 
 		row.add_child(lbl)
-		row.add_child(btn)
-		container.add_child(row)
+		card.add_child(row)
+		card.add_child(btn)
+		container.add_child(card)
 
 
 # Popup de prestigio: explica el trato (reiniciar la mina a cambio de

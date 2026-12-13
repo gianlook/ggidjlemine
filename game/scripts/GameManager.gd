@@ -526,10 +526,7 @@ var tutorial_seen: bool = false
 var feature_discovered: Dictionary = {
 	"prestige": false,
 	"mine": false,
-	"premium": false,
-	"skins": false,
-	"pet": false,
-	"event": false,
+	"tienda": false,
 }
 
 

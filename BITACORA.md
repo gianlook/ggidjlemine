@@ -15,6 +15,36 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-13] Fase 14 (parte 111) — Simplificación de la barra de íconos: "Tienda" y "Recompensas"
+
+**Qué se hizo:**
+Ejecución del plan de simplificación que había quedado armado (sin ejecutar) en la parte 110. El usuario pidió revisar todo lo pendiente, elegir el orden, y terminarlo todo. Se agruparon 6 íconos en 2:
+1. **Tienda** (ícono nuevo, bolsa de compras): junta Evento + PREMIUM + Skins + Mascota — antes 4 íconos separados en la barra de abajo. La barra de abajo baja de 8 íconos a 5 (Prestigio, Mina, Continentes, Tienda, Ajustes).
+2. **Recompensas** (ícono del trofeo, reusado): junta Logros + Misiones diarias (ya vivían juntos) + Rueda de bonus — antes 2 íconos en la fila de arriba. Esa fila baja de 6 a 5 íconos.
+
+Mismo patrón en los 2 casos: cada función `_fill_*_popup` original se reusa tal cual, como una sección más (con su propio título) adentro de un solo popup scrolleable combinado — el mismo truco que ya usaba el popup de Logros para mezclar Misiones+Logros. El puntito de "no reclamado" de Recompensas ahora se prende si hay una misión lista O el giro gratis de la Rueda (antes 2 puntitos separados). El resplandor dorado de "PREMIUM activo" se movió al ícono de Tienda.
+
+**Bug encontrado y corregido de paso:** al revisar el popup combinado de Recompensas con una misión de texto largo, reapareció el bug de "texto envuelto en una columna angosta de una palabra por línea" que una pasada anterior (parte 109) ya había tocado — el fix de la parte 109 (darle al botón de al lado un ancho mínimo fijo para que SU texto no quedara invisible) sin querer volvió a angostar el texto de al lado, el mismo problema que el autor original había tratado de evitar, solo que con los roles cambiados. La solución de fondo: en `_fill_achievements_popup` (misiones) y `_fill_mine_popup`, el botón ya no comparte fila con el texto — va en su propia fila, debajo, pegado a la derecha, así ninguno de los dos le quita ancho al otro.
+
+**Archivos afectados:**
+- `game/assets/icons/shop_bag.svg` — ícono nuevo para Tienda.
+- `game/scripts/GameManager.gd`: `feature_discovered` con `"tienda"` en vez de `"premium"/"skins"/"pet"/"event"`.
+- `game/scripts/Main.gd`: `tienda_btn`/`tienda_discovery_dot`/`recompensas_btn`/`recompensas_badge_dot` nuevos (reemplazan a `premium_btn`/`skins_btn`/`pet_badge`/`event_button`/`wheel_btn`/`achievements_btn` y sus puntitos); `_open_tienda_popup`/`_fill_tienda_popup` y `_open_recompensas_popup`/`_fill_recompensas_popup` nuevos; `_fill_achievements_popup`/`_fill_mine_popup` con el botón de cada fila en su propia línea en vez de al lado del texto.
+- `game/scripts/Localization.gd`: `tooltip_tienda`/`tienda_title`/`tienda_section_*`, `tooltip_recompensas`/`recompensas_title`/`recompensas_section_wheel`.
+
+**Cómo verificar:**
+1. La barra de abajo tiene 5 íconos (antes 8); la fila de arriba (NO ADS/cofre/▲/▼/Recompensas) tiene 5 (antes 6).
+2. Tocar el ícono de la bolsa abre "Shop" con las secciones Evento (si hay uno corriendo)/PREMIUM/Skins/Mascota, una debajo de la otra.
+3. Tocar el ícono del trofeo abre "Rewards" con Misiones diarias, Logros, y Rueda de bonus.
+4. En "Elegir mina" y en las misiones diarias de Recompensas, el texto largo se lee en líneas normales (no una palabra por línea) y el botón de acción queda prolijo debajo, pegado a la derecha.
+5. Verificado con Godot + Xvfb (4 capturas: pantalla principal con las 2 barras ya simplificadas, popup de Tienda, popup de Recompensas, y "Elegir mina"), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto se cierra el plan de simplificación de botones que había quedado pendiente. Si el usuario quiere, se puede revisar de nuevo la comparación con el juego de referencia para un repaso más fino, pero los puntos grandes (insignias de Nivel, HUD de producción, cuadrillas de Mineros, jerarquía de la barra inferior, barra de íconos simplificada) ya están cubiertos.
+
+---
+
 ## [2026-12-13] Fase 13 (parte 110) — Tocar al Minero en vez de "Trabajar", brillo que invita a colocar el potenciador, aviso al llegar al Nivel que lo desbloquea, sombra del Almacenero pegada al piso, y fondo de pantalla completa
 
 **Qué se hizo:**

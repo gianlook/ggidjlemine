@@ -311,6 +311,17 @@ const STRINGS := {
 	# unlocked/role_potenciador_unlocked), a pedido del usuario.
 	"floor_potenciador_unlocked_msg": {"es": "¡Piso %d llegó a Nivel %d! Ya podés colocarle un potenciador para que trabaje solo.", "en": "Floor %d reached Level %d! You can now place a booster so it works on its own."},
 	"role_potenciador_unlocked_msg": {"es": "¡%s llegó a Nivel %d! Ya podés colocarle un potenciador para que trabaje solo.", "en": "%s reached Level %d! You can now place a booster so it works on its own."},
+
+	# Fase 14 (parte 111) — plan de simplificación de botones: Tienda
+	# (Evento+PREMIUM+Skins+Mascota) y Recompensas (Logros+Misiones+Rueda).
+	"tooltip_tienda": {"es": "Tienda", "en": "Shop"},
+	"tienda_title": {"es": "Tienda", "en": "Shop"},
+	"tienda_section_event": {"es": "Evento", "en": "Event"},
+	"tienda_section_skins": {"es": "Skins", "en": "Skins"},
+	"tienda_section_pets": {"es": "Mascota", "en": "Pet"},
+	"tooltip_recompensas": {"es": "Recompensas", "en": "Rewards"},
+	"recompensas_title": {"es": "Recompensas", "en": "Rewards"},
+	"recompensas_section_wheel": {"es": "Rueda de bonus", "en": "Bonus wheel"},
 }
 
 
