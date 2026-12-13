@@ -120,7 +120,11 @@ const STRINGS := {
 	"achievements_unlocked_header": {"es": "Conseguidos", "en": "Unlocked"},
 	"achievements_locked_header": {"es": "Por conseguir", "en": "To unlock"},
 	"achievement_unlocked_label": {"es": "¡Conseguido!", "en": "Unlocked!"},
-	"achievement_unlock_notification": {"es": "🏆 Logro: %s (+%s)", "en": "🏆 Achievement: %s (+%s)"},
+	# Fase 12 (parte 109): el emoji 🏆 se veía como un cuadradito roto (la
+	# fuente por defecto de Godot no tiene glifos de emoji a color) — se saca
+	# el emoji y se deja el texto solo, igual que ya se hace en el resto de
+	# los textos del juego (que usan íconos de verdad, no emojis, para esto).
+	"achievement_unlock_notification": {"es": "Logro: %s (+%s)", "en": "Achievement: %s (+%s)"},
 
 	"mission_manual_taps_name": {"es": "Manos a la obra", "en": "Hands on deck"},
 	"mission_manual_taps_desc": {"es": "Trabajá a mano (Minero/Ascensorista/Recolector) 15 veces", "en": "Work by hand (Miner/Elevator Operator/Collector) 15 times"},
@@ -255,7 +259,10 @@ const STRINGS := {
 	"prestige_confirm_btn": {"es": "Prestigiar ahora (+%d Cristales)", "en": "Prestige now (+%d Crystals)"},
 
 	"continent_map_title": {"es": "Mapa de Continentes", "en": "Continent Map"},
-	"continent_map_back_btn": {"es": "🗺 Mapa", "en": "🗺 Map"},
+	# Fase 12 (parte 109): mismo bug de emoji roto (🗺) que achievement_unlock_
+	# notification — ahora el ícono de verdad (ICON_GLOBE) va en btn.icon, ver
+	# _build_continent_map_layer.
+	"continent_map_back_btn": {"es": "Mapa", "en": "Map"},
 	"continent_map_hint": {"es": "Tocá una isla para entrar", "en": "Tap an island to enter"},
 	"continent_map_progress_overview": {"es": "%d/%d minas desbloqueadas", "en": "%d/%d mines unlocked"},
 	"continent_map_progress_detail": {"es": "%d/%d minas", "en": "%d/%d mines"},
@@ -275,7 +282,8 @@ const STRINGS := {
 	# resumen de TODO el juego siempre accesible (Ajustes → Guía), para el
 	# jugador que no se acuerda para qué sirve tal o cual ícono.
 	"guide_title": {"es": "Guía — Cómo jugar", "en": "Guide — How to play"},
-	"settings_guide_btn": {"es": "📖 Guía — Cómo jugar", "en": "📖 Guide — How to play"},
+	# Fase 12 (parte 109): mismo bug de emoji roto (📖) — sacado.
+	"settings_guide_btn": {"es": "Guía — Cómo jugar", "en": "Guide — How to play"},
 	"guide_intro": {"es": "Un repaso rápido de cada parte del juego. Podés volver acá cuando quieras desde Ajustes.", "en": "A quick rundown of every part of the game. You can come back here anytime from Settings."},
 	"guide_section_floors_title": {"es": "Pisos y Minero", "en": "Floors and Miner"},
 	"guide_section_floors_desc": {"es": "Cada piso tiene un Minero. Tocá \"Trabajar\" (o al personaje) para picar a mano y ganar Dinero. Con ese Dinero subís el Nivel del piso — cuanto más alto, más produce.", "en": "Each floor has a Miner. Tap \"Work\" (or the character) to mine by hand and earn Money. Use that Money to level up the floor — the higher the level, the more it produces."},

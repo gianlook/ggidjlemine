@@ -2320,7 +2320,10 @@ func _refresh_labels() -> void:
 	# _process()), sin que Main.gd tenga que manejar ningún timer propio acá.
 	if GameManager.manual_combo_steps > 0:
 		combo_label.visible = true
-		combo_label.text = "🔥 Combo x%d — producción +%d%%" % [
+		# Fase 12 (parte 109): el emoji 🔥 se veía como un cuadradito roto acá
+		# (fuente sin glifos de emoji a color) — sacado, igual que el resto de
+		# los casos encontrados en la misma revisión (ver BITACORA).
+		combo_label.text = "Combo x%d — producción +%d%%" % [
 			GameManager.manual_combo_steps,
 			int(round((GameManager.manual_combo_multiplier() - 1.0) * 100.0)),
 		]
@@ -4946,10 +4949,22 @@ func _fill_pets_popup(container: VBoxContainer) -> void:
 	intro.text = Localization.t("pets_intro")
 	container.add_child(intro)
 
+	# Fase 12 (parte 109): el emoji 💎 se veía como un cuadradito roto (fuente
+	# sin glifos de emoji a color) — reemplazado por el ícono de Cristal de
+	# verdad, mismo patrón que ya usa el popup de Prestigio (ver hero_icon en
+	# _fill_prestige_popup) en vez de un emoji suelto en el texto.
+	var crystals_row := HBoxContainer.new()
+	crystals_row.add_theme_constant_override("separation", 6)
+	var crystals_icon := TextureRect.new()
+	crystals_icon.texture = ICON_CRYSTAL
+	crystals_icon.custom_minimum_size = Vector2(22, 22)
+	crystals_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	crystals_row.add_child(crystals_icon)
 	var crystals_lbl := Label.new()
-	crystals_lbl.text = "💎 %s" % GameManager.format_number(GameManager.crystals)
+	crystals_lbl.text = GameManager.format_number(GameManager.crystals)
 	crystals_lbl.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
-	container.add_child(crystals_lbl)
+	crystals_row.add_child(crystals_lbl)
+	container.add_child(crystals_row)
 
 	container.add_child(HSeparator.new())
 	container.add_child(_build_pet_card(""))
@@ -5692,6 +5707,15 @@ func _fill_achievements_popup(container: VBoxContainer) -> void:
 		# una palabra por línea — mismo bug y mismo fix que en
 		# _fill_mine_popup (etapa 5 del plan de mejoras visuales, BITACORA).
 		btn.clip_text = true
+		# Fase 12 (parte 109) — bug encontrado en una revisión visual: igual
+		# que en _fill_mine_popup, clip_text=true SIN un ancho mínimo propio
+		# hacía que Godot no le reservara nada de espacio al texto — el botón
+		# quedaba con el ícono solo (reclamable) o totalmente vacío
+		# ("Reclamado"/"Falta" nunca se leían). También se estiraba a la altura
+		# completa del texto de 3 líneas de al lado, quedando como una
+		# pastillita vertical rarísima — ahora se centra en vez de estirarse.
+		btn.custom_minimum_size = Vector2(108, 0)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if claimed:
 			btn.text = Localization.t("mission_claimed_btn")
 			btn.disabled = true
@@ -5995,6 +6019,10 @@ func _build_continent_map_layer() -> void:
 	# solo visible ahí, ver _enter_continent_detail/_back_to_continent_overview.
 	continent_map_back_btn = Button.new()
 	continent_map_back_btn.text = Localization.t("continent_map_back_btn")
+	# Fase 12 (parte 109): el emoji 🗺 que tenía el texto se veía como un
+	# cuadradito roto — reemplazado por el ícono de verdad (ya existía,
+	# ICON_GLOBE, el mismo que usa continents_button en la barra de abajo).
+	continent_map_back_btn.icon = ICON_GLOBE
 	continent_map_back_btn.tooltip_text = Localization.t("tooltip_map_back")
 	continent_map_back_btn.visible = false
 	continent_map_back_btn.pressed.connect(_back_to_continent_overview)
@@ -6833,6 +6861,15 @@ func _fill_mine_popup(container: VBoxContainer) -> void:
 		# Mismo fix que ya se usa en otros botones al lado de texto largo
 		# (ver level_btn/claim_btn/work_btn en _build_floor_row).
 		btn.clip_text = true
+		# Fase 12 (parte 109) — bug encontrado en una revisión visual: con
+		# clip_text=true PERO sin ancho mínimo propio, Godot no le reserva NADA
+		# de espacio al texto (se la pasa entera a `lbl`), así que el botón
+		# quedaba con su ícono solo (o completamente vacío si no tiene ícono,
+		# como "Activa") — "Bloqueada"/"Entrar"/"Activa" nunca se veían. Un
+		# mínimo fijo (le sobra para las 3 variantes, en los 2 idiomas) le deja
+		# lugar real al texto sin volver a comerse el ancho de `lbl`.
+		btn.custom_minimum_size = Vector2(108, 0)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var idx := i
 
 		var speed_note := Localization.t("mine_speed_note") % float(mine.get("speed", 1.0))

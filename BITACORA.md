@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-13] Fase 12 (parte 109) — Revisión visual general: emojis rotos y botones con texto invisible
+
+**Qué se hizo:**
+El usuario pidió validar qué mejoras visuales quedaban pendientes, armar un plan y ejecutarlo. En vez de rediseñar algo nuevo, se hizo una revisión a fondo del juego ya shippeado (10 capturas: pantalla principal con pisos automatizados de varios Mineros, Prestigio, Elegir mina, Mapa de Continentes, Logros y misiones, Skins, Mascota, PREMIUM, Evento, Ajustes) con un estado de partida avanzado (pisos automatizados, Nivel alto, potenciadores instalados) para forzar los casos menos probados. Aparecieron 2 bugs visuales reales, no cosméticos menores:
+1. **Emojis rotos**: 🏆 (logro desbloqueado), 🗺 (volver al mapa), 📖 (Guía, agregada recién en la parte 108), 🔥 (combo de toques) y 💎 (Cristales en Mascota) se veían como un cuadradito con el código Unicode adentro — la fuente por defecto de Godot no tiene glifos de emoji a color. Se sacaron los emojis de los textos (o se reemplazaron por el ícono de verdad ya existente, como ICON_GLOBE para "Mapa" e ICON_CRYSTAL para el renglón de Cristales de Mascota).
+2. **Texto de botón invisible**: en "Elegir mina" (Activa/Bloqueada/Entrar) y en las misiones diarias de Logros (Reclamar/Reclamado/Falta), los botones usaban `clip_text = true` SIN un ancho mínimo propio — Godot no les reservaba nada de espacio al texto, dejando el botón vacío o con el ícono solo. Además, en misiones, el botón se estiraba a la altura completa del texto de 3 líneas de al lado (una pastillita vertical rarísima). Se les dio un ancho mínimo fijo (108px) y se centraron verticalmente en vez de estirarse.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: `custom_minimum_size`/`size_flags_vertical` en los botones de `_fill_mine_popup`/`_fill_achievements_popup`; `combo_label.text` y el renglón de Cristales de `_fill_pets_popup` sin emoji (este último con ícono real); `continent_map_back_btn.icon = ICON_GLOBE`.
+- `game/scripts/Localization.gd`: `achievement_unlock_notification`, `continent_map_back_btn` y `settings_guide_btn` sin el emoji roto.
+
+**Cómo verificar:**
+1. "Elegir mina": la mina activa dice "Activa", las bloqueadas dicen "Bloqueada" + candado, ninguno vacío ni estirado.
+2. Logros → misión ya completada: el botón dice "Reclamar" con el ícono del regalo, completo y centrado (no una franja vertical vacía).
+3. Al desbloquear un logro, el aviso flotante arriba dice "Logro: ..." sin ningún cuadradito roto antes del texto. Mismo chequeo en Mapa de Continentes → "Mapa" (con ícono de globo) y en Ajustes → "Guía — Cómo jugar".
+4. Verificado con Godot + Xvfb (6 capturas: Elegir mina, Logros/misiones, Mascota, Ajustes, detalle de un Continente, y el aviso de logro desbloqueado), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Quedan 2 emojis más (🎒) pero solo en COMENTARIOS del código, no en texto que vea el jugador — no hacía falta tocarlos. Los pisos automatizados (Nivel ≥ con potenciador puesto) siguen sin mostrar su producción en la fila (se decidió así a propósito en una fase anterior, para no sobrecargar la pantalla); queda anotado como posible mejora futura si se pide explícitamente, no se tocó en esta ronda.
+
+---
+
 ## [2026-12-12] Fase 11 (parte 108) — Plan de mejoras de jugabilidad/explicación: descubrimiento de secciones + Guía completa
 
 **Qué se hizo:**
