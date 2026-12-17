@@ -322,6 +322,16 @@ const STRINGS := {
 	"tooltip_recompensas": {"es": "Recompensas", "en": "Rewards"},
 	"recompensas_title": {"es": "Recompensas", "en": "Rewards"},
 	"recompensas_section_wheel": {"es": "Rueda de bonus", "en": "Bonus wheel"},
+
+	# Fase 15 (parte 112) — minijuego nuevo "Carrera de Pico".
+	"recompensas_section_tap_rush": {"es": "Carrera de Pico", "en": "Pickaxe Rush"},
+	"tap_rush_title": {"es": "Carrera de Pico", "en": "Pickaxe Rush"},
+	"tap_rush_open_btn": {"es": "Jugar", "en": "Play"},
+	"tap_rush_intro": {"es": "Picá lo que cae antes de que llegue al piso — tenés %d segundos. Cada uno vale %s Cristales (los de Cristal valen el triple).", "en": "Tap what falls before it hits the ground — you have %d seconds. Each one is worth %s Crystals (crystal ones are worth triple)."},
+	"tap_rush_start_btn": {"es": "Empezar", "en": "Start"},
+	"tap_rush_again_btn": {"es": "Jugar de nuevo", "en": "Play again"},
+	"tap_rush_score": {"es": "Puntos: %d", "en": "Score: %d"},
+	"tap_rush_result": {"es": "¡Agarraste %d! Ganaste %s Cristales.", "en": "You caught %d! You won %s Crystals."},
 }
 
 

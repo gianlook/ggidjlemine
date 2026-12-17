@@ -55,6 +55,7 @@ const BIOME_FAMILY_BY_MINE_ID := {
 # sprite (no un nodo hermano aparte) para que siga el Tween de posición de su
 # padre automáticamente, sin tener que animarla por separado.
 const TEX_GROUND_SHADOW := preload("res://assets/characters/ground_shadow.svg")
+const TEX_LAMP_GLOW := preload("res://assets/characters/lamp_glow.svg")
 # Saco de mineral al hombro del Minero — a pedido del usuario, para que se
 # note cuándo ya recolectó material y lo está llevando de vuelta (no solo
 # picando). Se agrega como hijo del propio sprite del Minero (ver
@@ -323,6 +324,21 @@ const ROLE_PANEL_BG := {
 const MEMORY_GAME_SYMBOLS := [ICON_POT_DESCUENTO, ICON_POT_VELOCIDAD, ICON_POT_EFECTO, ICON_CRYSTAL, ICON_CRATE, ICON_PICKAXE]
 const MEMORY_GAME_MAX_MISTAKES := 8
 const MEMORY_GAME_REWARD_CRYSTALS := 5.0
+
+# Fase 15 (parte 112) — "Carrera de Pico": picar lo que cae antes de que
+# llegue al piso, 12 segundos, Cristales según cuántos se agarran (los
+# raros, de Cristal, valen el triple). Sin enfriamiento — a diferencia del
+# cofre diario/la Rueda, esto es puro reflejo del jugador, jugable las veces
+# que quiera (mismo criterio que ya se usa con el minijuego de memoria, que
+# tampoco tiene límite de intentos).
+const TAP_RUSH_ROUND_SECONDS := 12.0
+const TAP_RUSH_CHUNK_FALL_SECONDS := 1.6
+const TAP_RUSH_SPAWN_MIN := 0.5
+const TAP_RUSH_SPAWN_MAX := 0.9
+const TAP_RUSH_REWARD_PER_HIT := 0.5
+const TAP_RUSH_RARE_CHANCE := 0.15
+const TAP_RUSH_RARE_POINTS := 3
+const TAP_RUSH_PLAY_AREA_SIZE := Vector2(280.0, 260.0)
 
 # ---------- Animación (Fase 2.5) ----------
 # Esto se achicó una vez (de un valor más grande a 160) para que entraran
@@ -649,6 +665,24 @@ var _memory_game_cards: Array = []      # símbolo (int, repetido en pares) por 
 var _memory_game_revealed: Array = []   # bool por carta — ya emparejada, queda visible
 var _memory_game_flipped: Array = []    # índices dados vuelta ahora mismo (máx. 2)
 var _memory_game_mistakes: int = 0
+
+# Fase 15 (parte 112) — a pedido del usuario: "minijuegos dentro de la misma
+# aplicación para que la gente pueda conseguir cosas". A diferencia del
+# minijuego de memoria (que es un "portón" para desbloquear el siguiente
+# Continente, una sola vez cada vez que corresponde), este es una actividad
+# aparte, de reflejos, jugable las veces que quiera — picar Carbón/Cristales
+# que caen, para ganar Cristales según el puntaje. Vive acá, no en
+# GameManager — es una partida de una sesión, no progreso del juego.
+var _tap_rush_active: bool = false
+var _tap_rush_score: int = 0
+var _tap_rush_last_reward: float = -1.0   # -1 = todavía no hay resultado que mostrar
+var _tap_rush_play_area: Control = null
+var _tap_rush_timer_lbl: Label = null
+var _tap_rush_score_lbl: Label = null
+# Token que se incrementa en cada ronda nueva — si el popup se cierra a
+# mitad de una ronda, el bucle async de abajo lo nota (el token que tenía
+# guardado ya no coincide) y corta solo, sin tocar nodos ya liberados.
+var _tap_rush_round_token: int = 0
 
 # Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
 # destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
@@ -3284,6 +3318,12 @@ func _build_floor_row(i: int) -> Control:
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(vignette)
 
+	# Fase 15 (parte 112) — a pedido del usuario: la mina se veía poco
+	# realista, "plana". Motitas de polvo ambiente flotando despacio (encima
+	# de la viñeta, por debajo de los Mineros) suman profundidad/vida sin
+	# tocar ninguno de los 26 fondos de piso.
+	_add_floor_dust_motes(row)
+
 	# Cuántos Mineros picando a la vez le tocan a este piso, según su Nivel
 	# (ver GameManager.floor_miner_count) — solo aplica a pisos automatizados:
 	# los que se trabajan a mano solo tienen la mitad izquierda del piso libre
@@ -3336,6 +3376,30 @@ func _build_floor_row(i: int) -> Control:
 		slot_sprite.modulate = MINER_SLOT_TINTS[slot % MINER_SLOT_TINTS.size()]
 		row.add_child(slot_sprite)
 		_add_ground_shadow(slot_sprite, 0.75)
+		# Fase 15 (parte 112) — a pedido del usuario: la mina se veía poco
+		# realista/viva. Un halo cálido de la lámpara del casco, latiendo
+		# despacio (cada Minero con su propia duración, para que no pulsen
+		# todos en espejo — mismo criterio que floor_auto_fx/_update_miner_bob)
+		# suma una fuente de luz de verdad en vez de un sprite estático.
+		var lamp_glow := TextureRect.new()
+		lamp_glow.texture = TEX_LAMP_GLOW
+		lamp_glow.custom_minimum_size = Vector2(26, 26)
+		lamp_glow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lamp_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lamp_glow.position = Vector2(MINER_SPRITE_SIZE.x * 0.5 - 13.0, 2.0)
+		lamp_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lamp_glow.modulate.a = 0.5
+		slot_sprite.add_child(lamp_glow)
+		# `set_loops(500)`, no infinito — mismo motivo que el resto de los
+		# tweens de pisos (floors_container se reconstruye hasta 1 vez por
+		# segundo; un loop infinito sobre un nodo liberado así de seguido tira
+		# "Infinite loop detected").
+		var glow_tw := create_tween()
+		glow_tw.set_loops(500)
+		glow_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var glow_dur: float = randf_range(0.9, 1.4)
+		glow_tw.tween_property(lamp_glow, "modulate:a", randf_range(0.75, 0.95), glow_dur)
+		glow_tw.tween_property(lamp_glow, "modulate:a", randf_range(0.35, 0.5), glow_dur)
 		if is_automated:
 			# Saco al hombro, oculto por defecto — _update_miner_bob lo muestra
 			# solo mientras el Minero está "flip_h" (volviendo con material /
@@ -3799,6 +3863,36 @@ func _play_manual_collector_hop() -> void:
 		if is_instance_valid(collector_sprite):
 			collector_sprite.flip_h = false
 	)
+
+
+# Fase 15 (parte 112) — unas pocas motitas de polvo por piso, flotando
+# despacio y apagándose/prendiéndose (nunca estáticas) — a pedido del
+# usuario, plan de inmersión de la mina. `set_loops(500)`, no infinito, mismo
+# motivo que el resto de los tweens de pisos (ver floor_auto_fx más arriba).
+const FLOOR_DUST_MOTE_COUNT := 3
+
+func _add_floor_dust_motes(row: Control) -> void:
+	for i in range(FLOOR_DUST_MOTE_COUNT):
+		var mote := ColorRect.new()
+		var sz: float = randf_range(2.0, 4.0)
+		mote.size = Vector2(sz, sz)
+		mote.color = Color(0.95, 0.9, 0.75, 0.0)
+		mote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var base_y: float = randf_range(20.0, ROW_HEIGHT - 30.0)
+		mote.position = Vector2(randf_range(30.0, 380.0), base_y)
+		row.add_child(mote)
+
+		var dur: float = randf_range(2.5, 4.5)
+		var tw := create_tween()
+		tw.set_loops(500)
+		tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(mote, "modulate:a", randf_range(0.16, 0.3), dur)
+		tw.parallel().tween_property(mote, "position:y", base_y - randf_range(14.0, 24.0), dur * 2.0)
+		tw.tween_property(mote, "modulate:a", 0.0, dur)
+		tw.tween_callback(func():
+			if is_instance_valid(mote):
+				mote.position.y = base_y
+		)
 
 
 # Construye el TextureRect de la sombra en sí (sin agregarlo a nadie ni
@@ -5444,6 +5538,27 @@ func _fill_recompensas_popup(container: VBoxContainer) -> void:
 	container.add_child(wheel_title)
 	_fill_wheel_popup(container)
 
+	container.add_child(HSeparator.new())
+
+	# Fase 15 (parte 112) — "Carrera de Pico" tiene su propio popup (necesita
+	# toda la pantalla para la ronda en vivo, no una sección más entre otras)
+	# — acá solo va la entrada, igual que el minijuego de memoria vive aparte
+	# del Mapa de Continentes que lo abre.
+	var tap_rush_title := Label.new()
+	tap_rush_title.text = Localization.t("recompensas_section_tap_rush")
+	tap_rush_title.add_theme_font_size_override("font_size", 16)
+	tap_rush_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(tap_rush_title)
+	var tap_rush_desc := Label.new()
+	tap_rush_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	tap_rush_desc.text = Localization.t("tap_rush_intro") % [int(TAP_RUSH_ROUND_SECONDS), GameManager.format_number(TAP_RUSH_REWARD_PER_HIT)]
+	container.add_child(tap_rush_desc)
+	var tap_rush_open_btn := Button.new()
+	tap_rush_open_btn.text = Localization.t("tap_rush_open_btn")
+	tap_rush_open_btn.icon = ICON_PICKAXE
+	tap_rush_open_btn.pressed.connect(func(): _open_tap_rush_popup())
+	container.add_child(tap_rush_open_btn)
+
 
 # ============================================================
 # Rueda de bonus — distinta de la bonificación por anuncio ("¡Veta
@@ -6886,6 +7001,158 @@ func _resolve_memory_flip() -> void:
 			_spawn_confetti(popup_panel.global_position + popup_panel.size / 2.0)
 	elif _memory_game_mistakes >= MEMORY_GAME_MAX_MISTAKES:
 		_memory_game_lost = true
+
+
+# ============================================================
+# Fase 15 (parte 112) — "Carrera de Pico": minijuego de reflejos aparte del
+# de memoria (ver más arriba). Picar lo que cae antes de que llegue al
+# fondo de la ronda de 12 segundos, para ganar Cristales según el puntaje.
+# Se abre desde adentro de Recompensas (ver _fill_recompensas_popup).
+# ============================================================
+
+func _open_tap_rush_popup() -> void:
+	_tap_rush_last_reward = -1.0
+	_open_popup(Localization.t("tap_rush_title"), func(container):
+		_fill_tap_rush_popup(container)
+	, Color(0.35, 0.55, 0.85))
+
+
+func _fill_tap_rush_popup(container: VBoxContainer) -> void:
+	if _tap_rush_active:
+		_build_tap_rush_play_ui(container)
+		return
+
+	if _tap_rush_last_reward >= 0.0:
+		var result_lbl := Label.new()
+		result_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		result_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		result_lbl.add_theme_font_size_override("font_size", 18)
+		result_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+		result_lbl.text = Localization.t("tap_rush_result") % [_tap_rush_score, GameManager.format_number(_tap_rush_last_reward)]
+		container.add_child(result_lbl)
+		container.add_child(HSeparator.new())
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = Localization.t("tap_rush_intro") % [int(TAP_RUSH_ROUND_SECONDS), GameManager.format_number(TAP_RUSH_REWARD_PER_HIT)]
+	container.add_child(intro)
+
+	var start_btn := Button.new()
+	start_btn.text = Localization.t("tap_rush_again_btn") if _tap_rush_last_reward >= 0.0 else Localization.t("tap_rush_start_btn")
+	start_btn.icon = ICON_PICKAXE
+	start_btn.pressed.connect(func():
+		_tap_rush_active = true
+		_refresh_open_popup()
+		_run_tap_rush_round()
+	)
+	container.add_child(start_btn)
+
+
+func _build_tap_rush_play_ui(container: VBoxContainer) -> void:
+	var hud := HBoxContainer.new()
+	hud.add_theme_constant_override("separation", 14)
+	hud.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	_tap_rush_score_lbl = Label.new()
+	_tap_rush_score_lbl.text = Localization.t("tap_rush_score") % _tap_rush_score
+	_tap_rush_score_lbl.add_theme_font_size_override("font_size", 16)
+	hud.add_child(_tap_rush_score_lbl)
+
+	_tap_rush_timer_lbl = Label.new()
+	_tap_rush_timer_lbl.text = "%ds" % int(ceil(TAP_RUSH_ROUND_SECONDS))
+	_tap_rush_timer_lbl.add_theme_font_size_override("font_size", 16)
+	_tap_rush_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	hud.add_child(_tap_rush_timer_lbl)
+	container.add_child(hud)
+
+	var play_sb := StyleBoxFlat.new()
+	play_sb.bg_color = Color(0.067, 0.055, 0.047)
+	play_sb.corner_radius_top_left = 10
+	play_sb.corner_radius_top_right = 10
+	play_sb.corner_radius_bottom_left = 10
+	play_sb.corner_radius_bottom_right = 10
+	var play_wrap := PanelContainer.new()
+	play_wrap.add_theme_stylebox_override("panel", play_sb)
+	container.add_child(play_wrap)
+
+	_tap_rush_play_area = Control.new()
+	_tap_rush_play_area.custom_minimum_size = TAP_RUSH_PLAY_AREA_SIZE
+	_tap_rush_play_area.clip_contents = true
+	play_wrap.add_child(_tap_rush_play_area)
+
+
+# Un solo bucle (ticks de 0.1s) maneja la cuenta regresiva Y los turnos de
+# aparición — más simple y más fácil de cortar de forma segura que 2
+# corutinas aparte compitiendo por los mismos nodos. `token` se compara en
+# cada vuelta: si alguien arrancó una ronda nueva (o el popup se cerró, ver
+# abajo) esta vuelta vieja corta sola en vez de seguir tocando nodos ajenos.
+func _run_tap_rush_round() -> void:
+	_tap_rush_round_token += 1
+	var token := _tap_rush_round_token
+	_tap_rush_score = 0
+	var time_left: float = TAP_RUSH_ROUND_SECONDS
+	var next_spawn: float = 0.0
+	while time_left > 0.0:
+		await get_tree().create_timer(0.1).timeout
+		if token != _tap_rush_round_token or not is_instance_valid(_tap_rush_play_area):
+			return
+		time_left -= 0.1
+		next_spawn -= 0.1
+		if is_instance_valid(_tap_rush_timer_lbl):
+			_tap_rush_timer_lbl.text = "%ds" % int(ceil(max(time_left, 0.0)))
+		if next_spawn <= 0.0:
+			next_spawn = randf_range(TAP_RUSH_SPAWN_MIN, TAP_RUSH_SPAWN_MAX)
+			_spawn_tap_rush_chunk(token)
+	if token != _tap_rush_round_token:
+		return
+	_tap_rush_active = false
+	var reward: float = float(_tap_rush_score) * TAP_RUSH_REWARD_PER_HIT
+	if reward > 0.0:
+		GameManager.grant_crystals(reward)
+	_tap_rush_last_reward = reward
+	if is_instance_valid(_tap_rush_play_area):
+		_refresh_open_popup()
+
+
+func _spawn_tap_rush_chunk(token: int) -> void:
+	if not is_instance_valid(_tap_rush_play_area):
+		return
+	var is_rare: bool = randf() < TAP_RUSH_RARE_CHANCE
+
+	var chunk := Button.new()
+	chunk.flat = true
+	var empty_sb := StyleBoxEmpty.new()
+	chunk.add_theme_stylebox_override("normal", empty_sb)
+	chunk.add_theme_stylebox_override("hover", empty_sb)
+	chunk.add_theme_stylebox_override("pressed", empty_sb)
+	chunk.add_theme_stylebox_override("focus", empty_sb)
+	chunk.icon = ICON_CRYSTAL if is_rare else TEX_ORE_SACK
+	chunk.expand_icon = true
+	chunk.add_theme_constant_override("icon_max_width", 30)
+	chunk.custom_minimum_size = Vector2(36, 36)
+	var max_x: float = TAP_RUSH_PLAY_AREA_SIZE.x - chunk.custom_minimum_size.x
+	chunk.position = Vector2(randf_range(0.0, max(max_x, 0.0)), -40.0)
+	_tap_rush_play_area.add_child(chunk)
+
+	var points: int = TAP_RUSH_RARE_POINTS if is_rare else 1
+	chunk.pressed.connect(func():
+		if token != _tap_rush_round_token or not is_instance_valid(chunk):
+			return
+		_tap_rush_score += points
+		if is_instance_valid(_tap_rush_score_lbl):
+			_tap_rush_score_lbl.text = Localization.t("tap_rush_score") % _tap_rush_score
+		SoundManager.play_sfx("tap")
+		_spawn_coal_chips(chunk.global_position + chunk.size / 2.0)
+		chunk.queue_free()
+	)
+
+	var target_y: float = TAP_RUSH_PLAY_AREA_SIZE.y + 10.0
+	var tw := create_tween()
+	tw.tween_property(chunk, "position:y", target_y, TAP_RUSH_CHUNK_FALL_SECONDS)
+	tw.tween_callback(func():
+		if is_instance_valid(chunk):
+			chunk.queue_free()
+	)
 
 
 # Lista las 5 minas del juego. La activa se marca, las bloqueadas explican

@@ -15,6 +15,59 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-17] Fase 15 (parte 112) — Plan de jugabilidad/retención + inmersión de la mina (evaluando Idle Miner Tycoon), primeras 3 piezas ejecutadas
+
+**Qué se hizo:**
+El usuario pidió evaluar Idle Miner Tycoon (el juego de referencia) y armar 2 planes: (1) más de 10 mecánicas para retener/entretener al jugador (ej. minijuegos para conseguir cosas) y (2) mejorar la calidad gráfica/inmersión de la mina, que "no se ve muy realista". Se investigó el juego de referencia (managers/Super Managers, Chrono Mine con tabla de posiciones y su propio reset, Research Points como moneda de un arbolito de mejoras permanentes, minas de evento, colección de minerales/cuevas escondidas, VIP) y se armaron los 2 planes completos de 10+ ítems cada uno (ver abajo). De ese plan, se ejecutaron 3 piezas concretas esta vez; el resto queda como hoja de ruta priorizada.
+
+**Ejecutado ahora:**
+1. **Minijuego nuevo "Carrera de Pico"** (plan de jugabilidad, ítem 1): picar lo que cae (Carbón/sacos, y ocasionalmente un Cristal que vale el triple) antes de que llegue al piso, en una ronda de 12 segundos — gana Cristales según el puntaje (0.5 por agarrada). Sin enfriamiento, jugable las veces que quiera (mismo criterio que el minijuego de memoria, que tampoco lo tiene). Se abre desde adentro del popup de Recompensas, como una sección más.
+2. **Motitas de polvo ambiente** (plan de inmersión, ítem 1): 3 por piso, flotando despacio y apagándose/prendiéndose sin parar — profundidad/vida sin tocar ninguno de los 26 fondos de piso.
+3. **Brillo de la lámpara del casco** (plan de inmersión, ítem 2): un halo cálido latiendo despacio en cada Minero (cada uno con su propio ritmo, igual criterio que el parpadeo de `floor_auto_fx`), para que se sienta una fuente de luz de verdad.
+
+**Plan de jugabilidad/retención (10+ ítems, pendientes salvo el 1):**
+1. ✅ Carrera de Pico (ejecutado arriba).
+2. Expedición: mandar a un Minero "explorador" por horas, con recompensa al volver (inspirado en las Expeditions de Idle Miner Tycoon).
+3. Mina cronometrada tipo "Chrono Mine": una mina especial de alta velocidad, con mejor puntaje PERSONAL (sin backend/tabla online).
+4. Racha de login diario (día 1 a 7+, premio creciente, se reinicia si falta un día) — distinto de las Misiones diarias actuales.
+5. "Puntos de Investigación": segunda moneda pasiva gastada en un arbolito chico (5-10 nodos) de mejoras permanentes, separado de los Potenciadores.
+6. Álbum de minerales coleccionables con rareza, por mina/piso, con bonus al completar un set.
+7. Un 3er minijuego de azar (ej. "3 cofres, 1 con el premio grande" o una grilla de excavación a ciegas).
+8. Eventos más frecuentes y variados (hoy solo cambian la skin visual — se puede sumar un desafío/recompensa propia por evento).
+9. Nivel/XP de cuenta del jugador (separado del Nivel de piso) que desbloquea perks cosméticos.
+10. Notificaciones push (cofre listo, evento por terminar) — depende del permiso de la plataforma; no aplica a la versión Web, sí a un export nativo futuro.
+11. Expandir "¡Veta encontrada!" con un mini-desafío de toques rápidos en vez de solo un botón de reclamar.
+12. Más Logros de largo plazo (hoy 15 — duplicar con metas de Prestigio/longevidad).
+
+**Plan de inmersión de la mina (10 ítems, pendientes salvo el 1 y el 2):**
+1. ✅ Motitas de polvo (ejecutado arriba).
+2. ✅ Brillo de lámpara (ejecutado arriba).
+3. Paralaje: el fondo de roca más al fondo se mueve más lento que el primer plano al hacer scroll, sensación 2.5D.
+4. Vigas/estructura de madera con más detalle y variación entre pisos.
+5. Destellos ocasionales en las vetas de mineral de las grietas (`TEX_FLOOR_CRACKS`).
+6. Goteo de agua/estalactitas animadas en los pisos más profundos.
+7. Humo/chispas más detallados en el carrito de mineral de pisos de Nivel alto.
+8. Textura de cable trenzado + chispas al pasar en el ascensor.
+9. Degradé de luz direccional desde la lámpara del Minero (no solo un halo circular).
+10. Más variación visual por bioma/continente (hoy 1 overlay por familia).
+
+**Archivos afectados:**
+- `game/assets/characters/lamp_glow.svg` — ícono nuevo (halo de lámpara).
+- `game/scripts/Main.gd`: `TAP_RUSH_*` (constantes) + `_tap_rush_*` (estado) + `_open_tap_rush_popup`/`_fill_tap_rush_popup`/`_build_tap_rush_play_ui`/`_run_tap_rush_round`/`_spawn_tap_rush_chunk` nuevos; sección "Carrera de Pico" agregada a `_fill_recompensas_popup`; `_add_floor_dust_motes` nuevo, llamado desde `_build_floor_row`; halo de lámpara agregado al loop de construcción de cada Minero (piso).
+- `game/scripts/Localization.gd`: `recompensas_section_tap_rush`/`tap_rush_*` nuevos.
+
+**Cómo verificar:**
+1. Recompensas → sección "Carrera de Pico" → Jugar: aparecen sacos de Carbón (y, a veces, un Cristal) cayendo; tocarlos antes de que lleguen abajo suma puntos; a los 12 segundos se gana Cristales según lo agarrado.
+2. En la mina, cada piso tiene algunas motitas de luz flotando despacio (sutil, de fondo).
+3. Cada Minero tiene un halo cálido en la lámpara del casco, latiendo despacio (no fijo).
+4. Verificado con Godot + Xvfb (4 capturas: mina con la inmersión nueva, intro de Carrera de Pico, la ronda en vivo con un saco y un Cristal cayendo, y el resultado final con 8 agarradas → 4.0 Cristales), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Los 2 planes completos (11 ítems más de jugabilidad, 8 más de inmersión) quedan como hoja de ruta para las próximas sesiones — son, en su mayoría, features más grandes (nueva moneda + árbol de mejoras, paralaje, expediciones con temporizador propio) que conviene encarar una por una, no todas de un saque. Se priorizaron para esta vuelta las piezas más chicas y de mayor impacto inmediato (un minijuego nuevo de verdad + 2 mejoras de vida/inmersión que no tocan ningún sistema existente).
+
+---
+
 ## [2026-12-13] Fase 14 (parte 111) — Simplificación de la barra de íconos: "Tienda" y "Recompensas"
 
 **Qué se hizo:**
