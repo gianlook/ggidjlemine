@@ -23,6 +23,11 @@ signal achievement_unlocked(achievement_id)
 signal floor_potenciador_unlocked(floor_index)
 signal role_potenciador_unlocked(role_name)
 
+# Fase 16 (parte 118) — Álbum de minerales: se emite cada vez que aparece un
+# mineral nuevo al azar (ver _tick_mineral_find/_grant_random_mineral),
+# repetido o no — Main.gd lo usa para el aviso flotante en el momento.
+signal mineral_found(mineral_id, is_new)
+
 # ---------- Configuración de los pisos de la mina (Minero) ----------
 const NUM_FLOORS := 30
 const FLOOR_PRODUCTION_GROWTH := 4.5      # cada piso produce ~4.5x el anterior
@@ -633,6 +638,7 @@ func _ready() -> void:
 	_init_continents_unlocked()
 	load_game()
 	ad_bonus_next_in = _rng.randf_range(AD_BONUS_MIN_INTERVAL_SECONDS, AD_BONUS_MAX_INTERVAL_SECONDS)
+	mineral_find_next_in = _rng.randf_range(MINERAL_FIND_MIN_INTERVAL_SECONDS, MINERAL_FIND_MAX_INTERVAL_SECONDS)
 
 
 func _init_mines_unlocked() -> void:
@@ -675,6 +681,7 @@ func _process(delta: float) -> void:
 	_tick_ad_boost(delta)
 	_tick_mega_boost(delta)
 	_tick_ad_bonus(delta)
+	_tick_mineral_find(delta)
 	_tick_active_buffs(delta)
 	_decay_manual_combo_if_expired()
 
@@ -793,7 +800,7 @@ func floor_unlock_discount_multiplier() -> float:
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier() * research_production_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier() * research_production_multiplier() * mineral_album_bonus_multiplier()
 
 
 # ---------- Beneficios de PREMIUM ----------
@@ -1936,6 +1943,101 @@ func claim_expedition() -> float:
 	return reward
 
 
+# ---------- Álbum de minerales ----------
+# Fase 16 (parte 118) — plan de jugabilidad/retención, último ítem: una
+# colección de 20 minerales (4 por rareza), que van apareciendo solos de a
+# uno, al azar, cada tanto (mismo criterio de timer que "¡Veta encontrada!",
+# pero un intervalo propio y más seguido, ya que acá el premio es la
+# colección en sí, no Dinero). Un repetido da un puñado de Cristales de
+# consuelo en vez de nada. Completar el álbum entero da un bonus PERMANENTE
+# de producción — otra meta de largo plazo, distinta del árbol de
+# Investigación (ese se compra con Puntos, este se completa con suerte/tiempo).
+const MINERAL_RARITIES := {
+	"comun": {"color": Color(0.65, 0.65, 0.65), "weight": 50.0},
+	"poco_comun": {"color": Color(0.35, 0.75, 0.40), "weight": 28.0},
+	"raro": {"color": Color(0.30, 0.55, 0.95), "weight": 14.0},
+	"epico": {"color": Color(0.68, 0.38, 0.92), "weight": 6.0},
+	"legendario": {"color": Color(1.0, 0.75, 0.2), "weight": 2.0},
+}
+
+const MINERALS := [
+	{"id": "carbon", "name": "mineral_carbon_name", "rarity": "comun"},
+	{"id": "cuarzo", "name": "mineral_cuarzo_name", "rarity": "comun"},
+	{"id": "pirita", "name": "mineral_pirita_name", "rarity": "comun"},
+	{"id": "hierro", "name": "mineral_hierro_name", "rarity": "comun"},
+	{"id": "cobre", "name": "mineral_cobre_name", "rarity": "poco_comun"},
+	{"id": "plata", "name": "mineral_plata_name", "rarity": "poco_comun"},
+	{"id": "malaquita", "name": "mineral_malaquita_name", "rarity": "poco_comun"},
+	{"id": "turquesa", "name": "mineral_turquesa_name", "rarity": "poco_comun"},
+	{"id": "amatista", "name": "mineral_amatista_name", "rarity": "raro"},
+	{"id": "topacio", "name": "mineral_topacio_name", "rarity": "raro"},
+	{"id": "aguamarina", "name": "mineral_aguamarina_name", "rarity": "raro"},
+	{"id": "granate", "name": "mineral_granate_name", "rarity": "raro"},
+	{"id": "zafiro", "name": "mineral_zafiro_name", "rarity": "epico"},
+	{"id": "esmeralda", "name": "mineral_esmeralda_name", "rarity": "epico"},
+	{"id": "rubi", "name": "mineral_rubi_name", "rarity": "epico"},
+	{"id": "oro", "name": "mineral_oro_name", "rarity": "epico"},
+	{"id": "diamante", "name": "mineral_diamante_name", "rarity": "legendario"},
+	{"id": "opalo_fuego", "name": "mineral_opalo_fuego_name", "rarity": "legendario"},
+	{"id": "cristal_estelar", "name": "mineral_cristal_estelar_name", "rarity": "legendario"},
+	{"id": "nucleo_mina", "name": "mineral_nucleo_mina_name", "rarity": "legendario"},
+]
+
+const MINERAL_FIND_MIN_INTERVAL_SECONDS := 50.0
+const MINERAL_FIND_MAX_INTERVAL_SECONDS := 90.0
+const MINERAL_DUPLICATE_CRYSTALS := 1.0
+const MINERAL_ALBUM_COMPLETE_BONUS_PCT := 25.0
+
+var minerals_collected: Array = []
+var mineral_find_next_in: float = 0.0
+
+func _tick_mineral_find(delta: float) -> void:
+	mineral_find_next_in -= delta
+	if mineral_find_next_in <= 0.0:
+		mineral_find_next_in = _rng.randf_range(MINERAL_FIND_MIN_INTERVAL_SECONDS, MINERAL_FIND_MAX_INTERVAL_SECONDS)
+		_grant_random_mineral()
+
+func _roll_random_mineral_id() -> String:
+	var total_weight := 0.0
+	for rarity in MINERAL_RARITIES.keys():
+		total_weight += float(MINERAL_RARITIES[rarity]["weight"])
+	var roll: float = _rng.randf_range(0.0, total_weight)
+	var chosen_rarity := "comun"
+	var acc := 0.0
+	for rarity in MINERAL_RARITIES.keys():
+		acc += float(MINERAL_RARITIES[rarity]["weight"])
+		if roll <= acc:
+			chosen_rarity = rarity
+			break
+	var candidates: Array = []
+	for m in MINERALS:
+		if m["rarity"] == chosen_rarity:
+			candidates.append(m["id"])
+	return candidates[_rng.randi() % candidates.size()]
+
+func _grant_random_mineral() -> void:
+	var id: String = _roll_random_mineral_id()
+	var is_new: bool = not minerals_collected.has(id)
+	if is_new:
+		minerals_collected.append(id)
+	else:
+		grant_crystals(MINERAL_DUPLICATE_CRYSTALS)
+	emit_signal("mineral_found", id, is_new)
+	emit_signal("state_changed")
+
+func mineral_by_id(id: String) -> Dictionary:
+	for m in MINERALS:
+		if m["id"] == id:
+			return m
+	return {}
+
+func mineral_album_complete() -> bool:
+	return minerals_collected.size() >= MINERALS.size()
+
+func mineral_album_bonus_multiplier() -> float:
+	return 1.0 + (MINERAL_ALBUM_COMPLETE_BONUS_PCT / 100.0 if mineral_album_complete() else 0.0)
+
+
 # ---------- Rueda de bonus ----------
 
 func can_spin_wheel_free() -> bool:
@@ -2383,6 +2485,7 @@ func save_game() -> void:
 		"expedition_start_time": expedition_start_time,
 		"expedition_duration_seconds": expedition_duration_seconds,
 		"expedition_reward": expedition_reward,
+		"minerals_collected": minerals_collected,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
@@ -2456,6 +2559,9 @@ func load_game() -> void:
 	expedition_start_time = parsed.get("expedition_start_time", 0.0)
 	expedition_duration_seconds = parsed.get("expedition_duration_seconds", 0.0)
 	expedition_reward = parsed.get("expedition_reward", 0.0)
+	var saved_minerals_collected = parsed.get("minerals_collected", [])
+	if typeof(saved_minerals_collected) == TYPE_ARRAY:
+		minerals_collected = saved_minerals_collected.duplicate()
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])

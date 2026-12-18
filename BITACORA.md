@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 118) — Álbum de minerales coleccionables
+
+**Qué se hizo:**
+Siguiendo el plan de jugabilidad/retención de la parte 112: una colección de 20 minerales (4 por cada una de 5 rarezas: común, poco común, raro, épico, legendario), que van apareciendo solos, al azar, cada 50–90 segundos — mismo criterio de temporizador que "¡Veta encontrada!", pero separado y sin necesitar ninguna acción del jugador. Si sale un mineral repetido, da un Cristal de consuelo en vez de nada. Completar el álbum entero da un bonus PERMANENTE de +25% de producción en toda la mina — otra meta de largo plazo, distinta del árbol de Investigación (ese se compra con Puntos; este se completa con tiempo/suerte). Cada mineral es una ficha coloreada por rareza (sin arte nuevo, mismo criterio sin-SVG de la parte 116) — gris/verde/azul/violeta/dorado.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `MINERAL_RARITIES`/`MINERALS` (20 entradas) + `minerals_collected`/`mineral_find_next_in` (estado, guardado/cargado) + `_tick_mineral_find`/`_roll_random_mineral_id`/`_grant_random_mineral`/`mineral_by_id`/`mineral_album_complete`/`mineral_album_bonus_multiplier` nuevos; señal `mineral_found` nueva; `_speed_and_effect_multiplier` ahora también incluye el bonus del álbum.
+- `game/scripts/Main.gd`: `_open_album_popup`/`_fill_album_popup`/`_build_mineral_chip` nuevos (grilla de 4 columnas); sección de entrada nueva dentro de `_fill_tienda_popup`, después de Mascota; `_on_mineral_found` nuevo (aviso flotante "¡Mineral nuevo: X!" o "Encontraste X de nuevo").
+- `game/scripts/Localization.gd`: 9 claves de interfaz + 20 nombres de minerales.
+
+**Cómo verificar:**
+1. Tienda → sección "Mineral album" debajo de Mascota, con el progreso actual (X/20).
+2. Al tocarla, una grilla de 20 fichas: las no encontradas en gris oscuro con "?", las encontradas coloreadas por rareza con su nombre.
+3. Cuando aparece un mineral al azar, un aviso flotante lo anuncia en el momento ("¡Mineral nuevo: Pirita!" o, si ya se tenía, "Encontraste X de nuevo (+1 Cristal)").
+4. Al completar los 20, el mensaje cambia a "¡Álbum completo! +25% de producción permanente".
+5. Verificado con Godot + Xvfb (4 capturas: álbum vacío con "?", parcial con 6 minerales de distintas rarezas con sus colores, el aviso flotante de un mineral nuevo, y el álbum completo con los 20) + confirmado por código que `mineral_album_bonus_multiplier()` da exactamente 1.25 con los 20 reunidos.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Del plan de jugabilidad/retención de la parte 112 quedan: Mina cronometrada, 3er minijuego de azar, Eventos más variados, Nivel/XP de cuenta — conviene encararlos en sesiones dedicadas. Del plan de inmersión quedan: paralaje, vigas más detalladas, cable trenzado del ascensor, más variación por bioma (estos sí necesitarían arte/SVG nuevo). Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 117) — Mini-desafío de toques rápidos en "¡Veta encontrada!"
 
 **Qué se hizo:**

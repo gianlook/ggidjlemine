@@ -711,6 +711,7 @@ func _ready() -> void:
 	GameManager.achievement_unlocked.connect(_on_achievement_unlocked)
 	GameManager.floor_potenciador_unlocked.connect(_on_floor_potenciador_unlocked)
 	GameManager.role_potenciador_unlocked.connect(_on_role_potenciador_unlocked)
+	GameManager.mineral_found.connect(_on_mineral_found)
 	_refresh_ui()
 	_run_elevator_loop()
 	_run_collector_loop()
@@ -748,6 +749,21 @@ func _on_role_potenciador_unlocked(role_name: String) -> void:
 	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
 	var role_key := "role_ascensorista" if role_name == "ascensorista" else "role_recolector"
 	_spawn_floating_text(spawn_pos, Localization.t("role_potenciador_unlocked_msg") % [Localization.t(role_key), GameManager.ROLE_POTENCIADOR_LEVEL_REQUIRED])
+
+
+# Fase 16 (parte 118) — aviso flotante en el momento en que aparece un
+# mineral nuevo al azar (ver GameManager._grant_random_mineral) — la
+# colección completa vive en el popup del Álbum (ver _fill_album_popup).
+func _on_mineral_found(mineral_id: String, is_new: bool) -> void:
+	if not is_instance_valid(money_label):
+		return
+	var m: Dictionary = GameManager.mineral_by_id(mineral_id)
+	if m.is_empty():
+		return
+	SoundManager.play_sfx("potenciador")
+	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
+	var key: String = "mineral_found_new_msg" if is_new else "mineral_found_duplicate_msg"
+	_spawn_floating_text(spawn_pos, Localization.t(key) % Localization.t(m["name"]))
 
 
 # Pantalla de inicio con el nombre del juego, mostrada encima de todo lo
@@ -5139,6 +5155,26 @@ func _fill_tienda_popup(container: VBoxContainer) -> void:
 	container.add_child(pets_title)
 	_fill_pets_popup(container)
 
+	container.add_child(HSeparator.new())
+
+	# Fase 16 (parte 118) — igual criterio que Investigación/Expedición: el
+	# Álbum tiene su propia pantalla (grilla de 20), acá solo va la entrada
+	# con el progreso actual.
+	var album_title := Label.new()
+	album_title.text = Localization.t("tienda_section_album")
+	album_title.add_theme_font_size_override("font_size", 16)
+	album_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(album_title)
+	var album_desc := Label.new()
+	album_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	album_desc.text = Localization.t("album_intro")
+	container.add_child(album_desc)
+	var album_open_btn := Button.new()
+	album_open_btn.text = Localization.t("album_open_btn") % [GameManager.minerals_collected.size(), GameManager.MINERALS.size()]
+	album_open_btn.icon = ICON_SPARKLE
+	album_open_btn.pressed.connect(func(): _open_album_popup())
+	container.add_child(album_open_btn)
+
 
 # Skins de personaje — a pedido del usuario: cambiar el traje de Minero/
 # Ascensorista/Recolector, con costo (simulado, ver GameManager.
@@ -7709,6 +7745,79 @@ func _fill_expedition_popup(container: VBoxContainer) -> void:
 		card.add_child(btn)
 
 		container.add_child(card)
+
+
+# ============================================================
+# Álbum de minerales (Fase 16, parte 118) — grilla de 20 minerales (ver
+# GameManager.MINERALS/MINERAL_RARITIES), cada uno aparece solo al azar de a
+# uno (ver GameManager._tick_mineral_find). Cada ficha es un Panel+StyleBox
+# coloreado por rareza (no un ícono nuevo, mismo criterio sin-arte-nuevo de
+# la parte 116) — gris/verde/azul/violeta/dorado de común a legendario.
+# ============================================================
+
+func _open_album_popup() -> void:
+	_open_popup(Localization.t("album_title"), func(container):
+		_fill_album_popup(container)
+	, Color(0.55, 0.45, 0.70))
+
+
+func _build_mineral_chip(mineral: Dictionary, found: bool) -> Control:
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", 4)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	var rarity: String = mineral["rarity"]
+	var rarity_color: Color = GameManager.MINERAL_RARITIES[rarity]["color"]
+
+	var chip := PanelContainer.new()
+	chip.custom_minimum_size = Vector2(44, 44)
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var chip_sb := StyleBoxFlat.new()
+	chip_sb.bg_color = rarity_color if found else Color(0.2, 0.2, 0.2, 0.6)
+	chip_sb.corner_radius_top_left = 10
+	chip_sb.corner_radius_top_right = 10
+	chip_sb.corner_radius_bottom_left = 10
+	chip_sb.corner_radius_bottom_right = 10
+	chip.add_theme_stylebox_override("panel", chip_sb)
+	card.add_child(chip)
+
+	var name_lbl := Label.new()
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	name_lbl.add_theme_font_size_override("font_size", 13)
+	name_lbl.text = Localization.t(mineral["name"]) if found else "?"
+	name_lbl.modulate = Color(1, 1, 1) if found else Color(1, 1, 1, 0.5)
+	card.add_child(name_lbl)
+
+	return card
+
+
+func _fill_album_popup(container: VBoxContainer) -> void:
+	var complete: bool = GameManager.mineral_album_complete()
+
+	var progress_lbl := Label.new()
+	progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	progress_lbl.add_theme_font_size_override("font_size", 18)
+	progress_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	progress_lbl.text = Localization.t("album_progress") % [GameManager.minerals_collected.size(), GameManager.MINERALS.size()]
+	container.add_child(progress_lbl)
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.modulate = Color(1, 1, 1, 0.65)
+	intro.text = Localization.t("album_complete_bonus") % int(GameManager.MINERAL_ALBUM_COMPLETE_BONUS_PCT) if not complete else Localization.t("album_complete_done") % int(GameManager.MINERAL_ALBUM_COMPLETE_BONUS_PCT)
+	container.add_child(intro)
+
+	container.add_child(HSeparator.new())
+
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	for mineral in GameManager.MINERALS:
+		var found: bool = GameManager.minerals_collected.has(mineral["id"])
+		grid.add_child(_build_mineral_chip(mineral, found))
+	container.add_child(grid)
 
 
 # Lista las 5 minas del juego. La activa se marca, las bloqueadas explican
