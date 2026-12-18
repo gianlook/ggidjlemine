@@ -450,6 +450,17 @@ const STRINGS := {
 	"mineral_opalo_fuego_name": {"es": "Ópalo de fuego", "en": "Fire opal"},
 	"mineral_cristal_estelar_name": {"es": "Cristal estelar", "en": "Star crystal"},
 	"mineral_nucleo_mina_name": {"es": "Núcleo de la mina", "en": "Mine core"},
+
+	# Fase 16 (parte 119) — Tres cofres.
+	"recompensas_section_three_chests": {"es": "Tres cofres", "en": "Three chests"},
+	"three_chests_title": {"es": "Tres cofres", "en": "Three chests"},
+	"three_chests_open_btn": {"es": "Jugar", "en": "Play"},
+	"three_chests_intro": {"es": "Elegí 1 de 3 cofres. Uno esconde %s Cristales, los otros 2 solo %s.", "en": "Pick 1 of 3 chests. One hides %s Crystals, the other 2 only %s."},
+	"three_chests_result_big": {"es": "¡El cofre grande! Ganaste %s Cristales.", "en": "The big chest! You won %s Crystals."},
+	"three_chests_result_small": {"es": "Cofre chico — ganaste %s Cristales de todos modos.", "en": "Small chest — you still won %s Crystals."},
+	"three_chests_big_tag": {"es": "¡Grande!", "en": "Big!"},
+	"three_chests_small_tag": {"es": "Chico", "en": "Small"},
+	"three_chests_again_btn": {"es": "Jugar de nuevo", "en": "Play again"},
 }
 
 

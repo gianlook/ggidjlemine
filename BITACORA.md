@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 119) — "Tres cofres" (3er minijuego de azar)
+
+**Qué se hizo:**
+Siguiendo el plan de jugabilidad/retención de la parte 112: un tercer minijuego, de azar puro, distinto de la Rueda de bonus (esa ya pedía esperar un giro gratis por día) y de Carrera de Pico (esa es de reflejos). Elegir 1 de 3 cofres: uno esconde el premio grande (5.0 Cristales), los otros 2 solo el premio chico (1.0) — siempre se gana algo, nunca nada. Sin enfriamiento, jugable las veces que quiera, mismo criterio que Carrera de Pico y el minijuego de memoria.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `THREE_CHESTS_SMALL_CRYSTALS`/`THREE_CHESTS_BIG_CRYSTALS` + `play_three_chests` nuevos (sin estado persistente — el premio se entrega al toque, no hay nada que guardar).
+- `game/scripts/Main.gd`: `_three_chests_result`/`_three_chests_chosen` (estado efímero de la ronda, igual criterio que Carrera de Pico) + `_open_three_chests_popup`/`_fill_three_chests_popup` nuevos; sección de entrada nueva dentro de `_fill_recompensas_popup`, después de Expedición.
+- `game/scripts/Localization.gd`: 9 claves nuevas (`three_chests_*`/`recompensas_section_three_chests`).
+
+**Cómo verificar:**
+1. Recompensas → sección "Three chests" debajo de Expedición.
+2. Al tocarla, 3 cofres para elegir; al tocar uno, los 3 se revelan (cuál tenía el premio grande), el elegido queda resaltado con un borde dorado, y un botón "Jugar de nuevo".
+3. Verificado con Godot + Xvfb (2 capturas: los 3 cofres antes de elegir, y los 3 revelados después) + un print puente confirmando que el premio se acreditó exactamente (0 → 5.0 Cristales al acertar el cofre grande).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Del plan de jugabilidad/retención de la parte 112 quedan: Mina cronometrada, Eventos más variados, Nivel/XP de cuenta — conviene encararlos en sesiones dedicadas (sobre todo Nivel/XP, que toca varios sistemas a la vez). Del plan de inmersión quedan: paralaje, vigas más detalladas, cable trenzado del ascensor, más variación por bioma (necesitarían arte/SVG nuevo). Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 118) — Álbum de minerales coleccionables
 
 **Qué se hizo:**

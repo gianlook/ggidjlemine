@@ -2038,6 +2038,22 @@ func mineral_album_bonus_multiplier() -> float:
 	return 1.0 + (MINERAL_ALBUM_COMPLETE_BONUS_PCT / 100.0 if mineral_album_complete() else 0.0)
 
 
+# ---------- Tres cofres ----------
+# Fase 16 (parte 119) — plan de jugabilidad/retención: tercer minijuego de
+# azar ("3 cofres, 1 con premio grande"), distinto de la Rueda de bonus (esa
+# ya existe) y de Carrera de Pico (ese es de reflejos, no de azar puro). Sin
+# enfriamiento, jugable las veces que quiera — mismo criterio que el
+# minijuego de memoria y Carrera de Pico, que tampoco lo tienen.
+const THREE_CHESTS_SMALL_CRYSTALS := 1.0
+const THREE_CHESTS_BIG_CRYSTALS := 5.0
+
+func play_three_chests(chosen_index: int) -> Dictionary:
+	var big_index: int = _rng.randi() % 3
+	var reward: float = THREE_CHESTS_BIG_CRYSTALS if chosen_index == big_index else THREE_CHESTS_SMALL_CRYSTALS
+	grant_crystals(reward)
+	return {"big_index": big_index, "reward": reward}
+
+
 # ---------- Rueda de bonus ----------
 
 func can_spin_wheel_free() -> bool:

@@ -697,6 +697,13 @@ var _vein_challenge_token: int = 0
 var _vein_challenge_timer_lbl: Label = null
 var _vein_challenge_taps_lbl: Label = null
 
+# Fase 16 (parte 119) — "Tres cofres": -1 = todavía no se jugó ninguna
+# ronda en este popup; una vez elegido un cofre, guarda el resultado para
+# poder mostrar los 3 abiertos (cuál tenía el premio grande) hasta que se
+# toque "Jugar de nuevo".
+var _three_chests_result: Dictionary = {}
+var _three_chests_chosen: int = -1
+
 # Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
 # destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
 # "pesada" solo pasa cuando hay una acción real (señal state_changed) o, como
@@ -5900,6 +5907,25 @@ func _fill_recompensas_popup(container: VBoxContainer) -> void:
 	expedition_open_btn.pressed.connect(func(): _open_expedition_popup())
 	container.add_child(expedition_open_btn)
 
+	container.add_child(HSeparator.new())
+
+	# Fase 16 (parte 119) — igual criterio que Carrera de Pico/Investigación/
+	# Expedición: "Tres cofres" tiene su propio popup, acá solo la entrada.
+	var chests_title := Label.new()
+	chests_title.text = Localization.t("recompensas_section_three_chests")
+	chests_title.add_theme_font_size_override("font_size", 16)
+	chests_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(chests_title)
+	var chests_desc := Label.new()
+	chests_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	chests_desc.text = Localization.t("three_chests_intro") % [GameManager.format_number(GameManager.THREE_CHESTS_BIG_CRYSTALS), GameManager.format_number(GameManager.THREE_CHESTS_SMALL_CRYSTALS)]
+	container.add_child(chests_desc)
+	var chests_open_btn := Button.new()
+	chests_open_btn.text = Localization.t("three_chests_open_btn")
+	chests_open_btn.icon = ICON_CHEST
+	chests_open_btn.pressed.connect(func(): _open_three_chests_popup())
+	container.add_child(chests_open_btn)
+
 
 # ============================================================
 # Rueda de bonus — distinta de la bonificación por anuncio ("¡Veta
@@ -7818,6 +7844,91 @@ func _fill_album_popup(container: VBoxContainer) -> void:
 		var found: bool = GameManager.minerals_collected.has(mineral["id"])
 		grid.add_child(_build_mineral_chip(mineral, found))
 	container.add_child(grid)
+
+
+# ============================================================
+# Tres cofres (Fase 16, parte 119) — tercer minijuego de azar: elegir 1 de 3
+# cofres, uno tiene el premio grande (x5 Cristales), los otros 2 el premio
+# chico (x1). Sin estado en GameManager (ver GameManager.play_three_chests)
+# más que el premio en sí — el resultado de la ronda vive en Main.gd
+# (_three_chests_result/_three_chests_chosen) igual que Carrera de Pico.
+# ============================================================
+
+func _open_three_chests_popup() -> void:
+	_three_chests_result = {}
+	_three_chests_chosen = -1
+	_open_popup(Localization.t("three_chests_title"), func(container):
+		_fill_three_chests_popup(container)
+	, Color(0.70, 0.55, 0.30))
+
+
+func _fill_three_chests_popup(container: VBoxContainer) -> void:
+	var revealed: bool = _three_chests_chosen >= 0
+
+	if revealed:
+		var reward: float = float(_three_chests_result.get("reward", 0.0))
+		var big_index: int = int(_three_chests_result.get("big_index", -1))
+		var won_big: bool = _three_chests_chosen == big_index
+		var result_lbl := Label.new()
+		result_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		result_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		result_lbl.add_theme_font_size_override("font_size", 18)
+		result_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+		result_lbl.text = Localization.t("three_chests_result_big" if won_big else "three_chests_result_small") % GameManager.format_number(reward)
+		container.add_child(result_lbl)
+	else:
+		var intro := Label.new()
+		intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+		intro.text = Localization.t("three_chests_intro") % [GameManager.format_number(GameManager.THREE_CHESTS_BIG_CRYSTALS), GameManager.format_number(GameManager.THREE_CHESTS_SMALL_CRYSTALS)]
+		container.add_child(intro)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	for i in range(3):
+		var chest_btn := Button.new()
+		chest_btn.custom_minimum_size = Vector2(80, 90)
+		chest_btn.icon = ICON_CHEST
+		chest_btn.expand_icon = true
+		chest_btn.add_theme_font_size_override("font_size", 13)
+		if revealed:
+			chest_btn.disabled = true
+			var is_big: int = int(_three_chests_result.get("big_index", -1))
+			chest_btn.text = Localization.t("three_chests_big_tag") if i == is_big else Localization.t("three_chests_small_tag")
+			if i == _three_chests_chosen:
+				var chosen_sb := StyleBoxFlat.new()
+				chosen_sb.bg_color = Color(1.0, 0.85, 0.35, 0.25)
+				chosen_sb.border_width_left = 2
+				chosen_sb.border_width_right = 2
+				chosen_sb.border_width_top = 2
+				chosen_sb.border_width_bottom = 2
+				chosen_sb.border_color = Color(1.0, 0.85, 0.35)
+				chosen_sb.corner_radius_top_left = 8
+				chosen_sb.corner_radius_top_right = 8
+				chosen_sb.corner_radius_bottom_left = 8
+				chosen_sb.corner_radius_bottom_right = 8
+				chest_btn.add_theme_stylebox_override("disabled", chosen_sb)
+		else:
+			var idx := i
+			chest_btn.pressed.connect(func():
+				_three_chests_result = GameManager.play_three_chests(idx)
+				_three_chests_chosen = idx
+				SoundManager.play_sfx("chest")
+				_refresh_open_popup()
+			)
+		row.add_child(chest_btn)
+	container.add_child(row)
+
+	if revealed:
+		var again_btn := Button.new()
+		again_btn.text = Localization.t("three_chests_again_btn")
+		again_btn.icon = ICON_CHEST
+		again_btn.pressed.connect(func():
+			_three_chests_result = {}
+			_three_chests_chosen = -1
+			_refresh_open_popup()
+		)
+		container.add_child(again_btn)
 
 
 # Lista las 5 minas del juego. La activa se marca, las bloqueadas explican
