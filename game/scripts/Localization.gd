@@ -398,6 +398,19 @@ const STRINGS := {
 	"research_memoria_mina_desc": {"es": "+50% al límite de horas de ganancias offline.", "en": "+50% to the offline-earnings time cap."},
 	"research_instinto_prestigio_name": {"es": "Instinto de prestigio", "en": "Prestige instinct"},
 	"research_instinto_prestigio_desc": {"es": "+5% de bonus de prestigio permanente, además de tus Cristales.", "en": "+5% permanent prestige bonus, on top of your Crystals."},
+
+	# Fase 16 (parte 115) — Expedición.
+	"recompensas_section_expedition": {"es": "Expedición", "en": "Expedition"},
+	"expedition_title": {"es": "Expedición", "en": "Expedition"},
+	"expedition_open_btn": {"es": "Mandar explorador", "en": "Send explorer"},
+	"expedition_intro": {"es": "Mandá a un Minero explorador por horas — vuelve con más Dinero del que la mina hubiera dado sola en ese tiempo.", "en": "Send a Miner explorer away for hours — they come back with more Money than the mine alone would have earned in that time."},
+	"expedition_option_desc": {"es": "%dhs — +%d%% extra. Premio estimado: %s Dinero.", "en": "%dh — +%d%% extra. Estimated reward: %s Money."},
+	"expedition_start_btn": {"es": "Mandar por %dhs", "en": "Send for %dh"},
+	"expedition_in_progress_desc": {"es": "El explorador vuelve en %s.", "en": "The explorer returns in %s."},
+	"expedition_reward_preview": {"es": "Premio al volver: %s Dinero.", "en": "Reward on return: %s Money."},
+	"expedition_ready_desc": {"es": "¡El explorador volvió! Te espera %s Dinero.", "en": "The explorer is back! %s Money is waiting."},
+	"expedition_ready_title": {"es": "¡El explorador volvió con %s Dinero!", "en": "The explorer is back with %s Money!"},
+	"expedition_claim_btn": {"es": "Reclamar", "en": "Claim"},
 }
 
 

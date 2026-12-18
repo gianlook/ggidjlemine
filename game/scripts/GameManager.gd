@@ -1869,6 +1869,73 @@ func research_prestige_bonus_pct() -> float:
 	return _research_effect_sum("prestige_bonus_pct")
 
 
+# ---------- Expedición ----------
+# Fase 16 (parte 115) — plan de jugabilidad/retención (ítem 2, inspirado en
+# las "Expeditions" de Idle Miner Tycoon): mandar a un Minero explorador por
+# horas, con un premio en Dinero al volver, mayor al que hubiera dado la
+# mina sola en ese tiempo (ver `mine_potential_rate()`, ya usado por la
+# bonificación de "¡Veta encontrada!") — así vale la pena incluso sin tener
+# la mina 100% automatizada. El premio se calcula una sola vez AL EMPEZAR
+# (instantánea de la tasa de producción de ese momento), no al reclamar, para
+# que subir de Nivel mientras el explorador está afuera no cambie las reglas
+# a mitad de camino.
+const EXPEDITION_OPTIONS := [
+	{"hours": 2.0, "bonus": 1.15},
+	{"hours": 4.0, "bonus": 1.3},
+	{"hours": 8.0, "bonus": 1.5},
+]
+
+var expedition_active: bool = false
+var expedition_start_time: float = 0.0
+var expedition_duration_seconds: float = 0.0
+var expedition_reward: float = 0.0
+
+func can_start_expedition() -> bool:
+	return not expedition_active
+
+func start_expedition(option_index: int) -> bool:
+	if not can_start_expedition():
+		return false
+	if option_index < 0 or option_index >= EXPEDITION_OPTIONS.size():
+		return false
+	var opt: Dictionary = EXPEDITION_OPTIONS[option_index]
+	var duration: float = float(opt["hours"]) * 3600.0
+	var rate: float = mine_potential_rate()
+	expedition_active = true
+	expedition_start_time = Time.get_unix_time_from_system()
+	expedition_duration_seconds = duration
+	expedition_reward = rate * duration * float(opt["bonus"])
+	emit_signal("state_changed")
+	return true
+
+func expedition_seconds_left() -> float:
+	if not expedition_active:
+		return 0.0
+	var elapsed: float = Time.get_unix_time_from_system() - expedition_start_time
+	return max(0.0, expedition_duration_seconds - elapsed)
+
+func expedition_progress() -> float:
+	if not expedition_active or expedition_duration_seconds <= 0.0:
+		return 0.0
+	var elapsed: float = Time.get_unix_time_from_system() - expedition_start_time
+	return clamp(elapsed / expedition_duration_seconds, 0.0, 1.0)
+
+func can_claim_expedition() -> bool:
+	return expedition_active and expedition_seconds_left() <= 0.0
+
+func claim_expedition() -> float:
+	if not can_claim_expedition():
+		return 0.0
+	var reward: float = expedition_reward
+	_add_money(reward)
+	expedition_active = false
+	expedition_start_time = 0.0
+	expedition_duration_seconds = 0.0
+	expedition_reward = 0.0
+	emit_signal("state_changed")
+	return reward
+
+
 # ---------- Rueda de bonus ----------
 
 func can_spin_wheel_free() -> bool:
@@ -2309,6 +2376,10 @@ func save_game() -> void:
 		"login_streak_last_claim": login_streak_last_claim,
 		"research_points": research_points,
 		"research_unlocked": research_unlocked,
+		"expedition_active": expedition_active,
+		"expedition_start_time": expedition_start_time,
+		"expedition_duration_seconds": expedition_duration_seconds,
+		"expedition_reward": expedition_reward,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
@@ -2378,6 +2449,10 @@ func load_game() -> void:
 	var saved_research_unlocked = parsed.get("research_unlocked", [])
 	if typeof(saved_research_unlocked) == TYPE_ARRAY:
 		research_unlocked = saved_research_unlocked.duplicate()
+	expedition_active = bool(parsed.get("expedition_active", false))
+	expedition_start_time = parsed.get("expedition_start_time", 0.0)
+	expedition_duration_seconds = parsed.get("expedition_duration_seconds", 0.0)
+	expedition_reward = parsed.get("expedition_reward", 0.0)
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])

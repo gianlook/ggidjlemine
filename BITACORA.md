@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 115) — Expedición
+
+**Qué se hizo:**
+Siguiendo el plan de jugabilidad/retención de la parte 112 (ítem 2, inspirado en las "Expeditions" de Idle Miner Tycoon): mandar a un Minero explorador lejos por 2, 4 u 8 horas, a cambio de un premio en Dinero mayor al que la mina hubiera dado sola en ese tiempo (+15%/+30%/+50% extra según la duración elegida). El premio se calcula una sola vez al empezar, con `mine_potential_rate()` (la misma función que ya usaba la bonificación de "¡Veta encontrada!", que no exige tener la mina 100% automatizada), así que vale la pena mandarlo desde temprano en la partida. El temporizador se guarda como una marca de tiempo (igual que el cofre diario/la racha de regreso), así que sigue corriendo aunque el juego esté cerrado. Entrada nueva dentro del popup de Recompensas (sección, debajo de Investigación), con su propio popup para elegir duración, ver el progreso y reclamar — mismo criterio que Carrera de Pico e Investigación.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `EXPEDITION_OPTIONS` (array de 3 duraciones/bonus) + `expedition_active`/`expedition_start_time`/`expedition_duration_seconds`/`expedition_reward` (estado, guardado/cargado) + `can_start_expedition`/`start_expedition`/`expedition_seconds_left`/`expedition_progress`/`can_claim_expedition`/`claim_expedition` nuevos.
+- `game/scripts/Main.gd`: `_open_expedition_popup`/`_fill_expedition_popup` nuevos (3 opciones de duración con premio estimado, o el estado en curso con barra de progreso, o el premio listo para reclamar); sección de entrada nueva dentro de `_fill_recompensas_popup`, después de Investigación.
+- `game/scripts/Localization.gd`: 11 claves nuevas (`expedition_*`/`recompensas_section_expedition`).
+
+**Cómo verificar:**
+1. Recompensas → sección "Expedition" debajo de Investigación, con la descripción y un botón "Send explorer".
+2. Al tocarla, 3 tarjetas (2h/4h/8h) con el % extra y el premio estimado para el ritmo de producción actual; al elegir una, el popup pasa a mostrar "vuelve en Xh Ym" con una barra de progreso y el premio ya fijado.
+3. Pasado el tiempo, el popup muestra "¡El explorador volvió con X Dinero!" con un botón para reclamar, que lo suma al Dinero y deja la Expedición lista para mandar otra vez.
+4. Verificado con Godot + Xvfb (3 capturas: las 3 opciones recién abiertas, una expedición de 4hs en curso al 0% con "vuelve en 3h 59m", y la misma ya lista para reclamar) + un print puente confirmando que `claim_expedition()` sumó exactamente el premio mostrado al Dinero (0 → 18720, igual al premio estimado de la opción de 4hs) y dejó el estado desactivado. Se encontró y corrigió en el camino un bug chico de redondeo (`int()` truncaba 15% a 14% en la opción de 2hs por imprecisión de punto flotante — cambiado a `roundi()`).
+
+**Costo:** $0.
+
+**Pendientes / notas:** De los 2 planes de la parte 112 quedan, en jugabilidad: Mina cronometrada, Álbum de minerales, 3er minijuego de azar, Eventos más variados, Nivel/XP de cuenta, mini-desafío en "veta encontrada"; en inmersión: paralaje, vigas más detalladas, estalactitas/goteo, humo en el carrito, cable trenzado, degradé de luz direccional, más variación por bioma. Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito de la parte anterior.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 114) — Puntos de Investigación + árbol de mejoras permanentes
 
 **Qué se hizo:**

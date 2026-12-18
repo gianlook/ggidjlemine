@@ -5720,6 +5720,32 @@ func _fill_recompensas_popup(container: VBoxContainer) -> void:
 	research_open_btn.pressed.connect(func(): _open_research_popup())
 	container.add_child(research_open_btn)
 
+	container.add_child(HSeparator.new())
+
+	# Fase 16 (parte 115) — igual criterio que Carrera de Pico/Investigación:
+	# la Expedición tiene su propio popup (elegir duración, barra de
+	# progreso, reclamar), acá solo va la entrada con el estado actual.
+	var expedition_title := Label.new()
+	expedition_title.text = Localization.t("recompensas_section_expedition")
+	expedition_title.add_theme_font_size_override("font_size", 16)
+	expedition_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(expedition_title)
+	var expedition_desc := Label.new()
+	expedition_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	if GameManager.expedition_active:
+		if GameManager.can_claim_expedition():
+			expedition_desc.text = Localization.t("expedition_ready_desc") % GameManager.format_number(GameManager.expedition_reward)
+		else:
+			expedition_desc.text = Localization.t("expedition_in_progress_desc") % _format_offline_duration(GameManager.expedition_seconds_left())
+	else:
+		expedition_desc.text = Localization.t("expedition_intro")
+	container.add_child(expedition_desc)
+	var expedition_open_btn := Button.new()
+	expedition_open_btn.text = Localization.t("expedition_open_btn")
+	expedition_open_btn.icon = ICON_BACKPACK
+	expedition_open_btn.pressed.connect(func(): _open_expedition_popup())
+	container.add_child(expedition_open_btn)
+
 
 # ============================================================
 # Rueda de bonus — distinta de la bonificación por anuncio ("¡Veta
@@ -7392,6 +7418,89 @@ func _fill_research_popup(container: VBoxContainer) -> void:
 		else:
 			btn.text = Localization.t("research_locked_btn") % int(node["cost"])
 			btn.disabled = true
+		card.add_child(btn)
+
+		container.add_child(card)
+
+
+# ============================================================
+# Expedición (Fase 16, parte 115) — mandar a un Minero explorador por horas,
+# a cambio de un premio en Dinero mayor al que hubiera dado la mina sola en
+# ese tiempo (ver GameManager.mine_potential_rate()/EXPEDITION_OPTIONS). A
+# diferencia de Carrera de Pico, acá no hace falta ningún loop en vivo
+# mientras el popup está abierto — son horas, no segundos — alcanza con
+# mostrar el estado de un vistazo y refrescar al reabrir.
+# ============================================================
+
+func _open_expedition_popup() -> void:
+	_open_popup(Localization.t("expedition_title"), func(container):
+		_fill_expedition_popup(container)
+	, Color(0.55, 0.45, 0.30))
+
+
+func _fill_expedition_popup(container: VBoxContainer) -> void:
+	if GameManager.expedition_active:
+		if GameManager.can_claim_expedition():
+			var ready_lbl := Label.new()
+			ready_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			ready_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ready_lbl.add_theme_font_size_override("font_size", 18)
+			ready_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+			ready_lbl.text = Localization.t("expedition_ready_title") % GameManager.format_number(GameManager.expedition_reward)
+			container.add_child(ready_lbl)
+
+			var claim_btn := Button.new()
+			claim_btn.text = Localization.t("expedition_claim_btn")
+			claim_btn.icon = ICON_BACKPACK
+			claim_btn.pressed.connect(func():
+				if GameManager.claim_expedition() > 0.0:
+					SoundManager.play_sfx("chest")
+					_refresh_open_popup()
+			)
+			container.add_child(claim_btn)
+		else:
+			var wait_lbl := Label.new()
+			wait_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			wait_lbl.text = Localization.t("expedition_in_progress_desc") % _format_offline_duration(GameManager.expedition_seconds_left())
+			container.add_child(wait_lbl)
+			container.add_child(_build_progress_bar(GameManager.expedition_progress(), Color(0.773, 0.561, 0.235)))
+
+			var preview_lbl := Label.new()
+			preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			preview_lbl.modulate = Color(1, 1, 1, 0.65)
+			preview_lbl.text = Localization.t("expedition_reward_preview") % GameManager.format_number(GameManager.expedition_reward)
+			container.add_child(preview_lbl)
+		return
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = Localization.t("expedition_intro")
+	container.add_child(intro)
+
+	container.add_child(HSeparator.new())
+
+	var rate: float = GameManager.mine_potential_rate()
+	for i in range(GameManager.EXPEDITION_OPTIONS.size()):
+		var opt: Dictionary = GameManager.EXPEDITION_OPTIONS[i]
+		var hours: float = float(opt["hours"])
+		var preview_reward: float = rate * hours * 3600.0 * float(opt["bonus"])
+
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		lbl.text = Localization.t("expedition_option_desc") % [int(hours), roundi((float(opt["bonus"]) - 1.0) * 100.0), GameManager.format_number(preview_reward)]
+		card.add_child(lbl)
+
+		var btn := Button.new()
+		btn.text = Localization.t("expedition_start_btn") % int(hours)
+		btn.icon = ICON_BACKPACK
+		btn.pressed.connect(func():
+			if GameManager.start_expedition(i):
+				SoundManager.play_sfx("tap")
+				_refresh_open_popup()
+		)
 		card.add_child(btn)
 
 		container.add_child(card)
