@@ -6242,15 +6242,57 @@ func _fill_event_popup(container: VBoxContainer) -> void:
 		container.add_child(over_lbl)
 		return
 
-	var skin_id: String = ev["skin"]
-	var has_skin: bool = GameManager.unlocked_skins.has(skin_id)
+	var skin_id: String = String(ev.get("skin", ""))
+	var bonus_pct: float = float(ev.get("bonus_pct", 0.0))
+	var crystals_reward: float = float(ev.get("crystals_reward", 0.0))
+	var has_skin: bool = skin_id != "" and GameManager.unlocked_skins.has(skin_id)
 
-	var intro := Label.new()
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-	intro.text = "%s — mientras dure, la mina cambia de aspecto. Reclamá la skin para poder seguir usándola después, aunque el evento ya haya terminado." % String(ev["name"])
-	container.add_child(intro)
+	var name_lbl := Label.new()
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	name_lbl.add_theme_font_size_override("font_size", 18)
+	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	name_lbl.text = Localization.t(ev["name"])
+	container.add_child(name_lbl)
+
+	# Fase 16 (parte 121) — plan de jugabilidad, "eventos más variados": a
+	# diferencia de Halloween (su único beneficio es la skin), los eventos
+	# nuevos además dan un bonus de producción AUTOMÁTICO mientras dure el
+	# evento (ver GameManager.event_bonus_multiplier(), sin necesitar ningún
+	# botón ni timer propio — se prende/apaga solo con la fecha) y un regalo
+	# de Cristales de una sola vez.
+	if bonus_pct > 0.0:
+		var bonus_lbl := Label.new()
+		bonus_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		bonus_lbl.text = Localization.t("event_bonus_active") % int(bonus_pct)
+		container.add_child(bonus_lbl)
+
+	if crystals_reward > 0.0:
+		container.add_child(HSeparator.new())
+		if GameManager.claimed_event_crystal_ids.has(ev["id"]):
+			var claimed_lbl := Label.new()
+			claimed_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			claimed_lbl.text = Localization.t("event_crystals_claimed")
+			container.add_child(claimed_lbl)
+		else:
+			var crystals_btn := Button.new()
+			crystals_btn.text = Localization.t("event_crystals_claim_btn") % GameManager.format_number(crystals_reward)
+			crystals_btn.icon = ICON_CRYSTAL
+			crystals_btn.pressed.connect(func():
+				if GameManager.claim_event_crystals() > 0.0:
+					SoundManager.play_sfx("chest")
+					_refresh_open_popup()
+			)
+			container.add_child(crystals_btn)
+
+	if skin_id == "":
+		return
 
 	container.add_child(HSeparator.new())
+
+	var skin_intro := Label.new()
+	skin_intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	skin_intro.text = "Mientras dure, la mina cambia de aspecto. Reclamá la skin para poder seguir usándola después, aunque el evento ya haya terminado."
+	container.add_child(skin_intro)
 
 	if has_skin:
 		var got_lbl := Label.new()

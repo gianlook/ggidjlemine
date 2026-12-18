@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 121) — Eventos más variados
+
+**Qué se hizo:**
+Siguiendo el plan de jugabilidad/retención de la parte 112: antes solo existía un evento (Halloween), y su único beneficio era una skin. Se agregaron 3 eventos más a lo largo del año — Evento de Fin de Año (20 dic–2 ene), Día del Minero (10–17 mar) y Aniversario de la mina (1–10 jun) — que, al no tener arte nuevo para una skin propia todavía, en cambio dan algo mecánico: un bonus de producción AUTOMÁTICO de +15/20% mientras dura el evento (se prende y apaga solo con la fecha, sin ningún botón ni timer propio) más un regalo de Cristales de una sola vez por evento. El sistema de eventos pasó de "solo Halloween con skin" a soportar cualquier combinación de skin/bonus/regalo por evento, sin romper el Halloween existente.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `EVENTS` con 3 entradas nuevas (`fin_de_ano`/`dia_del_minero`/`aniversario`, cada una con `bonus_pct`/`crystals_reward`, sin `skin`); `claimed_event_crystal_ids` (estado, guardado/cargado) + `event_bonus_multiplier`/`claim_event_crystals` nuevos; `_speed_and_effect_multiplier` ahora también incluye el bonus del evento activo.
+- `game/scripts/Main.gd`: `_fill_event_popup` extendido para mostrar el nombre vía Localization (Halloween sigue mostrando su texto de siempre, no localizado, sin romperse), el bonus de producción activo y un botón para reclamar el regalo de Cristales — las secciones de skin solo aparecen si el evento tiene una (Halloween).
+- `game/scripts/Localization.gd`: 6 claves nuevas (3 nombres de evento + 3 strings de interfaz).
+
+**Cómo verificar:**
+1. Hoy (18 de diciembre) no hay ningún evento corriendo — Tienda no muestra la sección "Event", como antes.
+2. Verificado con Godot + Xvfb forzando temporalmente el evento activo (harness, ya revertido): el popup de Tienda muestra "Year-End Event", "+20% production", y un botón "Claim gift (10.0 Crystals)"; al reclamarlo, el Dinero/Cristales suben exactamente lo prometido (0→10.0) y el botón pasa a "You already claimed this event's gift."
+3. Verificado por código que las 3 fechas nuevas están bien calculadas, incluyendo el cruce de año del Evento de Fin de Año (20 dic–2 ene): 25 dic y 1 ene caen adentro, 10 dic y 5 ene caen afuera.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Del plan de jugabilidad/retención de la parte 112 queda 1 ítem grande: Mina cronometrada (modo de alta velocidad con mejor puntaje personal, sin backend) — conviene una sesión dedicada. Del plan de inmersión quedan: paralaje, vigas más detalladas, cable trenzado del ascensor, más variación por bioma (necesitarían arte/SVG nuevo). Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 120) — Nivel de cuenta del jugador
 
 **Qué se hizo:**

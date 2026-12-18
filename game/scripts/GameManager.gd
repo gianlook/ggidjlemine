@@ -467,7 +467,59 @@ const EVENTS := [
 		"start_month": 10, "start_day": 20,
 		"end_month": 11, "end_day": 2,
 	},
+	# Fase 16 (parte 121) — plan de jugabilidad, "eventos más variados": el
+	# único evento de antes (Halloween) solo daba una skin — estos 3 nuevos
+	# no tienen skin propia (no hay arte nuevo todavía para sus temas), pero
+	# SÍ dan un bonus de producción automático mientras duran + un regalo de
+	# Cristales de una sola vez, para que haya algo especial corriendo varias
+	# veces al año y no solo en Halloween.
+	{
+		"id": "fin_de_ano",
+		"name": "event_fin_de_ano_name",
+		"skin": "",
+		"bonus_pct": 20.0,
+		"crystals_reward": 10.0,
+		"start_month": 12, "start_day": 20,
+		"end_month": 1, "end_day": 2,
+	},
+	{
+		"id": "dia_del_minero",
+		"name": "event_dia_del_minero_name",
+		"skin": "",
+		"bonus_pct": 15.0,
+		"crystals_reward": 8.0,
+		"start_month": 3, "start_day": 10,
+		"end_month": 3, "end_day": 17,
+	},
+	{
+		"id": "aniversario",
+		"name": "event_aniversario_name",
+		"skin": "",
+		"bonus_pct": 15.0,
+		"crystals_reward": 8.0,
+		"start_month": 6, "start_day": 1,
+		"end_month": 6, "end_day": 10,
+	},
 ]
+
+var claimed_event_crystal_ids: Array = []
+
+func event_bonus_multiplier() -> float:
+	var ev := current_event()
+	if ev.is_empty():
+		return 1.0
+	return 1.0 + float(ev.get("bonus_pct", 0.0)) / 100.0
+
+func claim_event_crystals() -> float:
+	var ev := current_event()
+	if ev.is_empty():
+		return 0.0
+	var reward: float = float(ev.get("crystals_reward", 0.0))
+	if reward <= 0.0 or claimed_event_crystal_ids.has(ev["id"]):
+		return 0.0
+	claimed_event_crystal_ids.append(ev["id"])
+	grant_crystals(reward)
+	return reward
 
 # ---------- Estado ----------
 var money: float = 0.0
@@ -805,7 +857,7 @@ func floor_unlock_discount_multiplier() -> float:
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier() * research_production_multiplier() * mineral_album_bonus_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier() * research_production_multiplier() * mineral_album_bonus_multiplier() * event_bonus_multiplier()
 
 
 # ---------- Beneficios de PREMIUM ----------
@@ -2581,6 +2633,7 @@ func save_game() -> void:
 		"expedition_reward": expedition_reward,
 		"minerals_collected": minerals_collected,
 		"account_xp": account_xp,
+		"claimed_event_crystal_ids": claimed_event_crystal_ids,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
@@ -2658,6 +2711,9 @@ func load_game() -> void:
 	if typeof(saved_minerals_collected) == TYPE_ARRAY:
 		minerals_collected = saved_minerals_collected.duplicate()
 	account_xp = parsed.get("account_xp", 0.0)
+	var saved_claimed_event_ids = parsed.get("claimed_event_crystal_ids", [])
+	if typeof(saved_claimed_event_ids) == TYPE_ARRAY:
+		claimed_event_crystal_ids = saved_claimed_event_ids.duplicate()
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])

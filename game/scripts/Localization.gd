@@ -473,6 +473,14 @@ const STRINGS := {
 	"account_title_capataz": {"es": "Capataz", "en": "Foreman"},
 	"account_title_jefe_mina": {"es": "Jefe de mina", "en": "Mine boss"},
 	"account_title_leyenda": {"es": "Leyenda de la mina", "en": "Mine legend"},
+
+	# Fase 16 (parte 121) — Eventos más variados.
+	"event_fin_de_ano_name": {"es": "Evento de Fin de Año", "en": "Year-End Event"},
+	"event_dia_del_minero_name": {"es": "Día del Minero", "en": "Miner's Day"},
+	"event_aniversario_name": {"es": "Aniversario de la mina", "en": "Mine Anniversary"},
+	"event_bonus_active": {"es": "Mientras dure el evento: +%d%% de producción en toda la mina.", "en": "While the event lasts: +%d%% production across the whole mine."},
+	"event_crystals_claim_btn": {"es": "Reclamar regalo (%s Cristales)", "en": "Claim gift (%s Crystals)"},
+	"event_crystals_claimed": {"es": "Ya reclamaste el regalo de este evento.", "en": "You already claimed this event's gift."},
 }
 
 
