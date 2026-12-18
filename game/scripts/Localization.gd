@@ -481,6 +481,19 @@ const STRINGS := {
 	"event_bonus_active": {"es": "Mientras dure el evento: +%d%% de producción en toda la mina.", "en": "While the event lasts: +%d%% production across the whole mine."},
 	"event_crystals_claim_btn": {"es": "Reclamar regalo (%s Cristales)", "en": "Claim gift (%s Crystals)"},
 	"event_crystals_claimed": {"es": "Ya reclamaste el regalo de este evento.", "en": "You already claimed this event's gift."},
+
+	# Fase 16 (parte 122) — Mina cronometrada.
+	"recompensas_section_chrono_mine": {"es": "Mina cronometrada", "en": "Chrono Mine"},
+	"chrono_mine_title": {"es": "Mina cronometrada", "en": "Chrono Mine"},
+	"chrono_mine_open_btn": {"es": "Correr", "en": "Run"},
+	"chrono_mine_intro": {"es": "%d segundos a velocidad x%d. Superá tu récord personal y ganá %s Cristales.", "en": "%d seconds at x%d speed. Beat your personal best and win %s Crystals."},
+	"chrono_mine_start_btn": {"es": "¡Arrancar!", "en": "Start!"},
+	"chrono_mine_again_btn": {"es": "Correr de nuevo", "en": "Run again"},
+	"chrono_mine_score": {"es": "Ganado: %s", "en": "Earned: %s"},
+	"chrono_mine_running_note": {"es": "La mina está produciendo a x%d mientras dura la ronda.", "en": "The mine is producing at x%d while the round lasts."},
+	"chrono_mine_best": {"es": "Récord personal: %s", "en": "Personal best: %s"},
+	"chrono_mine_result_record": {"es": "¡Nuevo récord! Ganaste %s en la ronda.", "en": "New record! You earned %s this round."},
+	"chrono_mine_result_normal": {"es": "Ganaste %s en la ronda — no superaste tu récord esta vez.", "en": "You earned %s this round — didn't beat your record this time."},
 }
 
 

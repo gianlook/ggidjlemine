@@ -705,6 +705,15 @@ var _vein_challenge_taps_lbl: Label = null
 var _three_chests_result: Dictionary = {}
 var _three_chests_chosen: int = -1
 
+# Fase 16 (parte 122) — "Mina cronometrada", mismo patrón de token que
+# Carrera de Pico/el desafío de "¡Veta encontrada!".
+var _chrono_mine_active: bool = false
+var _chrono_mine_start_earned: float = 0.0
+var _chrono_mine_last_result: Dictionary = {}
+var _chrono_mine_round_token: int = 0
+var _chrono_mine_timer_lbl: Label = null
+var _chrono_mine_score_lbl: Label = null
+
 # Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
 # destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
 # "pesada" solo pasa cuando hay una acción real (señal state_changed) o, como
@@ -5951,6 +5960,26 @@ func _fill_recompensas_popup(container: VBoxContainer) -> void:
 	chests_open_btn.pressed.connect(func(): _open_three_chests_popup())
 	container.add_child(chests_open_btn)
 
+	container.add_child(HSeparator.new())
+
+	# Fase 16 (parte 122) — último ítem del plan de jugabilidad: Mina
+	# cronometrada. Igual criterio que las secciones de arriba: solo la
+	# entrada acá, el juego en sí vive en su propio popup.
+	var chrono_title := Label.new()
+	chrono_title.text = Localization.t("recompensas_section_chrono_mine")
+	chrono_title.add_theme_font_size_override("font_size", 16)
+	chrono_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(chrono_title)
+	var chrono_desc := Label.new()
+	chrono_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	chrono_desc.text = Localization.t("chrono_mine_best") % GameManager.format_number(GameManager.chrono_best_score)
+	container.add_child(chrono_desc)
+	var chrono_open_btn := Button.new()
+	chrono_open_btn.text = Localization.t("chrono_mine_open_btn")
+	chrono_open_btn.icon = ICON_FIRE
+	chrono_open_btn.pressed.connect(func(): _open_chrono_mine_popup())
+	container.add_child(chrono_open_btn)
+
 
 # ============================================================
 # Rueda de bonus — distinta de la bonificación por anuncio ("¡Veta
@@ -8043,6 +8072,114 @@ func _fill_account_level_popup(container: VBoxContainer) -> void:
 	sources_lbl.modulate = Color(1, 1, 1, 0.65)
 	sources_lbl.text = Localization.t("account_xp_sources")
 	container.add_child(sources_lbl)
+
+
+# ============================================================
+# Mina cronometrada (Fase 16, parte 122) — último ítem del plan de
+# jugabilidad/retención (inspirado en "Chrono Mine" de Idle Miner Tycoon,
+# pero con récord PERSONAL guardado local, sin backend ni tabla online).
+# Una ronda corta a velocidad x3 (ver GameManager.chrono_mine_speed_
+# multiplier) — el puntaje es cuánto Dinero se ganó de verdad en esa
+# ventana (diferencia de total_money_earned antes/después). Superar el
+# récord personal da Cristales de premio.
+# ============================================================
+
+func _open_chrono_mine_popup() -> void:
+	_open_popup(Localization.t("chrono_mine_title"), func(container):
+		_fill_chrono_mine_popup(container)
+	, Color(0.85, 0.35, 0.25))
+
+
+func _fill_chrono_mine_popup(container: VBoxContainer) -> void:
+	if _chrono_mine_active:
+		_build_chrono_mine_play_ui(container)
+		return
+
+	if not _chrono_mine_last_result.is_empty():
+		var r: Dictionary = _chrono_mine_last_result
+		var result_lbl := Label.new()
+		result_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		result_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		result_lbl.add_theme_font_size_override("font_size", 18)
+		result_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+		var key: String = "chrono_mine_result_record" if r["is_record"] else "chrono_mine_result_normal"
+		result_lbl.text = Localization.t(key) % GameManager.format_number(float(r["score"]))
+		container.add_child(result_lbl)
+		container.add_child(HSeparator.new())
+
+	var best_lbl := Label.new()
+	best_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	best_lbl.modulate = Color(1, 1, 1, 0.75)
+	best_lbl.text = Localization.t("chrono_mine_best") % GameManager.format_number(GameManager.chrono_best_score)
+	container.add_child(best_lbl)
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = Localization.t("chrono_mine_intro") % [int(GameManager.CHRONO_MINE_DURATION_SECONDS), int(GameManager.CHRONO_MINE_SPEED_MULTIPLIER), GameManager.format_number(GameManager.CHRONO_MINE_RECORD_BONUS_CRYSTALS)]
+	container.add_child(intro)
+
+	var start_btn := Button.new()
+	start_btn.text = Localization.t("chrono_mine_again_btn") if not _chrono_mine_last_result.is_empty() else Localization.t("chrono_mine_start_btn")
+	start_btn.icon = ICON_FIRE
+	start_btn.pressed.connect(func():
+		_chrono_mine_active = true
+		_chrono_mine_last_result = {}
+		_refresh_open_popup()
+		_run_chrono_mine_round()
+	)
+	container.add_child(start_btn)
+
+
+func _build_chrono_mine_play_ui(container: VBoxContainer) -> void:
+	var hud := HBoxContainer.new()
+	hud.add_theme_constant_override("separation", 14)
+	hud.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	_chrono_mine_score_lbl = Label.new()
+	_chrono_mine_score_lbl.text = Localization.t("chrono_mine_score") % GameManager.format_number(0.0)
+	_chrono_mine_score_lbl.add_theme_font_size_override("font_size", 16)
+	hud.add_child(_chrono_mine_score_lbl)
+
+	_chrono_mine_timer_lbl = Label.new()
+	_chrono_mine_timer_lbl.text = "%ds" % int(ceil(GameManager.CHRONO_MINE_DURATION_SECONDS))
+	_chrono_mine_timer_lbl.add_theme_font_size_override("font_size", 16)
+	_chrono_mine_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	hud.add_child(_chrono_mine_timer_lbl)
+	container.add_child(hud)
+
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	note.modulate = Color(1, 1, 1, 0.65)
+	note.text = Localization.t("chrono_mine_running_note") % int(GameManager.CHRONO_MINE_SPEED_MULTIPLIER)
+	container.add_child(note)
+
+
+# Token-guarded (mismo criterio que _run_tap_rush_round): si el popup se
+# cierra a mitad de la ronda, el token ya no coincide y el bucle corta solo
+# sin tocar nodos liberados. La ronda en sí (el bonus de velocidad x3) sigue
+# corriendo igual hasta el final aunque el popup se haya cerrado — dura
+# pocos segundos, se banca sin problema.
+func _run_chrono_mine_round() -> void:
+	_chrono_mine_round_token += 1
+	var token := _chrono_mine_round_token
+	GameManager.start_chrono_mine()
+	_chrono_mine_start_earned = GameManager.total_money_earned
+	var time_left: float = GameManager.CHRONO_MINE_DURATION_SECONDS
+	while time_left > 0.0:
+		await get_tree().create_timer(0.1).timeout
+		if token != _chrono_mine_round_token:
+			return
+		time_left -= 0.1
+		if is_instance_valid(_chrono_mine_timer_lbl):
+			_chrono_mine_timer_lbl.text = "%ds" % int(ceil(max(time_left, 0.0)))
+		if is_instance_valid(_chrono_mine_score_lbl):
+			_chrono_mine_score_lbl.text = Localization.t("chrono_mine_score") % GameManager.format_number(GameManager.total_money_earned - _chrono_mine_start_earned)
+	if token != _chrono_mine_round_token:
+		return
+	var score: float = GameManager.total_money_earned - _chrono_mine_start_earned
+	_chrono_mine_last_result = GameManager.end_chrono_mine(score)
+	_chrono_mine_active = false
+	_refresh_open_popup()
 
 
 # Lista las 5 minas del juego. La activa se marca, las bloqueadas explican

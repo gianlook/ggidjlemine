@@ -857,7 +857,7 @@ func floor_unlock_discount_multiplier() -> float:
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier() * research_production_multiplier() * mineral_album_bonus_multiplier() * event_bonus_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier() * research_production_multiplier() * mineral_album_bonus_multiplier() * event_bonus_multiplier() * chrono_mine_speed_multiplier()
 
 
 # ---------- Beneficios de PREMIUM ----------
@@ -2183,6 +2183,39 @@ func _add_account_xp(amount: float) -> void:
 		emit_signal("account_level_up", new_level)
 
 
+# ---------- Mina cronometrada ----------
+# Fase 16 (parte 122) — último ítem del plan de jugabilidad/retención
+# (inspirado en "Chrono Mine" de Idle Miner Tycoon, pero sin backend ni
+# tabla de posiciones online — acá el "récord" es PERSONAL, guardado local):
+# una ronda corta a velocidad x3, el puntaje es cuánto Dinero se ganó de
+# verdad en esos segundos (Main.gd mide la diferencia de total_money_earned
+# antes/después). Superar el récord personal da Cristales de premio.
+const CHRONO_MINE_DURATION_SECONDS := 20.0
+const CHRONO_MINE_SPEED_MULTIPLIER := 3.0
+const CHRONO_MINE_RECORD_BONUS_CRYSTALS := 3.0
+
+var chrono_mode_active: bool = false
+var chrono_best_score: float = 0.0
+
+func chrono_mine_speed_multiplier() -> float:
+	return CHRONO_MINE_SPEED_MULTIPLIER if chrono_mode_active else 1.0
+
+func start_chrono_mine() -> void:
+	chrono_mode_active = true
+	emit_signal("state_changed")
+
+# `score` = Dinero ganado durante la ronda (ver _run_chrono_mine_round en
+# Main.gd). Devuelve si fue récord nuevo, el puntaje y el récord actual.
+func end_chrono_mine(score: float) -> Dictionary:
+	chrono_mode_active = false
+	var is_record: bool = score > chrono_best_score
+	if is_record:
+		chrono_best_score = score
+		grant_crystals(CHRONO_MINE_RECORD_BONUS_CRYSTALS)
+	emit_signal("state_changed")
+	return {"is_record": is_record, "score": score, "best": chrono_best_score}
+
+
 # ---------- Rueda de bonus ----------
 
 func can_spin_wheel_free() -> bool:
@@ -2634,6 +2667,7 @@ func save_game() -> void:
 		"minerals_collected": minerals_collected,
 		"account_xp": account_xp,
 		"claimed_event_crystal_ids": claimed_event_crystal_ids,
+		"chrono_best_score": chrono_best_score,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
@@ -2714,6 +2748,7 @@ func load_game() -> void:
 	var saved_claimed_event_ids = parsed.get("claimed_event_crystal_ids", [])
 	if typeof(saved_claimed_event_ids) == TYPE_ARRAY:
 		claimed_event_crystal_ids = saved_claimed_event_ids.duplicate()
+	chrono_best_score = parsed.get("chrono_best_score", 0.0)
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])

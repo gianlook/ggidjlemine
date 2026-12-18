@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 122) — Mina cronometrada
+
+**Qué se hizo:**
+Último ítem del plan de jugabilidad/retención de la parte 112 (inspirado en "Chrono Mine" de Idle Miner Tycoon, pero con récord PERSONAL guardado local — sin backend ni tabla de posiciones online, que quedó explícitamente fuera de alcance en el plan original). Una ronda corta de 20 segundos a velocidad x3 en toda la mina; el puntaje es cuánto Dinero se ganó de verdad en esa ventana. Superar el récord personal da 3.0 Cristales de premio. Con esto se completan los 12 ítems del plan de jugabilidad/retención de la parte 112.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `CHRONO_MINE_*` (constantes) + `chrono_mode_active`/`chrono_best_score` (el récord se guarda/carga, el modo en curso no) + `chrono_mine_speed_multiplier`/`start_chrono_mine`/`end_chrono_mine` nuevos; `_speed_and_effect_multiplier` ahora también incluye el x3 mientras la ronda está en curso.
+- `game/scripts/Main.gd`: `_open_chrono_mine_popup`/`_fill_chrono_mine_popup`/`_build_chrono_mine_play_ui`/`_run_chrono_mine_round` nuevos (mismo patrón de token-guarded async loop que Carrera de Pico); sección de entrada nueva dentro de `_fill_recompensas_popup`, después de Tres cofres.
+- `game/scripts/Localization.gd`: 11 claves nuevas (`chrono_mine_*`/`recompensas_section_chrono_mine`).
+
+**Cómo verificar:**
+1. Recompensas → sección "Chrono Mine" debajo de Tres cofres, con el récord personal actual.
+2. Al tocar "¡Arrancar!", la mina pasa a producir a x3 (se nota también en el ritmo del HUD de arriba) durante 20 segundos, con un contador en vivo de cuánto se ganó y la cuenta regresiva.
+3. Al terminar, "¡Nuevo récord! Ganaste X en la ronda" (o el mensaje normal si no se superó) y un botón para correr de nuevo.
+4. Verificado con Godot + Xvfb forzando un piso automatizado (3 capturas: la intro con "Personal best: 0.0", la ronda en curso con "+3.0/sec (automatic)" en el HUD, y el resultado "New record! You earned 70.1" con "+1.1/sec" de vuelta a la normalidad) + un print puente confirmando que `chrono_mode_active` se prendió y apagó en el momento correcto y que el récord quedó guardado exactamente con el puntaje de la ronda.
+
+**Costo:** $0.
+
+**Pendientes / notas:** El plan de jugabilidad/retención de la parte 112 queda **completo** (12/12 ítems). Del plan de inmersión quedan 4 ítems, todos necesitarían arte/SVG nuevo: paralaje, vigas más detalladas, cable trenzado del ascensor, más variación visual por bioma — convendría encararlos en una sesión dedicada al arte. Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito ("Sigue con todo, solo avisame cuando hayas terminado con todo").
+
+---
+
 ## [2026-12-18] Fase 16 (parte 121) — Eventos más variados
 
 **Qué se hizo:**
