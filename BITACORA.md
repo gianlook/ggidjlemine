@@ -15,6 +15,34 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 15 (parte 113) — Racha de regreso, 18 Logros nuevos, destellos de mineral y chispas del ascensor
+
+**Qué se hizo:**
+El usuario pidió seguir ejecutando lo que quedaba pendiente de los 2 planes de la parte 112, a mi criterio de prioridad. Se avanzó con 4 piezas más (2 de jugabilidad, 2 de inmersión):
+1. **Racha de regreso** (plan de jugabilidad, ítem 4): premia volver TODOS los días, no solo "hay algo nuevo cada 24hs" (eso ya lo cubría el cofre diario). Ciclo de 7 días con premio creciente en Cristales (2 → 3 → 4 → 5 → 7 → 10 → 15); se reclama una vez cada 24hs, y si pasan más de 48hs sin volver, la racha se corta y arranca de nuevo en Día 1 (nunca se pierde nada ya ganado, solo el avance de la racha). Vive adentro del mismo popup/ícono del cofre diario — no hacía falta un ícono más en una barra que recién se simplificó.
+2. **18 Logros nuevos** (plan de jugabilidad, ítem 12, "más logros de largo plazo"): de 15 a 33, usando los mismos 7 tipos de métrica que ya existían (ampliación de contenido pura, sin tocar ninguna lógica) — llenando huecos entre los que ya había y sumando metas de fin de partida (Nivel 1000, las 25 minas, los 5 Continentes, hasta 1 Cuatrillón de Dinero ganado).
+3. **Destellos de mineral** (plan de inmersión, ítem 5): 2 por piso, un brillo breve y ocasional sobre las grietas de roca, sugiriendo mineral de verdad reflejando la luz.
+4. **Chispas en la polea del Ascensorista** (plan de inmersión, ítem 8): saltan ocasionalmente mientras el cable está en uso de verdad (automatizado), simulando fricción metal contra metal.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `LOGIN_STREAK_*` (constantes) + `login_streak_count`/`login_streak_last_claim` (estado, guardado/cargado) + `can_claim_login_streak`/`login_streak_seconds_left`/`login_streak_next_day`/`login_streak_reward_for_day`/`claim_login_streak` nuevos; `ACHIEVEMENTS` con 18 entradas nuevas.
+- `game/scripts/Main.gd`: `_fill_login_streak_section` nuevo, llamado desde `_fill_daily_chest_popup`; `daily_chest_badge_dot` ahora también se prende por la Racha; `_spawn_elevator_sparks`/`ELEVATOR_SPARK_COLORS` nuevos, llamado desde `_update_elevator_cable`; `_add_floor_ore_glints`/`FLOOR_ORE_GLINT_COUNT` nuevos, llamado desde `_build_floor_row`.
+- `game/scripts/Localization.gd`: `login_streak_*` (4 claves) + 36 claves nuevas de Logros (`ach_*_name`/`ach_*_desc` × 18).
+
+**Cómo verificar:**
+1. Cofre diario → debajo del cofre, "Return streak" con 7 círculos numerados, el de hoy resaltado en dorado, texto con el premio del día y un botón para reclamar.
+2. Al reclamar, el círculo de hoy pasa a verde (completado), el siguiente se resalta en dorado, y el mensaje cambia a "ya reclamaste hoy, volvé en X" — probado además corriendo el reloj 6 veces seguidas (25hs cada vez) para confirmar que el ciclo completo de 7 días vuelve a arrancar en Día 1 sin romperse.
+3. Recompensas → Logros: la lista ahora tiene 33 en vez de 15 (confirmado por código: las 66 claves de nombre/descripción de las 33 entradas existen todas en Localization.gd, ninguna quedó sin traducir).
+4. En la mina, cada piso tiene 2 destellos ocasionales de mineral sobre la roca.
+5. Con el Ascensorista automatizado, de vez en cuando salta una chispita en la polea de arriba (confirmado forzando una a mano para la captura, ya que su chance normal es baja por cuadro).
+6. Verificado con Godot + Xvfb (5 capturas: Racha Día 1, Racha ya reclamada, Racha tras completar un ciclo de 7, Logros/Misiones con las métricas forzadas a valores altos, y una chispa del ascensor), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** De los 2 planes de la parte 112 quedan: Expedición, Mina cronometrada, Puntos de Investigación + arbolito de mejoras, Álbum de minerales, 3er minijuego de azar, Eventos más variados, Nivel/XP de cuenta, mini-desafío en "veta encontrada" (jugabilidad); y paralaje, vigas más detalladas, estalactitas/goteo, humo en el carrito, cable trenzado, degradé de luz direccional, más variación por bioma (inmersión). Notificaciones push queda descartado para la versión Web (depende de permisos nativos de plataforma). Los más grandes (Puntos de Investigación + árbol de mejoras, Expedición con su propio temporizador, paralaje) conviene encararlos en sesiones dedicadas, uno a la vez.
+
+---
+
 ## [2026-12-17] Fase 15 (parte 112) — Plan de jugabilidad/retención + inmersión de la mina (evaluando Idle Miner Tycoon), primeras 3 piezas ejecutadas
 
 **Qué se hizo:**

@@ -212,6 +212,18 @@ const DAILY_CHEST_COOLDOWN_SECONDS := 24.0 * 3600.0
 const DAILY_CHEST_MONEY_PCT := 5.0        # % de total_money_earned
 const DAILY_CHEST_MONEY_MIN := 25.0       # piso para que valga la pena incluso recién empezando
 
+# ---------- Racha de regreso (Fase 15, parte 113) ----------
+# A pedido del usuario, plan de jugabilidad/retención: premiar volver todos
+# los días, no solo "hay algo nuevo cada 24hs" (eso ya lo cubre el cofre
+# diario). Mismo criterio de ventana móvil de 24hs para poder reclamar de
+# nuevo; si pasan 48hs SIN reclamar, la racha se corta y vuelve a Día 1 (no
+# hay penalidad más allá de perder la racha — nunca se le quita nada ya
+# ganado). Ciclo de 7 días, premio creciente, después vuelve a empezar.
+const LOGIN_STREAK_COOLDOWN_SECONDS := 24.0 * 3600.0
+const LOGIN_STREAK_BREAK_SECONDS := 48.0 * 3600.0
+const LOGIN_STREAK_CYCLE_DAYS := 7
+const LOGIN_STREAK_REWARDS := [2.0, 3.0, 4.0, 5.0, 7.0, 10.0, 15.0]
+
 # ---------- Misiones diarias ----------
 # 3 misiones fijas (no sorteadas) que se reinician cada 24hs, mismo criterio
 # de "ventana móvil" que el cofre diario — pero acá hace falta reiniciar
@@ -260,6 +272,30 @@ const ACHIEVEMENTS := [
 	{"id": "continent_2", "name": "ach_continent_2_name", "desc": "ach_continent_2_desc", "type": "continents_unlocked_count", "value": 2, "reward": 40.0},
 	{"id": "money_1m", "name": "ach_money_1m_name", "desc": "ach_money_1m_desc", "type": "lifetime_money_earned", "value": 1000000.0, "reward": 10.0},
 	{"id": "money_1b", "name": "ach_money_1b_name", "desc": "ach_money_1b_desc", "type": "lifetime_money_earned", "value": 1000000000.0, "reward": 35.0},
+
+	# Fase 15 (parte 113) — a pedido del usuario, plan de jugabilidad/
+	# retención: "más Logros de largo plazo". Mismos 7 "type" que ya existían
+	# (ver achievement_metric más arriba) — pura ampliación de contenido,
+	# llenando huecos entre los que ya había y sumando metas de fin de
+	# partida (Nivel 1000, las 25 minas, los 5 Continentes).
+	{"id": "money_1k", "name": "ach_money_1k_name", "desc": "ach_money_1k_desc", "type": "lifetime_money_earned", "value": 1000.0, "reward": 3.0},
+	{"id": "floors_10", "name": "ach_floors_10_name", "desc": "ach_floors_10_desc", "type": "floors_unlocked_total", "value": 10, "reward": 8.0},
+	{"id": "floors_50", "name": "ach_floors_50_name", "desc": "ach_floors_50_desc", "type": "floors_unlocked_total", "value": 50, "reward": 25.0},
+	{"id": "floors_200", "name": "ach_floors_200_name", "desc": "ach_floors_200_desc", "type": "floors_unlocked_total", "value": 200, "reward": 60.0},
+	{"id": "floors_400", "name": "ach_floors_400_name", "desc": "ach_floors_400_desc", "type": "floors_unlocked_total", "value": 400, "reward": 100.0},
+	{"id": "level_250", "name": "ach_level_250_name", "desc": "ach_level_250_desc", "type": "max_floor_level", "value": 250, "reward": 45.0},
+	{"id": "level_500", "name": "ach_level_500_name", "desc": "ach_level_500_desc", "type": "max_floor_level", "value": 500, "reward": 80.0},
+	{"id": "level_1000", "name": "ach_level_1000_name", "desc": "ach_level_1000_desc", "type": "max_floor_level", "value": 1000, "reward": 150.0},
+	{"id": "prestige_50", "name": "ach_prestige_50_name", "desc": "ach_prestige_50_desc", "type": "prestige_count", "value": 50, "reward": 100.0},
+	{"id": "prestige_100", "name": "ach_prestige_100_name", "desc": "ach_prestige_100_desc", "type": "prestige_count", "value": 100, "reward": 200.0},
+	{"id": "pot_25", "name": "ach_pot_25_name", "desc": "ach_pot_25_desc", "type": "potenciadores_collected", "value": 25, "reward": 35.0},
+	{"id": "pot_50", "name": "ach_pot_50_name", "desc": "ach_pot_50_desc", "type": "potenciadores_collected", "value": 50, "reward": 60.0},
+	{"id": "pot_100", "name": "ach_pot_100_name", "desc": "ach_pot_100_desc", "type": "potenciadores_collected", "value": 100, "reward": 120.0},
+	{"id": "mines_10", "name": "ach_mines_10_name", "desc": "ach_mines_10_desc", "type": "mines_unlocked_count", "value": 10, "reward": 70.0},
+	{"id": "mines_25", "name": "ach_mines_25_name", "desc": "ach_mines_25_desc", "type": "mines_unlocked_count", "value": 25, "reward": 150.0},
+	{"id": "continent_5", "name": "ach_continent_5_name", "desc": "ach_continent_5_desc", "type": "continents_unlocked_count", "value": 5, "reward": 200.0},
+	{"id": "money_1t", "name": "ach_money_1t_name", "desc": "ach_money_1t_desc", "type": "lifetime_money_earned", "value": 1000000000000.0, "reward": 70.0},
+	{"id": "money_1qa", "name": "ach_money_1qa_name", "desc": "ach_money_1qa_desc", "type": "lifetime_money_earned", "value": 1000000000000000.0, "reward": 180.0},
 ]
 
 var unlocked_achievements: Array = []
@@ -503,6 +539,11 @@ var ad_bonus_minutes: float = 0.0
 # nunca se abrió uno, así que el primero está disponible apenas se juega por
 # primera vez, sin tener que esperar 24hs.
 var daily_chest_last_claim: float = 0.0
+# login_streak_count: cuántos días SEGUIDOS lleva reclamados (0 = nunca
+# reclamó ninguno todavía). login_streak_last_claim: mismo criterio que
+# daily_chest_last_claim (0.0 = nunca reclamada).
+var login_streak_count: int = 0
+var login_streak_last_claim: float = 0.0
 
 # Mismo criterio que daily_chest_last_claim (0.0 = nunca girada, así el
 # primer giro gratis está disponible apenas se juega por primera vez).
@@ -1606,6 +1647,44 @@ func claim_daily_chest() -> float:
 	return reward
 
 
+func can_claim_login_streak() -> bool:
+	return Time.get_unix_time_from_system() - login_streak_last_claim >= LOGIN_STREAK_COOLDOWN_SECONDS
+
+
+func login_streak_seconds_left() -> float:
+	return max(0.0, LOGIN_STREAK_COOLDOWN_SECONDS - (Time.get_unix_time_from_system() - login_streak_last_claim))
+
+
+# Si ya se cortó la racha (nunca reclamó, o pasaron 48hs sin reclamar),
+# reclamar ahora arranca de nuevo en el Día 1 — esto es lo que ve el
+# jugador en el popup ANTES de tocar el botón, así que está separado de
+# claim_login_streak() (que además actualiza el estado de verdad).
+func login_streak_next_day() -> int:
+	var now := Time.get_unix_time_from_system()
+	if login_streak_last_claim <= 0.0 or now - login_streak_last_claim >= LOGIN_STREAK_BREAK_SECONDS:
+		return 1
+	return (login_streak_count % LOGIN_STREAK_CYCLE_DAYS) + 1
+
+
+func login_streak_reward_for_day(day: int) -> float:
+	return LOGIN_STREAK_REWARDS[clampi(day - 1, 0, LOGIN_STREAK_REWARDS.size() - 1)]
+
+
+func claim_login_streak() -> float:
+	if not can_claim_login_streak():
+		return 0.0
+	var now := Time.get_unix_time_from_system()
+	if login_streak_last_claim <= 0.0 or now - login_streak_last_claim >= LOGIN_STREAK_BREAK_SECONDS:
+		login_streak_count = 0
+	login_streak_count += 1
+	login_streak_last_claim = now
+	var day: int = ((login_streak_count - 1) % LOGIN_STREAK_CYCLE_DAYS) + 1
+	var reward: float = login_streak_reward_for_day(day)
+	grant_crystals(reward)
+	emit_signal("state_changed")
+	return reward
+
+
 # ---------- Misiones diarias ----------
 
 # Si ya pasaron 24hs desde que arrancó el ciclo actual, lo reinicia (progreso
@@ -2154,6 +2233,8 @@ func save_game() -> void:
 		"music_muted": music_muted,
 		"language": language,
 		"daily_chest_last_claim": daily_chest_last_claim,
+		"login_streak_count": login_streak_count,
+		"login_streak_last_claim": login_streak_last_claim,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
@@ -2217,6 +2298,8 @@ func load_game() -> void:
 	music_muted = parsed.get("music_muted", false)
 	language = parsed.get("language", "es")
 	daily_chest_last_claim = parsed.get("daily_chest_last_claim", 0.0)
+	login_streak_count = int(parsed.get("login_streak_count", 0))
+	login_streak_last_claim = parsed.get("login_streak_last_claim", 0.0)
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])

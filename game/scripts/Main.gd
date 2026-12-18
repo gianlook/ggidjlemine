@@ -1066,6 +1066,14 @@ func _update_elevator_cable() -> void:
 	var mid_point := (top_point + cage_top) / 2.0 + Vector2(sway, 0)
 	elevator_cable.points = PackedVector2Array([top_point, mid_point, cage_top])
 
+	# Fase 15 (parte 113) — chispitas en la polea mientras el cable está en
+	# uso de verdad (Ascensorista automatizado) — a pedido del usuario, plan
+	# de inmersión de la mina. Chance baja por cuadro (~1 cada 2 seg a 60fps)
+	# en vez de un temporizador propio: _update_elevator_cable ya corre en
+	# cada _process, no hace falta nada más para "cada tanto".
+	if GameManager.roles["ascensorista"].get("automated", false) and randf() < 0.008:
+		_spawn_elevator_sparks(elevator_cable.global_position + top_point)
+
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
 # genérico de Godot. Un solo Theme aplicado en la raíz alcanza para vestir
@@ -1748,6 +1756,37 @@ func _spawn_coal_chips(pos: Vector2) -> void:
 		tween.chain().tween_callback(chip.queue_free)
 
 
+# Fase 15 (parte 113) — chispitas de la polea del Ascensorista mientras el
+# cable está en uso de verdad (automatizado) — a pedido del usuario, plan de
+# inmersión de la mina. Mismo patrón que _spawn_coal_chips, colores e
+# impulso distintos (blanco/amarillo brillante, salpican para los costados
+# y hacia abajo, como fricción metal contra metal).
+const ELEVATOR_SPARK_COLORS := [
+	Color(1.0, 0.95, 0.75),
+	Color(1.0, 0.82, 0.35),
+]
+
+func _spawn_elevator_sparks(pos: Vector2) -> void:
+	var spark_count := 2
+	for i in range(spark_count):
+		var spark := ColorRect.new()
+		var spark_size: float = randf_range(2.0, 4.0)
+		spark.size = Vector2(spark_size, spark_size)
+		spark.color = ELEVATOR_SPARK_COLORS[randi() % ELEVATOR_SPARK_COLORS.size()]
+		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fx_layer.add_child(spark)
+		spark.global_position = pos + Vector2(randf_range(-2.0, 2.0), 0.0)
+		var dir := Vector2(randf_range(-1.0, 1.0), randf_range(0.3, 1.0)).normalized()
+		var dist: float = randf_range(8.0, 16.0)
+		var target: Vector2 = spark.position + dir * dist
+
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(spark, "position", target, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(spark, "modulate:a", 0.0, 0.22)
+		tween.chain().tween_callback(spark.queue_free)
+
+
 # Monedas saltando — ver COIN_PARTICLE_COLORS más arriba. Mismo patrón que
 # _spawn_coal_chips (ColorRects chicos, saltan y se desvanecen), solo con
 # otra paleta y un salto un poco más alto/lento para que se lea distinto
@@ -2413,7 +2452,10 @@ func _refresh_labels() -> void:
 	# no aplica es mejor sacarla del medio).
 	no_ads_badge.visible = not GameManager.ads_are_removed()
 
-	if GameManager.can_claim_daily_chest():
+	# Fase 15 (parte 113): el mismo ícono/popup del cofre diario ahora también
+	# tiene la Racha de regreso adentro (ver _fill_daily_chest_popup) — el
+	# puntito avisa si hay CUALQUIERA de los 2 para reclamar, no solo el cofre.
+	if GameManager.can_claim_daily_chest() or GameManager.can_claim_login_streak():
 		daily_chest_badge_dot.visible = true
 		daily_chest_btn.tooltip_text = "Cofre diario — ¡listo para abrir!"
 	else:
@@ -3323,6 +3365,9 @@ func _build_floor_row(i: int) -> Control:
 	# de la viñeta, por debajo de los Mineros) suman profundidad/vida sin
 	# tocar ninguno de los 26 fondos de piso.
 	_add_floor_dust_motes(row)
+	# Fase 15 (parte 113) — destellos de mineral sobre las grietas, mismo
+	# criterio que las motitas de arriba.
+	_add_floor_ore_glints(row)
 
 	# Cuántos Mineros picando a la vez le tocan a este piso, según su Nivel
 	# (ver GameManager.floor_miner_count) — solo aplica a pisos automatizados:
@@ -3893,6 +3938,33 @@ func _add_floor_dust_motes(row: Control) -> void:
 			if is_instance_valid(mote):
 				mote.position.y = base_y
 		)
+
+
+# Fase 15 (parte 113) — destellos ocasionales sobre las grietas/vetas de roca
+# (ver TEX_FLOOR_CRACKS) sugiriendo que hay mineral brillando con la luz — a
+# pedido del usuario, plan de inmersión de la mina. Mismo ícono que ya usa el
+# HUD (ICON_SPARKLE), sin arte nuevo. Cada uno destella bien rápido y después
+# espera un buen rato (el loop entero, no solo el destello, dura `wait+flash`,
+# así no son todos sincronizados entre sí ni adentro del mismo piso).
+const FLOOR_ORE_GLINT_COUNT := 2
+
+func _add_floor_ore_glints(row: Control) -> void:
+	for i in range(FLOOR_ORE_GLINT_COUNT):
+		var glint := TextureRect.new()
+		glint.texture = ICON_SPARKLE
+		glint.custom_minimum_size = Vector2(12, 12)
+		glint.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		glint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glint.modulate = Color(1.0, 0.95, 0.7, 0.0)
+		glint.position = Vector2(randf_range(30.0, 380.0), randf_range(20.0, ROW_HEIGHT - 30.0))
+		row.add_child(glint)
+
+		var wait: float = randf_range(3.0, 7.0)
+		var tw := create_tween()
+		tw.set_loops(500)
+		tw.tween_property(glint, "modulate:a", 1.0, 0.15).set_delay(wait).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(glint, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
 
 
 # Construye el TextureRect de la sombra en sí (sin agregarlo a nadie ni
@@ -5508,6 +5580,75 @@ func _fill_daily_chest_popup(container: VBoxContainer) -> void:
 		lbl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl2.text = "Ya abriste el cofre de hoy. Volvé en %s por el siguiente." % _format_offline_duration(GameManager.daily_chest_seconds_left())
 		container.add_child(lbl2)
+
+	container.add_child(HSeparator.new())
+	_fill_login_streak_section(container)
+
+
+# Fase 15 (parte 113) — a pedido del usuario, plan de jugabilidad/retención:
+# premiar volver TODOS los días, no solo "hay algo nuevo cada 24hs" (eso ya
+# lo cubre el cofre diario, de más arriba). Mismo ícono/popup que el cofre —
+# no hace falta un ícono más en una barra que recién se vino a simplificar.
+func _fill_login_streak_section(container: VBoxContainer) -> void:
+	var title := Label.new()
+	title.text = Localization.t("login_streak_title")
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(title)
+
+	var next_day: int = GameManager.login_streak_next_day()
+
+	var dots_row := HBoxContainer.new()
+	dots_row.add_theme_constant_override("separation", 6)
+	dots_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	container.add_child(dots_row)
+	for day in range(1, GameManager.LOGIN_STREAK_CYCLE_DAYS + 1):
+		var dot := Panel.new()
+		dot.custom_minimum_size = Vector2(28, 28)
+		var dot_sb := StyleBoxFlat.new()
+		if day < next_day:
+			dot_sb.bg_color = Color(0.298, 0.686, 0.314)
+		elif day == next_day:
+			dot_sb.bg_color = Color(0.89, 0.63, 0.14)
+		else:
+			dot_sb.bg_color = Color(0.22, 0.19, 0.16)
+		dot_sb.corner_radius_top_left = 14
+		dot_sb.corner_radius_top_right = 14
+		dot_sb.corner_radius_bottom_left = 14
+		dot_sb.corner_radius_bottom_right = 14
+		dot.add_theme_stylebox_override("panel", dot_sb)
+		var dot_lbl := Label.new()
+		dot_lbl.text = "%d" % day
+		dot_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		dot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dot_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dot_lbl.add_theme_font_size_override("font_size", 13)
+		dot.add_child(dot_lbl)
+		dots_row.add_child(dot)
+
+	var streak_reward: float = GameManager.login_streak_reward_for_day(next_day)
+	if GameManager.can_claim_login_streak():
+		var streak_lbl := Label.new()
+		streak_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		streak_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		streak_lbl.text = Localization.t("login_streak_claim_desc") % [next_day, GameManager.format_number(streak_reward)]
+		container.add_child(streak_lbl)
+
+		var streak_btn := Button.new()
+		streak_btn.text = Localization.t("login_streak_claim_btn")
+		streak_btn.icon = ICON_CRYSTAL
+		streak_btn.pressed.connect(func():
+			GameManager.claim_login_streak()
+			SoundManager.play_sfx("chest")
+			_refresh_open_popup()
+		)
+		container.add_child(streak_btn)
+	else:
+		var streak_lbl2 := Label.new()
+		streak_lbl2.autowrap_mode = TextServer.AUTOWRAP_WORD
+		streak_lbl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		streak_lbl2.text = Localization.t("login_streak_wait_desc") % _format_offline_duration(GameManager.login_streak_seconds_left())
+		container.add_child(streak_lbl2)
 
 
 # ============================================================
