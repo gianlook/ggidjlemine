@@ -49,6 +49,22 @@ const BIOME_FAMILY_BY_MINE_ID := {
 	"meteorito": "cosmico", "estrella": "cosmico", "nebulosa": "cosmico",
 	"cometa": "cosmico", "supernova": "cosmico",
 }
+# Fase 16 (parte 124) — plan de inmersión, "más variación visual por
+# bioma": además del overlay de arriba, el color de las motitas de polvo y
+# los destellos de mineral (ver _add_floor_dust_motes/_add_floor_ore_glints)
+# ahora cambia por familia — para que cada bioma se sienta distinto no solo
+# en el fondo, también en el ambiente que flota encima.
+const BIOME_ACCENT_COLOR_BY_FAMILY := {
+	"": Color(0.95, 0.9, 0.75),
+	"metal": Color(0.95, 0.75, 0.50),
+	"gema": Color(0.88, 0.55, 0.95),
+	"rara": Color(0.65, 0.95, 0.88),
+	"cosmico": Color(0.62, 0.65, 1.0),
+}
+
+func _current_biome_accent_color() -> Color:
+	var family: String = BIOME_FAMILY_BY_MINE_ID.get(_current_mine_id(), "")
+	return BIOME_ACCENT_COLOR_BY_FAMILY.get(family, BIOME_ACCENT_COLOR_BY_FAMILY[""])
 # Sombra ovalada a los pies de Minero/Ascensorista/Recolector — a pedido del
 # usuario de que la mina se vea "más realista": sin esto los personajes
 # flotaban sobre el piso sin apoyo visual. Se agrega como hijo del propio
@@ -550,6 +566,12 @@ var role_slot_pulse_tweens: Dictionary = {}
 var floors_container: VBoxContainer
 var floors_stack: Control
 var floors_scroll: ScrollContainer
+# Fase 16 (parte 124) — capa de fondo del paralaje (ver _build_floors_section/
+# _update_parallax_background): se mueve a una fracción del scroll real, para
+# dar sensación de profundidad (como si hubiera roca de verdad más atrás).
+var parallax_bg_layer: TextureRect
+const PARALLAX_BG_HEIGHT := 3000.0
+const PARALLAX_SPEED_FACTOR := 0.25
 var elevator_sprite: TextureRect
 var collector_sprite: TextureRect
 # Fase 13 (parte 111): sombra del Almacenero, ver _process/_build_ground_
@@ -1015,6 +1037,7 @@ func _process(delta: float) -> void:
 	_pickaxe_sfx_cooldown = max(0.0, _pickaxe_sfx_cooldown - delta)
 	_update_miner_bob()
 	_update_elevator_cable()
+	_update_parallax_background()
 	# Fase 13 (parte 111): la sombra del Almacenero sigue su X (camina al
 	# almacén y vuelve) pero nunca su Y (ver collector_shadow más arriba) —
 	# así se queda pegada al piso en vez de flotar con sus pisadas.
@@ -1162,6 +1185,15 @@ func _compute_cable_braid_points(top_point: Vector2, mid_point: Vector2, cage_to
 			step += 1
 	pts.append(cage_top)
 	return pts
+
+
+# Fase 16 (parte 124) — plan de inmersión, "paralaje": la capa de fondo se
+# mueve a 1/4 de lo que se mueve el scroll real — se nota más roca "detrás"
+# de la que ya se bajó, sin tener que animar nada por piso.
+func _update_parallax_background() -> void:
+	if not is_instance_valid(parallax_bg_layer) or not is_instance_valid(floors_scroll):
+		return
+	parallax_bg_layer.position.y = -float(floors_scroll.scroll_vertical) * PARALLAX_SPEED_FACTOR
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -2147,7 +2179,26 @@ func _build_top_bar() -> Control:
 	return top_bar
 
 
-func _build_floors_section() -> ScrollContainer:
+func _build_floors_section() -> Control:
+	# Fase 16 (parte 124) — plan de inmersión, último ítem: paralaje. Un
+	# envoltorio (Control libre, no VBox) con la capa de fondo PRIMERO (no
+	# scrollea con el contenido — se mueve sola, más despacio, en
+	# _update_parallax_background) y el ScrollContainer real encima — mismo
+	# espacio total que antes (size_flags_vertical se mueve acá), sin romper
+	# el layout general de `root`.
+	var wrapper := Control.new()
+	wrapper.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	wrapper.clip_contents = true
+
+	parallax_bg_layer = TextureRect.new()
+	parallax_bg_layer.texture = TEX_FLOOR_CRACKS
+	parallax_bg_layer.stretch_mode = TextureRect.STRETCH_TILE
+	parallax_bg_layer.modulate = Color(1, 1, 1, 0.3)
+	parallax_bg_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parallax_bg_layer.anchor_right = 1.0
+	parallax_bg_layer.offset_bottom = PARALLAX_BG_HEIGHT
+	wrapper.add_child(parallax_bg_layer)
+
 	var scroll := ScrollContainer.new()
 	floors_scroll = scroll
 	# Antes tenía una altura fija (320px) — quedaba como una cajita chica de
@@ -2155,7 +2206,7 @@ func _build_floors_section() -> ScrollContainer:
 	# se estira para ocupar TODO el alto que sobra dentro de `root` (el resto
 	# son elementos de tamaño fijo: escena del pozo, paneles de rol si están
 	# visibles) — así la mina llena la pantalla de punta a punta.
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 	# Los 30 pisos entran siempre (ya no hace falta la "ventana" de rendimiento
@@ -2467,7 +2518,8 @@ func _build_floors_section() -> ScrollContainer:
 	lantern_tw.tween_property(lantern, "modulate", Color(1.3, 1.1, 0.75), 0.9)
 	lantern_tw.tween_property(lantern, "modulate", Color(1.0, 1.0, 1.0), 0.9)
 
-	return scroll
+	wrapper.add_child(scroll)
+	return wrapper
 
 
 # Actualización liviana: solo cambia texto/estado de botones que ya existen
@@ -4083,11 +4135,12 @@ func _play_manual_collector_hop() -> void:
 const FLOOR_DUST_MOTE_COUNT := 3
 
 func _add_floor_dust_motes(row: Control) -> void:
+	var accent: Color = _current_biome_accent_color()
 	for i in range(FLOOR_DUST_MOTE_COUNT):
 		var mote := ColorRect.new()
 		var sz: float = randf_range(2.0, 4.0)
 		mote.size = Vector2(sz, sz)
-		mote.color = Color(0.95, 0.9, 0.75, 0.0)
+		mote.color = Color(accent.r, accent.g, accent.b, 0.0)
 		mote.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var base_y: float = randf_range(20.0, ROW_HEIGHT - 30.0)
 		mote.position = Vector2(randf_range(30.0, 380.0), base_y)
@@ -4115,6 +4168,7 @@ func _add_floor_dust_motes(row: Control) -> void:
 const FLOOR_ORE_GLINT_COUNT := 2
 
 func _add_floor_ore_glints(row: Control) -> void:
+	var accent: Color = _current_biome_accent_color()
 	for i in range(FLOOR_ORE_GLINT_COUNT):
 		var glint := TextureRect.new()
 		glint.texture = ICON_SPARKLE
@@ -4122,7 +4176,7 @@ func _add_floor_ore_glints(row: Control) -> void:
 		glint.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		glint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		glint.modulate = Color(1.0, 0.95, 0.7, 0.0)
+		glint.modulate = Color(accent.r, accent.g, accent.b, 0.0)
 		glint.position = Vector2(randf_range(30.0, 380.0), randf_range(20.0, ROW_HEIGHT - 30.0))
 		row.add_child(glint)
 

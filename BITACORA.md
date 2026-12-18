@@ -15,6 +15,26 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 124) — Paralaje + más variación visual por bioma (plan de inmersión COMPLETO)
+
+**Qué se hizo:**
+Últimas 2 piezas del plan de inmersión de la parte 112, cerrando ese plan entero (y con él, los 2 planes completos de la parte 112 — jugabilidad/retención e inmersión):
+1. **Paralaje** (ítem 1): la mina scrolleable ahora tiene una capa de fondo separada, detrás de todo, que se mueve a 1/4 de la velocidad del scroll real — sugiere que hay roca de verdad más atrás de la que ya se bajó, en vez de un fondo plano pegado 1:1 al contenido. Hecho reestructurando `_build_floors_section` (antes devolvía el ScrollContainer directo; ahora un envoltorio Control con la capa de paralaje primero y el ScrollContainer encima, mismo espacio total, sin romper el resto del layout) y reusando la textura de grietas que ya existía (sin arte nuevo).
+2. **Más variación visual por bioma** (ítem 6, último del plan): las motitas de polvo y los destellos de mineral (parte 112/113) ahora cambian de color según la familia de bioma activa (metal/gema/rara/cósmico/carbón) — antes eran siempre dorado, sin importar la mina. Cada bioma tiene su propio acento: cálido-metálico, violeta-gema, frío-fosforescente, azul-cósmico.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: `_build_floors_section` ahora devuelve un `Control` envoltorio en vez de un `ScrollContainer` directo; `parallax_bg_layer`/`PARALLAX_BG_HEIGHT`/`PARALLAX_SPEED_FACTOR` nuevos + `_update_parallax_background` (llamado desde `_process`); `BIOME_ACCENT_COLOR_BY_FAMILY`/`_current_biome_accent_color` nuevos; `_add_floor_dust_motes`/`_add_floor_ore_glints` ahora usan el color de acento en vez de uno fijo.
+
+**Cómo verificar:**
+1. Al scrollear la mina, el fondo detrás se mueve más despacio que el contenido — se nota más al scrollear rápido o lejos.
+2. Verificado con Godot + Xvfb (3 capturas: la mina en reposo sin regresión de layout, scrolleada hasta el piso 15-27 confirmando que todo sigue andando bien, y cambiando a la mina Esmeralda —familia "gema"— confirmando el overlay verde ya existente + las motitas/destellos ahora tintados en vez de dorado fijo) + un print puente confirmando la matemática del paralaje (scroll=900 → fondo se movió exactamente -225, el 25% esperado).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Con esto quedan **completos los 2 planes enteros** de la parte 112 (12/12 ítems de jugabilidad/retención + 8/8 ítems de inmersión). Notificaciones push sigue descartado para la versión Web (depende de permisos nativos de plataforma, fuera de alcance del export Web). No queda nada pendiente del pedido del usuario ("Sigue con todo, solo avisame cuando hayas terminado con todo") — se le avisa ahora que todo terminó.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 123) — Vigas remachadas y cable trenzado del ascensor
 
 **Qué se hizo:**
