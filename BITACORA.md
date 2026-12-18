@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 123) — Vigas remachadas y cable trenzado del ascensor
+
+**Qué se hizo:**
+2 piezas más del plan de inmersión de la parte 112, ambas sin arte/SVG nuevo (generadas en código, mismo criterio que la parte 116):
+1. **Vigas más detalladas** (ítem 2): las vigas del pozo del ascensor (antes una barra plana de un solo color) ahora tienen un filo más claro arriba (efecto biselado) y 4 remaches chicos a lo largo — se leen como vigas remachadas de verdad, no una barra lisa.
+2. **Cable trenzado** (ítem 5): un segundo hilo fino en zigzag, superpuesto al cable principal del ascensor, en un tono más claro — sugiere las hebras trenzadas de un cable de verdad sin necesitar una textura nueva.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: `_rebuild_elevator_shaft_bg` ahora agrega un filo + 4 remaches por cada viga; `elevator_cable_braid` (Line2D nuevo) + `_compute_cable_braid_points` nuevos, actualizado desde `_update_elevator_cable` junto con el cable principal.
+
+**Cómo verificar:**
+1. En el pozo del ascensor, cada viga entre pisos tiene un filo más claro arriba y 4 remaches chicos.
+2. El cable del ascensor ahora tiene una segunda línea fina en zigzag superpuesta, sugiriendo hebras trenzadas.
+3. Verificado con Godot + Xvfb (2 capturas ampliadas: el cable con su zigzag visible junto al malacate, y una viga con los 4 remaches), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** Del plan de inmersión de la parte 112 quedan 2 ítems: paralaje (el fondo se mueve más despacio que el primer plano al scrollear) y más variación visual por bioma — ambos planeados sin arte nuevo, reusando el mismo criterio de generación en código. Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 122) — Mina cronometrada
 
 **Qué se hizo:**

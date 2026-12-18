@@ -565,6 +565,10 @@ var elevator_status_label: Label
 # cuadro a cuadro en _process, ya que uno de sus 2 puntos sigue al Ascensorista.
 var shaft_bg_layer: Control
 var elevator_cable: Line2D
+# Fase 16 (parte 123) — plan de inmersión, "cable trenzado": un segundo
+# Line2D más fino, en zigzag sobre el mismo recorrido del cable principal,
+# sugiriendo las hebras trenzadas sin necesitar una textura nueva.
+var elevator_cable_braid: Line2D
 # Viga (Panel) de cada piso, por índice — a pedido del usuario (plan de 100+
 # mejoras, "plataforma de aterrizaje marcada"): se resalta la viga del piso
 # donde el Ascensorista se detiene a recoger (ver _elevator_pass), reusando
@@ -1123,6 +1127,8 @@ func _update_elevator_cable() -> void:
 	var sway: float = sin(Time.get_ticks_msec() / 1000.0 * 1.6) * min(4.0, (cage_top.y - top_point.y) * 0.03)
 	var mid_point := (top_point + cage_top) / 2.0 + Vector2(sway, 0)
 	elevator_cable.points = PackedVector2Array([top_point, mid_point, cage_top])
+	if is_instance_valid(elevator_cable_braid):
+		elevator_cable_braid.points = _compute_cable_braid_points(top_point, mid_point, cage_top)
 
 	# Fase 15 (parte 113) — chispitas en la polea mientras el cable está en
 	# uso de verdad (Ascensorista automatizado) — a pedido del usuario, plan
@@ -1131,6 +1137,31 @@ func _update_elevator_cable() -> void:
 	# cada _process, no hace falta nada más para "cada tanto".
 	if GameManager.roles["ascensorista"].get("automated", false) and randf() < 0.008:
 		_spawn_elevator_sparks(elevator_cable.global_position + top_point)
+
+
+# Fase 16 (parte 123) — puntos en zigzag sobre el mismo recorrido de 2
+# tramos del cable principal (top→mid, mid→cage), alternando el lado a cada
+# paso — sugiere las hebras trenzadas sin necesitar una textura nueva.
+const CABLE_BRAID_SEGMENTS_PER_PART := 5
+const CABLE_BRAID_AMPLITUDE := 1.6
+
+func _compute_cable_braid_points(top_point: Vector2, mid_point: Vector2, cage_top: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var path := [top_point, mid_point, cage_top]
+	var step := 0
+	for seg_i in range(2):
+		var a: Vector2 = path[seg_i]
+		var b: Vector2 = path[seg_i + 1]
+		var dir: Vector2 = b - a
+		var perp: Vector2 = Vector2(-dir.y, dir.x).normalized() if dir.length() > 0.001 else Vector2.RIGHT
+		for s in range(CABLE_BRAID_SEGMENTS_PER_PART):
+			var t: float = float(s) / float(CABLE_BRAID_SEGMENTS_PER_PART)
+			var base: Vector2 = a.lerp(b, t)
+			var side: float = 1.0 if step % 2 == 0 else -1.0
+			pts.append(base + perp * CABLE_BRAID_AMPLITUDE * side)
+			step += 1
+	pts.append(cage_top)
+	return pts
 
 
 # Tema visual propio (Fase 2.6) — antes todos los botones eran el gris
@@ -2371,6 +2402,12 @@ func _build_floors_section() -> ScrollContainer:
 	elevator_cable.points = PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
 	rail_layer.add_child(elevator_cable)
 
+	elevator_cable_braid = Line2D.new()
+	elevator_cable_braid.width = 1.2
+	elevator_cable_braid.default_color = Color(0.42, 0.37, 0.30, 0.65)
+	elevator_cable_braid.points = PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
+	rail_layer.add_child(elevator_cable_braid)
+
 	var winch := Panel.new()
 	var winch_sb := StyleBoxFlat.new()
 	winch_sb.bg_color = Color(0.165, 0.137, 0.106)
@@ -3218,6 +3255,33 @@ func _rebuild_elevator_shaft_bg(total_height: float) -> void:
 		shaft_bg_layer.add_child(beam)
 		if beam_floor_index >= 0:
 			_shaft_beam_by_floor[beam_floor_index] = beam
+
+		# Fase 16 (parte 123) — plan de inmersión, "vigas más detalladas": un
+		# filo más claro arriba (efecto biselado, sin arte nuevo) + remaches
+		# chicos a lo largo — para que se lea como una viga remachada de
+		# verdad, no una barra lisa de un solo color.
+		var beam_highlight := ColorRect.new()
+		beam_highlight.color = Color(0.35, 0.27, 0.20, 0.55)
+		beam_highlight.position = Vector2(0, beam_y - 3.0)
+		beam_highlight.size = Vector2(ELEVATOR_SHAFT_WIDTH, 1.5)
+		beam_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shaft_bg_layer.add_child(beam_highlight)
+
+		var rivet_count := 4
+		for r in range(rivet_count):
+			var rivet_x: float = (ELEVATOR_SHAFT_WIDTH / float(rivet_count + 1)) * float(r + 1)
+			var rivet := Panel.new()
+			var rivet_sb := StyleBoxFlat.new()
+			rivet_sb.bg_color = Color(0.12, 0.095, 0.07)
+			rivet_sb.corner_radius_top_left = 2
+			rivet_sb.corner_radius_top_right = 2
+			rivet_sb.corner_radius_bottom_left = 2
+			rivet_sb.corner_radius_bottom_right = 2
+			rivet.add_theme_stylebox_override("panel", rivet_sb)
+			rivet.position = Vector2(rivet_x - 1.5, beam_y - 1.5)
+			rivet.size = Vector2(3, 3)
+			rivet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			shaft_bg_layer.add_child(rivet)
 
 
 # Fila compacta para pisos todavía no desbloqueados — no hay nada animado
