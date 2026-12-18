@@ -376,6 +376,28 @@ const STRINGS := {
 	"login_streak_claim_desc": {"es": "Día %d de 7 — volviste hoy, llevate %s Cristales.", "en": "Day %d of 7 — you came back today, take %s Crystals."},
 	"login_streak_claim_btn": {"es": "Reclamar racha", "en": "Claim streak"},
 	"login_streak_wait_desc": {"es": "Ya reclamaste hoy. Volvé mañana (en %s) para seguir la racha — si pasan más de 48hs sin volver, se reinicia.", "en": "Already claimed today. Come back tomorrow (in %s) to keep the streak — if more than 48h pass without returning, it resets."},
+
+	# Fase 16 (parte 114) — Puntos de Investigación + árbol de mejoras permanentes.
+	"recompensas_section_research": {"es": "Investigación", "en": "Research"},
+	"research_intro": {"es": "Cada Logro desbloqueado te da 1 Punto de Investigación. Gastalos en mejoras PERMANENTES — a diferencia de los potenciadores, nunca se vencen.", "en": "Every unlocked Achievement gives you 1 Research Point. Spend them on PERMANENT upgrades — unlike boosters, they never expire."},
+	"research_open_btn": {"es": "Ver árbol (%d Puntos)", "en": "View tree (%d Points)"},
+	"research_title": {"es": "Árbol de Investigación", "en": "Research Tree"},
+	"research_points_available": {"es": "Puntos de Investigación: %d", "en": "Research Points: %d"},
+	"research_unlock_btn": {"es": "Investigar (%d)", "en": "Research (%d)"},
+	"research_locked_btn": {"es": "Requiere %d Puntos", "en": "Requires %d Points"},
+	"research_unlocked_btn": {"es": "Desbloqueado", "en": "Unlocked"},
+	"research_picos_name": {"es": "Picos afilados", "en": "Sharpened picks"},
+	"research_picos_desc": {"es": "+2% de producción en toda la mina, para siempre.", "en": "+2% production across the whole mine, forever."},
+	"research_poleas_name": {"es": "Poleas reforzadas", "en": "Reinforced pulleys"},
+	"research_poleas_desc": {"es": "+3% de producción en toda la mina, para siempre.", "en": "+3% production across the whole mine, forever."},
+	"research_carretillas_name": {"es": "Carretillas livianas", "en": "Light wheelbarrows"},
+	"research_carretillas_desc": {"es": "+3% de producción en toda la mina, para siempre.", "en": "+3% production across the whole mine, forever."},
+	"research_ojo_mineral_name": {"es": "Ojo para el mineral", "en": "Eye for ore"},
+	"research_ojo_mineral_desc": {"es": "-3% en el costo de desbloquear pisos, para siempre.", "en": "-3% floor unlock costs, forever."},
+	"research_memoria_mina_name": {"es": "Memoria de la mina", "en": "Mine's memory"},
+	"research_memoria_mina_desc": {"es": "+50% al límite de horas de ganancias offline.", "en": "+50% to the offline-earnings time cap."},
+	"research_instinto_prestigio_name": {"es": "Instinto de prestigio", "en": "Prestige instinct"},
+	"research_instinto_prestigio_desc": {"es": "+5% de bonus de prestigio permanente, además de tus Cristales.", "en": "+5% permanent prestige bonus, on top of your Crystals."},
 }
 
 

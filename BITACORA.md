@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 114) — Puntos de Investigación + árbol de mejoras permanentes
+
+**Qué se hizo:**
+Siguiendo el plan de jugabilidad/retención de la parte 112 (ítem 5, inspirado en los "Research Points" de Idle Miner Tycoon): una segunda moneda, ganada 1 por cada Logro desbloqueado, gastable en un arbolito PERMANENTE de 6 mejoras (nunca se vencen, a diferencia de los potenciadores). Es lineal a propósito — hay que comprar el nodo N-1 antes que el N — porque con solo 6 nodos una ramificación real sería más complejidad de UI que valor. Los 6 nodos: Picos afilados (+2% producción), Poleas reforzadas (+3%), Carretillas livianas (+3%), Ojo para el mineral (-3% costo de desbloqueo de pisos), Memoria de la mina (+50% al límite de horas de ganancias offline) e Instinto de prestigio (+5% de bonus de prestigio permanente). Los efectos se engancharon en los 4 "cuellos de botella" de multiplicadores que ya existían en GameManager (`_speed_and_effect_multiplier`, `floor_unlock_discount_multiplier`, `prestige_multiplier`, el tope de horas offline), así que no hizo falta tocar lógica dispersa por el resto del código. Entrada nueva adentro del popup de Recompensas (sección, no ícono nuevo) con el total de Puntos disponibles; al tocarla abre el árbol en su propio popup (mismo criterio que Carrera de Pico).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `RESEARCH_TREE` (array de 6 nodos) + `research_points`/`research_unlocked` (estado, guardado/cargado) + `can_unlock_research_node`/`unlock_research_node`/`_research_effect_sum`/`research_production_multiplier`/`research_unlock_discount_multiplier`/`research_offline_cap_multiplier`/`research_prestige_bonus_pct` nuevos; `_check_achievements` ahora también suma 1 Punto de Investigación por Logro; los 4 multiplicadores/tope mencionados arriba ahora incluyen el aporte del árbol.
+- `game/scripts/Main.gd`: `_open_research_popup`/`_fill_research_popup` nuevos (lista de 6 filas con nombre/descripción/costo/estado, mismo patrón de tarjeta que Logros/Misiones); sección de entrada nueva dentro de `_fill_recompensas_popup`, después de Carrera de Pico.
+- `game/scripts/Localization.gd`: 12 claves de los 6 nodos (`research_*_name`/`desc`) + 7 claves de la interfaz del popup/sección de entrada.
+
+**Cómo verificar:**
+1. Recompensas → sección "Research"/"Investigación" debajo de Carrera de Pico, mostrando el total de Puntos disponibles en el botón.
+2. Al tocarla se abre "Research Tree" con los 6 nodos: bloqueados en gris (candado, requiere N Puntos), el siguiente disponible con botón "Research (N)" activo, y los ya comprados en "Unlocked" (deshabilitado).
+3. Verificado con Godot + Xvfb (3 capturas: árbol recién abierto con 10 Puntos y todo bloqueado salvo el primero, árbol tras comprar los 2 primeros nodos —7 Puntos restantes, 1−2=7 correcto—, y la sección de entrada dentro de Recompensas mostrando "View tree (7 Points)"), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** De los 2 planes de la parte 112 quedan, en jugabilidad: Expedición, Mina cronometrada, Álbum de minerales, 3er minijuego de azar, Eventos más variados, Nivel/XP de cuenta, mini-desafío en "veta encontrada"; en inmersión: paralaje, vigas más detalladas, estalactitas/goteo, humo en el carrito, cable trenzado, degradé de luz direccional, más variación por bioma. Notificaciones push sigue descartado para la versión Web. A pedido del usuario ("Sigue con todo, solo avisame cuando hayas terminado con todo"), se continúa sin pausar a confirmar hasta terminar ambos planes enteros.
+
+---
+
 ## [2026-12-18] Fase 15 (parte 113) — Racha de regreso, 18 Logros nuevos, destellos de mineral y chispas del ascensor
 
 **Qué se hizo:**

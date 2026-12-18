@@ -789,11 +789,11 @@ func role_effect_multiplier(role_name: String) -> float:
 func floor_unlock_discount_multiplier() -> float:
 	var buff: Dictionary = active_buffs["descuento"]
 	var base: float = 1.0 - buff["pct"] / 100.0 if buff["active"] else 1.0
-	return base * premium_discount_multiplier() * pet_discount_multiplier()
+	return base * premium_discount_multiplier() * pet_discount_multiplier() * research_unlock_discount_multiplier()
 
 
 func _speed_and_effect_multiplier(role_name: String) -> float:
-	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier()
+	return global_speed_multiplier() * role_effect_multiplier(role_name) * prestige_multiplier() * current_mine_speed_multiplier() * premium_production_multiplier() * skin_permanent_multiplier(role_name) * pet_production_multiplier() * research_production_multiplier()
 
 
 # ---------- Beneficios de PREMIUM ----------
@@ -815,9 +815,11 @@ func ads_are_removed() -> bool:
 
 
 # Bono permanente por Cristales — a diferencia de los potenciadores, nunca
-# se vence ni se pierde (solo crece al prestigiar de nuevo).
+# se vence ni se pierde (solo crece al prestigiar de nuevo). El nodo
+# "Instinto de prestigio" del árbol de Investigación (ver research_prestige_
+# bonus_pct) suma un % fijo más, aparte del que ya dan los Cristales.
 func prestige_multiplier() -> float:
-	return 1.0 + crystals * PRESTIGE_PCT_PER_CRYSTAL / 100.0
+	return 1.0 + (crystals * PRESTIGE_PCT_PER_CRYSTAL + research_prestige_bonus_pct()) / 100.0
 
 
 # Punto único para regalar Cristales (ej. premio de un minijuego) — no pasa
@@ -1793,8 +1795,78 @@ func _check_achievements() -> void:
 		if achievement_metric(a["type"]) >= float(a["value"]):
 			unlocked_achievements.append(id)
 			crystals += float(a["reward"])
+			# Fase 16 (parte 114) — cada Logro también da 1 Punto de
+			# Investigación (ver RESEARCH_TREE más abajo), aparte de los
+			# Cristales de siempre.
+			research_points += 1
 			emit_signal("achievement_unlocked", id)
 			emit_signal("state_changed")
+
+
+# ---------- Puntos de Investigación / árbol de mejoras permanentes ----------
+# Fase 16 (parte 114) — a pedido del usuario, plan de jugabilidad/retención
+# (inspirado en los "Research Points" de Idle Miner Tycoon): una segunda
+# moneda, ganada 1 por cada Logro desbloqueado (ver _check_achievements más
+# arriba), gastada en un arbolito chico de 6 mejoras PERMANENTES — nunca se
+# vencen ni se pierden, a diferencia de los potenciadores. Es LINEAL a
+# propósito (hay que comprar el nodo N-1 antes que el N): con solo 6 nodos,
+# una ramificación de verdad sería más complejidad de UI que valor real.
+const RESEARCH_TREE := [
+	{"id": "picos", "name": "research_picos_name", "desc": "research_picos_desc", "cost": 1, "effect": "production_pct", "value": 2.0},
+	{"id": "poleas", "name": "research_poleas_name", "desc": "research_poleas_desc", "cost": 2, "effect": "production_pct", "value": 3.0},
+	{"id": "carretillas", "name": "research_carretillas_name", "desc": "research_carretillas_desc", "cost": 3, "effect": "production_pct", "value": 3.0},
+	{"id": "ojo_mineral", "name": "research_ojo_mineral_name", "desc": "research_ojo_mineral_desc", "cost": 4, "effect": "unlock_discount_pct", "value": 3.0},
+	{"id": "memoria_mina", "name": "research_memoria_mina_name", "desc": "research_memoria_mina_desc", "cost": 5, "effect": "offline_cap_pct", "value": 50.0},
+	{"id": "instinto_prestigio", "name": "research_instinto_prestigio_name", "desc": "research_instinto_prestigio_desc", "cost": 6, "effect": "prestige_bonus_pct", "value": 5.0},
+]
+
+var research_points: int = 0
+var research_unlocked: Array = []   # ids de RESEARCH_TREE ya comprados
+
+
+func can_unlock_research_node(index: int) -> bool:
+	if index < 0 or index >= RESEARCH_TREE.size():
+		return false
+	var node: Dictionary = RESEARCH_TREE[index]
+	if research_unlocked.has(node["id"]):
+		return false
+	if index > 0 and not research_unlocked.has(RESEARCH_TREE[index - 1]["id"]):
+		return false
+	return research_points >= int(node["cost"])
+
+
+func unlock_research_node(index: int) -> bool:
+	if not can_unlock_research_node(index):
+		return false
+	var node: Dictionary = RESEARCH_TREE[index]
+	research_points -= int(node["cost"])
+	research_unlocked.append(node["id"])
+	emit_signal("state_changed")
+	return true
+
+
+func _research_effect_sum(effect: String) -> float:
+	var total := 0.0
+	for node in RESEARCH_TREE:
+		if research_unlocked.has(node["id"]) and node["effect"] == effect:
+			total += float(node["value"])
+	return total
+
+
+func research_production_multiplier() -> float:
+	return 1.0 + _research_effect_sum("production_pct") / 100.0
+
+
+func research_unlock_discount_multiplier() -> float:
+	return 1.0 - _research_effect_sum("unlock_discount_pct") / 100.0
+
+
+func research_offline_cap_multiplier() -> float:
+	return 1.0 + _research_effect_sum("offline_cap_pct") / 100.0
+
+
+func research_prestige_bonus_pct() -> float:
+	return _research_effect_sum("prestige_bonus_pct")
 
 
 # ---------- Rueda de bonus ----------
@@ -2235,6 +2307,8 @@ func save_game() -> void:
 		"daily_chest_last_claim": daily_chest_last_claim,
 		"login_streak_count": login_streak_count,
 		"login_streak_last_claim": login_streak_last_claim,
+		"research_points": research_points,
+		"research_unlocked": research_unlocked,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
@@ -2300,6 +2374,10 @@ func load_game() -> void:
 	daily_chest_last_claim = parsed.get("daily_chest_last_claim", 0.0)
 	login_streak_count = int(parsed.get("login_streak_count", 0))
 	login_streak_last_claim = parsed.get("login_streak_last_claim", 0.0)
+	research_points = int(parsed.get("research_points", 0))
+	var saved_research_unlocked = parsed.get("research_unlocked", [])
+	if typeof(saved_research_unlocked) == TYPE_ARRAY:
+		research_unlocked = saved_research_unlocked.duplicate()
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])
@@ -2475,7 +2553,7 @@ func _apply_offline_earnings(last_save_time: float) -> void:
 	var elapsed: float = now - last_save_time
 	if elapsed < OFFLINE_EARNINGS_MIN_SECONDS:
 		return
-	elapsed = min(elapsed, OFFLINE_EARNINGS_CAP_SECONDS)
+	elapsed = min(elapsed, OFFLINE_EARNINGS_CAP_SECONDS * research_offline_cap_multiplier())
 
 	for key in active_buffs.keys():
 		var buff: Dictionary = active_buffs[key]

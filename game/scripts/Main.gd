@@ -5700,6 +5700,26 @@ func _fill_recompensas_popup(container: VBoxContainer) -> void:
 	tap_rush_open_btn.pressed.connect(func(): _open_tap_rush_popup())
 	container.add_child(tap_rush_open_btn)
 
+	container.add_child(HSeparator.new())
+
+	# Fase 16 (parte 114) — igual que "Carrera de Pico": el árbol de
+	# Investigación tiene su propio popup (6 filas + descripciones no caben
+	# cómodas como una sección más), acá solo va la entrada.
+	var research_title := Label.new()
+	research_title.text = Localization.t("recompensas_section_research")
+	research_title.add_theme_font_size_override("font_size", 16)
+	research_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	container.add_child(research_title)
+	var research_desc := Label.new()
+	research_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	research_desc.text = Localization.t("research_intro")
+	container.add_child(research_desc)
+	var research_open_btn := Button.new()
+	research_open_btn.text = Localization.t("research_open_btn") % GameManager.research_points
+	research_open_btn.icon = ICON_GEAR
+	research_open_btn.pressed.connect(func(): _open_research_popup())
+	container.add_child(research_open_btn)
+
 
 # ============================================================
 # Rueda de bonus — distinta de la bonificación por anuncio ("¡Veta
@@ -7294,6 +7314,87 @@ func _spawn_tap_rush_chunk(token: int) -> void:
 		if is_instance_valid(chunk):
 			chunk.queue_free()
 	)
+
+
+# ============================================================
+# Puntos de Investigación / árbol de mejoras permanentes (Fase 16, parte 114)
+# — 1 Punto de Investigación por cada Logro desbloqueado (ver
+# GameManager._check_achievements), gastados en 6 nodos PERMANENTES y
+# lineales (ver GameManager.RESEARCH_TREE). Popup propio, igual que Carrera
+# de Pico, porque 6 filas con descripción no caben cómodas como una sección
+# más dentro de Recompensas.
+# ============================================================
+
+func _open_research_popup() -> void:
+	_open_popup(Localization.t("research_title"), func(container):
+		_fill_research_popup(container)
+	, Color(0.45, 0.65, 0.55))
+
+
+func _fill_research_popup(container: VBoxContainer) -> void:
+	var points_lbl := Label.new()
+	points_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	points_lbl.add_theme_font_size_override("font_size", 18)
+	points_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	points_lbl.text = Localization.t("research_points_available") % GameManager.research_points
+	container.add_child(points_lbl)
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.modulate = Color(1, 1, 1, 0.65)
+	intro.text = Localization.t("research_intro")
+	container.add_child(intro)
+
+	container.add_child(HSeparator.new())
+
+	for i in range(GameManager.RESEARCH_TREE.size()):
+		var node: Dictionary = GameManager.RESEARCH_TREE[i]
+		var id: String = node["id"]
+		var unlocked: bool = GameManager.research_unlocked.has(id)
+		var buyable: bool = GameManager.can_unlock_research_node(i)
+		var locked: bool = not unlocked and not buyable
+
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var row_icon := TextureRect.new()
+		row_icon.texture = ICON_GEAR
+		row_icon.custom_minimum_size = Vector2(26, 26)
+		row_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		row_icon.modulate = Color(1, 1, 1) if unlocked else Color(1, 1, 1, 0.4 if locked else 0.85)
+		row.add_child(row_icon)
+
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.modulate = Color(1, 1, 1) if not locked else Color(1, 1, 1, 0.5)
+		lbl.text = "%s\n%s" % [Localization.t(node["name"]), Localization.t(node["desc"])]
+		row.add_child(lbl)
+
+		card.add_child(row)
+
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+		if unlocked:
+			btn.text = Localization.t("research_unlocked_btn")
+			btn.disabled = true
+		elif buyable:
+			btn.text = Localization.t("research_unlock_btn") % int(node["cost"])
+			btn.icon = ICON_GEAR
+			btn.pressed.connect(func():
+				if GameManager.unlock_research_node(i):
+					SoundManager.play_sfx("chest")
+					_refresh_open_popup()
+			)
+		else:
+			btn.text = Localization.t("research_locked_btn") % int(node["cost"])
+			btn.disabled = true
+		card.add_child(btn)
+
+		container.add_child(card)
 
 
 # Lista las 5 minas del juego. La activa se marca, las bloqueadas explican
