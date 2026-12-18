@@ -3368,6 +3368,12 @@ func _build_floor_row(i: int) -> Control:
 	# Fase 15 (parte 113) — destellos de mineral sobre las grietas, mismo
 	# criterio que las motitas de arriba.
 	_add_floor_ore_glints(row)
+	# Fase 16 (parte 116) — plan de inmersión, ítem 5: estalactita + gota de
+	# agua animada SOLO en los pisos más profundos de cada mina (los últimos
+	# 12 de 30), para que se note que se bajó de verdad, además del degradé
+	# de la viñeta que ya oscurecía el fondo en esos pisos.
+	if i >= DEEP_FLOOR_INDEX_THRESHOLD:
+		_add_floor_stalactite_drip(row)
 
 	# Cuántos Mineros picando a la vez le tocan a este piso, según su Nivel
 	# (ver GameManager.floor_miner_count) — solo aplica a pisos automatizados:
@@ -3421,6 +3427,31 @@ func _build_floor_row(i: int) -> Control:
 		slot_sprite.modulate = MINER_SLOT_TINTS[slot % MINER_SLOT_TINTS.size()]
 		row.add_child(slot_sprite)
 		_add_ground_shadow(slot_sprite, 0.75)
+		# Fase 16 (parte 116) — plan de inmersión, ítem 6: además del halo
+		# circular de más abajo (que ya simula la lámpara EN SÍ), un degradé
+		# de luz DIRECCIONAL que cae de la lámpara hacia el piso — para que se
+		# note que la luz ilumina hacia abajo/adelante, no solo "brilla en el
+		# casco". Hecho con GradientTexture2D (2 colores, sin arte nuevo):
+		# opaco arriba, transparente abajo, con una leve inclinación.
+		var lamp_beam_gradient := Gradient.new()
+		lamp_beam_gradient.set_color(0, Color(1.0, 0.85, 0.55, 0.28))
+		lamp_beam_gradient.set_color(1, Color(1.0, 0.85, 0.55, 0.0))
+		var lamp_beam_tex := GradientTexture2D.new()
+		lamp_beam_tex.gradient = lamp_beam_gradient
+		lamp_beam_tex.fill = GradientTexture2D.FILL_LINEAR
+		lamp_beam_tex.fill_from = Vector2(0.5, 0.0)
+		lamp_beam_tex.fill_to = Vector2(0.5, 1.0)
+		lamp_beam_tex.width = 24
+		lamp_beam_tex.height = 60
+		var lamp_beam := TextureRect.new()
+		lamp_beam.texture = lamp_beam_tex
+		lamp_beam.custom_minimum_size = Vector2(24, 60)
+		lamp_beam.position = Vector2(MINER_SPRITE_SIZE.x * 0.5 - 12.0, 8.0)
+		lamp_beam.pivot_offset = Vector2(12.0, 0.0)
+		lamp_beam.rotation_degrees = 13.0
+		lamp_beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_sprite.add_child(lamp_beam)
+
 		# Fase 15 (parte 112) — a pedido del usuario: la mina se veía poco
 		# realista/viva. Un halo cálido de la lámpara del casco, latiendo
 		# despacio (cada Minero con su propia duración, para que no pulsen
@@ -3496,6 +3527,7 @@ func _build_floor_row(i: int) -> Control:
 		cart.offset_top = 8.0
 		cart.offset_bottom = 39.0
 		row.add_child(cart)
+		_add_ore_cart_smoke(cart)
 
 	if is_automated:
 		# Un piso automatizado ya no muestra texto ni el botón "Cambiar
@@ -3965,6 +3997,79 @@ func _add_floor_ore_glints(row: Control) -> void:
 		tw.set_loops(500)
 		tw.tween_property(glint, "modulate:a", 1.0, 0.15).set_delay(wait).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(glint, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
+
+
+# Fase 16 (parte 116) — plan de inmersión, ítem 1: humo/chispas en la
+# vagoneta de mineral de los pisos automatizados de Nivel alto (ver más
+# arriba, TEX_ORE_CART) — pequeñas motas subiendo y apagándose, sugiriendo
+# actividad/fricción real en la vagoneta, mismo criterio que las motitas de
+# polvo y los destellos de mineral.
+func _add_ore_cart_smoke(cart: TextureRect) -> void:
+	for i in range(2):
+		var puff := ColorRect.new()
+		var sz: float = randf_range(4.0, 7.0)
+		puff.size = Vector2(sz, sz)
+		puff.color = Color(0.78, 0.76, 0.74, 0.0)
+		puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var base_x: float = randf_range(4.0, 34.0)
+		puff.position = Vector2(base_x, 2.0)
+		cart.add_child(puff)
+
+		var dur: float = randf_range(1.3, 2.1)
+		var tw := create_tween()
+		tw.set_loops(500)
+		tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(puff, "modulate:a", randf_range(0.35, 0.55), dur * 0.3)
+		tw.parallel().tween_property(puff, "position:y", 2.0 - randf_range(14.0, 22.0), dur)
+		tw.tween_property(puff, "modulate:a", 0.0, dur * 0.7)
+		tw.tween_callback(func():
+			if is_instance_valid(puff):
+				puff.position.y = 2.0
+		)
+
+
+# Fase 16 (parte 116) — plan de inmersión, ítem 5: estalactita fija (3
+# segmentos que se angostan hacia abajo, sin arte nuevo) + una gota de agua
+# que cae en loop por debajo — solo en los pisos más profundos de cada mina
+# (ver DEEP_FLOOR_INDEX_THRESHOLD).
+const DEEP_FLOOR_INDEX_THRESHOLD := 18
+const WATER_DRIP_COLOR := Color(0.55, 0.78, 0.88, 0.8)
+
+func _add_floor_stalactite_drip(row: Control) -> void:
+	var drip_x: float = randf_range(60.0, 340.0)
+
+	var seg_widths := [10.0, 6.0, 3.0]
+	var y := 0.0
+	for w in seg_widths:
+		var seg := ColorRect.new()
+		seg.color = Color(0.46, 0.41, 0.37, 0.95)
+		seg.size = Vector2(w, 8.0)
+		seg.position = Vector2(drip_x - w / 2.0, y)
+		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(seg)
+		y += 7.0
+
+	var drop := ColorRect.new()
+	drop.color = WATER_DRIP_COLOR
+	drop.size = Vector2(3, 5)
+	var start_y: float = y
+	drop.position = Vector2(drip_x - 1.5, start_y)
+	drop.modulate.a = 0.0
+	drop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(drop)
+
+	var dur: float = randf_range(1.6, 2.6)
+	var wait: float = randf_range(0.8, 2.4)
+	var tw := create_tween()
+	tw.set_loops(500)
+	tw.tween_interval(wait)
+	tw.tween_property(drop, "modulate:a", 1.0, 0.15)
+	tw.parallel().tween_property(drop, "position:y", start_y + 46.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(drop, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(func():
+		if is_instance_valid(drop):
+			drop.position.y = start_y
+	)
 
 
 # Construye el TextureRect de la sombra en sí (sin agregarlo a nadie ni

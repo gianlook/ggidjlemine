@@ -15,6 +15,29 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 116) — 3 piezas de inmersión: humo de vagoneta, luz direccional y goteo en pisos profundos
+
+**Qué se hizo:**
+Siguiendo el plan de inmersión de la parte 112, 3 piezas más (sin arte nuevo, todo hecho en código para no depender del pipeline de importación de SVG):
+1. **Humo en la vagoneta de mineral** (ítem 1): motitas grises subiendo y apagándose sobre la vagoneta decorativa de los pisos automatizados de Nivel alto (ver parte 112), sugiriendo fricción/actividad real.
+2. **Degradé de luz direccional de la lámpara** (ítem 6): además del halo circular que ya latía sobre el casco del Minero (parte 112), ahora también cae un haz de luz tenue e inclinado hacia el piso — hecho con un `GradientTexture2D` generado en código (2 colores, sin arte nuevo), para que se note que la luz ilumina hacia abajo/adelante, no solo brilla en el casco.
+3. **Estalactita + gota de agua** (ítem 3): en los 12 pisos más profundos de cada mina (los últimos de 30), una estalactita fija colgando del techo y una gota de agua que cae en loop por debajo, para notar que se bajó de verdad en la mina.
+
+**Archivos afectados:**
+- `game/scripts/Main.gd`: `_add_ore_cart_smoke` nuevo (llamado al crear la vagoneta); el haz de luz direccional agregado junto al halo circular existente en el loop de construcción de Mineros; `_add_floor_stalactite_drip`/`DEEP_FLOOR_INDEX_THRESHOLD`/`WATER_DRIP_COLOR` nuevos, llamado desde `_build_floor_row` para pisos con índice ≥18.
+
+**Cómo verificar:**
+1. En cualquier piso automatizado de Nivel 10+, la vagoneta de mineral (arriba a la derecha) ahora tiene motitas de humo subiendo y apagándose.
+2. Los Mineros tienen, además del halo de la lámpara, un haz de luz tenue cayendo hacia el piso con una leve inclinación.
+3. Desde el piso 19 en adelante (de 30), cada piso tiene una estalactita colgando del techo con una gota de agua cayendo en loop por debajo.
+4. Verificado con Godot + Xvfb (2 capturas: el piso 1 con vagoneta/humo/luz direccional visibles de cerca, y el piso 19 con la estalactita confirmada colgando del techo), sin errores de script ni de parseo.
+
+**Costo:** $0.
+
+**Pendientes / notas:** De los 2 planes de la parte 112 quedan, en jugabilidad: Mina cronometrada, Álbum de minerales, 3er minijuego de azar, Eventos más variados, Nivel/XP de cuenta, mini-desafío en "veta encontrada"; en inmersión: paralaje, vigas más detalladas, cable trenzado del ascensor, más variación por bioma (estas 2 últimas sí necesitarían arte/SVG nuevo, a diferencia de las de hoy). Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 115) — Expedición
 
 **Qué se hizo:**
