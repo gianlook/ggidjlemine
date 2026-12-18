@@ -411,6 +411,14 @@ const STRINGS := {
 	"expedition_ready_desc": {"es": "¡El explorador volvió! Te espera %s Dinero.", "en": "The explorer is back! %s Money is waiting."},
 	"expedition_ready_title": {"es": "¡El explorador volvió con %s Dinero!", "en": "The explorer is back with %s Money!"},
 	"expedition_claim_btn": {"es": "Reclamar", "en": "Claim"},
+
+	# Fase 16 (parte 117) — mini-desafío de toques rápidos dentro de "¡Veta
+	# encontrada!".
+	"vein_challenge_intro": {"es": "¿Te animás a un desafío? Tocá %d veces en %d segundos y te llevás el doble (x%d).", "en": "Up for a challenge? Tap %d times in %d seconds and get double (x%d)."},
+	"vein_challenge_start_btn": {"es": "Desafío rápido", "en": "Quick challenge"},
+	"vein_challenge_taps": {"es": "Toques: %d/%d", "en": "Taps: %d/%d"},
+	"vein_challenge_tap_btn": {"es": "¡Tocá rápido!", "en": "Tap fast!"},
+	"vein_challenge_success": {"es": "¡Desafío superado! x2 — llevaste %s Dinero.", "en": "Challenge passed! x2 — you got %s Money."},
 }
 
 

@@ -15,6 +15,27 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 117) — Mini-desafío de toques rápidos en "¡Veta encontrada!"
+
+**Qué se hizo:**
+Último ítem pendiente del plan de jugabilidad/retención de la parte 112: expandir la bonificación por anuncio ("¡Veta encontrada!") con un mini-desafío opcional. Ahora, además de "Ver anuncio y reclamar" (como siempre), aparece un botón "Desafío rápido": tocar un botón grande 12 veces en 4 segundos duplica el premio (x2). Es puro upside — si no se llega a la meta, igual se reclama el premio normal, nunca menos que antes — para que sea una invitación sin presión, no un riesgo. Mismo patrón de token-guarded async loop que "Carrera de Pico" (parte 112), pero más simple (un solo botón, sin objetos cayendo).
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `claim_ad_bonus` ahora acepta un `bonus_multiplier` opcional (1.0 por defecto, no cambia el comportamiento de siempre).
+- `game/scripts/Main.gd`: `_vein_challenge_*` (estado) + `VEIN_CHALLENGE_*` (constantes) nuevos; `_fill_ad_bonus_popup` extendido con la sección/botón del desafío y el branch que muestra la pantalla de juego; `_build_vein_challenge_play_ui`/`_run_vein_challenge_round` nuevos.
+- `game/scripts/Localization.gd`: 5 claves nuevas (`vein_challenge_*`).
+
+**Cómo verificar:**
+1. Cuando aparece "¡Veta encontrada!", el popup de siempre ahora también tiene, debajo del botón de reclamar, una invitación a un "Desafío rápido".
+2. Al tocarlo, el popup pasa a mostrar un contador de toques (0/12), una cuenta regresiva de 4 segundos y un botón grande "¡Tocá rápido!".
+3. Verificado con Godot + Xvfb (2 capturas: el popup normal con ambas opciones visibles, y la pantalla de juego en curso) + una pasada con prints puente confirmando los 2 caminos: llegando a los 12 toques el premio se duplicó exactamente (600 → 1200, con una tasa de producción de 1.0/seg), y sin llegar a la meta se acreditó el premio normal sin duplicar (636, igual a la tasa de ese momento × 10 minutos).
+
+**Costo:** $0.
+
+**Pendientes / notas:** Del plan de jugabilidad/retención de la parte 112 quedan: Mina cronometrada, Álbum de minerales, 3er minijuego de azar, Eventos más variados, Nivel/XP de cuenta — este último grupo conviene encararlo en sesiones dedicadas. Del plan de inmersión quedan: paralaje, vigas más detalladas, cable trenzado del ascensor, más variación por bioma (estos sí necesitarían arte/SVG nuevo). Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 116) — 3 piezas de inmersión: humo de vagoneta, luz direccional y goteo en pisos profundos
 
 **Qué se hizo:**

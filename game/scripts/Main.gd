@@ -684,6 +684,19 @@ var _tap_rush_score_lbl: Label = null
 # guardado ya no coincide) y corta solo, sin tocar nodos ya liberados.
 var _tap_rush_round_token: int = 0
 
+# Fase 16 (parte 117) — plan de jugabilidad, último ítem: mini-desafío de
+# toques rápidos adentro de "¡Veta encontrada!" (ver _fill_ad_bonus_popup) —
+# mismo patrón de token que Carrera de Pico, pero sin objetos cayendo: un
+# solo botón grande a tocar lo más rápido posible durante unos segundos.
+const VEIN_CHALLENGE_SECONDS := 4.0
+const VEIN_CHALLENGE_TARGET_TAPS := 12
+const VEIN_CHALLENGE_BONUS_MULTIPLIER := 2.0
+var _vein_challenge_active: bool = false
+var _vein_challenge_taps: int = 0
+var _vein_challenge_token: int = 0
+var _vein_challenge_timer_lbl: Label = null
+var _vein_challenge_taps_lbl: Label = null
+
 # Reconstruir pisos/almacén en cada frame (60/seg) rompe los clics: el botón se
 # destruye y se vuelve a crear a mitad del toque. Por eso esa reconstrucción
 # "pesada" solo pasa cuando hay una acción real (señal state_changed) o, como
@@ -6016,6 +6029,13 @@ func _fill_ad_bonus_popup(container: VBoxContainer) -> void:
 		container.add_child(gone_lbl)
 		return
 
+	# Fase 16 (parte 117) — mientras el mini-desafío de toques rápidos está en
+	# curso, el popup entero pasa a mostrar SOLO esa pantalla (igual criterio
+	# que Carrera de Pico: _build_tap_rush_play_ui reemplaza al resto).
+	if _vein_challenge_active:
+		_build_vein_challenge_play_ui(container)
+		return
+
 	var minutes: int = int(round(GameManager.ad_bonus_minutes))
 	var reward: float = GameManager.mine_potential_rate() * GameManager.ad_bonus_minutes * 60.0
 
@@ -6041,6 +6061,86 @@ func _fill_ad_bonus_popup(container: VBoxContainer) -> void:
 		_close_popup()
 	)
 	container.add_child(claim_btn)
+
+	container.add_child(HSeparator.new())
+
+	var challenge_lbl := Label.new()
+	challenge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	challenge_lbl.modulate = Color(1, 1, 1, 0.75)
+	challenge_lbl.text = Localization.t("vein_challenge_intro") % [VEIN_CHALLENGE_TARGET_TAPS, int(VEIN_CHALLENGE_SECONDS), int(VEIN_CHALLENGE_BONUS_MULTIPLIER)]
+	container.add_child(challenge_lbl)
+
+	var challenge_btn := Button.new()
+	challenge_btn.icon = ICON_PICKAXE
+	challenge_btn.text = Localization.t("vein_challenge_start_btn")
+	challenge_btn.pressed.connect(func():
+		_vein_challenge_active = true
+		_vein_challenge_taps = 0
+		_refresh_open_popup()
+		_run_vein_challenge_round()
+	)
+	container.add_child(challenge_btn)
+
+
+func _build_vein_challenge_play_ui(container: VBoxContainer) -> void:
+	var hud := HBoxContainer.new()
+	hud.add_theme_constant_override("separation", 14)
+	hud.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	_vein_challenge_taps_lbl = Label.new()
+	_vein_challenge_taps_lbl.text = Localization.t("vein_challenge_taps") % [_vein_challenge_taps, VEIN_CHALLENGE_TARGET_TAPS]
+	_vein_challenge_taps_lbl.add_theme_font_size_override("font_size", 16)
+	hud.add_child(_vein_challenge_taps_lbl)
+
+	_vein_challenge_timer_lbl = Label.new()
+	_vein_challenge_timer_lbl.text = "%ds" % int(ceil(VEIN_CHALLENGE_SECONDS))
+	_vein_challenge_timer_lbl.add_theme_font_size_override("font_size", 16)
+	_vein_challenge_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	hud.add_child(_vein_challenge_timer_lbl)
+	container.add_child(hud)
+
+	var tap_btn := Button.new()
+	tap_btn.text = Localization.t("vein_challenge_tap_btn")
+	tap_btn.icon = TEX_MINERO
+	tap_btn.custom_minimum_size = Vector2(0, 120)
+	tap_btn.add_theme_font_size_override("font_size", 20)
+	var token: int = _vein_challenge_token
+	tap_btn.pressed.connect(func():
+		if token != _vein_challenge_token:
+			return
+		_vein_challenge_taps += 1
+		if is_instance_valid(_vein_challenge_taps_lbl):
+			_vein_challenge_taps_lbl.text = Localization.t("vein_challenge_taps") % [_vein_challenge_taps, VEIN_CHALLENGE_TARGET_TAPS]
+		SoundManager.play_sfx("tap")
+	)
+	container.add_child(tap_btn)
+
+
+# Fase 16 (parte 117) — token-guarded (mismo criterio que
+# _run_tap_rush_round): si el popup se cierra a mitad del desafío, el token
+# ya no coincide y el bucle corta solo sin tocar nodos liberados.
+func _run_vein_challenge_round() -> void:
+	_vein_challenge_token += 1
+	var token := _vein_challenge_token
+	var time_left: float = VEIN_CHALLENGE_SECONDS
+	while time_left > 0.0:
+		await get_tree().create_timer(0.1).timeout
+		if token != _vein_challenge_token:
+			return
+		time_left -= 0.1
+		if is_instance_valid(_vein_challenge_timer_lbl):
+			_vein_challenge_timer_lbl.text = "%ds" % int(ceil(max(time_left, 0.0)))
+	if token != _vein_challenge_token:
+		return
+	_vein_challenge_active = false
+	var bonus_multiplier: float = VEIN_CHALLENGE_BONUS_MULTIPLIER if _vein_challenge_taps >= VEIN_CHALLENGE_TARGET_TAPS else 1.0
+	var reward: float = GameManager.claim_ad_bonus(bonus_multiplier)
+	if reward > 0.0:
+		SoundManager.play_sfx("chest")
+	_close_popup()
+	if bonus_multiplier > 1.0:
+		await get_tree().process_frame
+		_spawn_floating_text(get_viewport_rect().size / 2.0, Localization.t("vein_challenge_success") % GameManager.format_number(reward))
 
 
 # Prueba de concepto de eventos de temporada (Fase 6): mientras dure el

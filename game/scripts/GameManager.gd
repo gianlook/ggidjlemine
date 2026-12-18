@@ -2013,10 +2013,13 @@ func claim_wheel_prize(index: int) -> float:
 # Reclama la bonificación por anuncio ("¡Veta encontrada!") — el anuncio real
 # todavía no está conectado (simulado, ver nota junto a ad_boost_active), así
 # que esto se llama directo al tocar "Ver anuncio y reclamar" en el popup.
-func claim_ad_bonus() -> float:
+# `bonus_multiplier` (Fase 16, parte 117) — el mini-desafío de toques
+# rápidos de Main.gd lo pasa en 2.0 si el jugador llega a la meta de toques,
+# para duplicar el premio; 1.0 (default) es el reclamo de siempre.
+func claim_ad_bonus(bonus_multiplier: float = 1.0) -> float:
 	if not ad_bonus_available:
 		return 0.0
-	var reward: float = mine_potential_rate() * ad_bonus_minutes * 60.0 * pet_ad_bonus_multiplier()
+	var reward: float = mine_potential_rate() * ad_bonus_minutes * 60.0 * pet_ad_bonus_multiplier() * bonus_multiplier
 	_add_money(reward)
 	ad_bonus_available = false
 	ad_bonus_next_in = _rng.randf_range(AD_BONUS_MIN_INTERVAL_SECONDS, AD_BONUS_MAX_INTERVAL_SECONDS)
