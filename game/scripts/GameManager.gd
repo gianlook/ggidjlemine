@@ -28,6 +28,11 @@ signal role_potenciador_unlocked(role_name)
 # repetido o no — Main.gd lo usa para el aviso flotante en el momento.
 signal mineral_found(mineral_id, is_new)
 
+# Fase 16 (parte 120) — Nivel de cuenta: se emite cada vez que sube de Nivel
+# (puede subir más de uno de una sola vez, ver _add_account_xp) — Main.gd lo
+# usa para el aviso flotante en el momento.
+signal account_level_up(new_level)
+
 # ---------- Configuración de los pisos de la mina (Minero) ----------
 const NUM_FLOORS := 30
 const FLOOR_PRODUCTION_GROWTH := 4.5      # cada piso produce ~4.5x el anterior
@@ -1603,6 +1608,7 @@ func unlock_floor(index: int) -> bool:
 	money -= cost
 	floors[index]["unlocked"] = true
 	total_floors_unlocked_count += 1
+	_add_account_xp(ACCOUNT_XP_PER_FLOOR_UNLOCK)
 	_check_achievements()
 	emit_signal("state_changed")
 	return true
@@ -1806,6 +1812,9 @@ func _check_achievements() -> void:
 			# Investigación (ver RESEARCH_TREE más abajo), aparte de los
 			# Cristales de siempre.
 			research_points += 1
+			# Fase 16 (parte 120) — también suma al Nivel de cuenta (ver
+			# _add_account_xp más abajo).
+			_add_account_xp(ACCOUNT_XP_PER_ACHIEVEMENT)
 			emit_signal("achievement_unlocked", id)
 			emit_signal("state_changed")
 
@@ -1848,6 +1857,7 @@ func unlock_research_node(index: int) -> bool:
 	var node: Dictionary = RESEARCH_TREE[index]
 	research_points -= int(node["cost"])
 	research_unlocked.append(node["id"])
+	_add_account_xp(ACCOUNT_XP_PER_RESEARCH_NODE)
 	emit_signal("state_changed")
 	return true
 
@@ -2020,6 +2030,7 @@ func _grant_random_mineral() -> void:
 	var is_new: bool = not minerals_collected.has(id)
 	if is_new:
 		minerals_collected.append(id)
+		_add_account_xp(ACCOUNT_XP_PER_MINERAL_NEW)
 	else:
 		grant_crystals(MINERAL_DUPLICATE_CRYSTALS)
 	emit_signal("mineral_found", id, is_new)
@@ -2052,6 +2063,72 @@ func play_three_chests(chosen_index: int) -> Dictionary:
 	var reward: float = THREE_CHESTS_BIG_CRYSTALS if chosen_index == big_index else THREE_CHESTS_SMALL_CRYSTALS
 	grant_crystals(reward)
 	return {"big_index": big_index, "reward": reward}
+
+
+# ---------- Nivel de cuenta ----------
+# Fase 16 (parte 120) — plan de jugabilidad/retención, último ítem: un Nivel
+# de cuenta del JUGADOR, separado del Nivel de cada piso/rol — resume el
+# progreso general (Logros, pisos desbloqueados, prestigios, nodos de
+# Investigación, minerales nuevos) en un solo número, con un título
+# cosmético que cambia en ciertos umbrales y un puñado de Cristales de
+# regalo en cada Nivel nuevo. La curva de XP necesaria es cuadrática (cada
+# Nivel pide un poco más que el anterior, sin volverse imposible).
+const ACCOUNT_XP_PER_ACHIEVEMENT := 10.0
+const ACCOUNT_XP_PER_FLOOR_UNLOCK := 5.0
+const ACCOUNT_XP_PER_PRESTIGE := 100.0
+const ACCOUNT_XP_PER_RESEARCH_NODE := 20.0
+const ACCOUNT_XP_PER_MINERAL_NEW := 15.0
+const ACCOUNT_XP_PER_LEVEL_BASE := 50.0
+const ACCOUNT_LEVEL_UP_CRYSTALS := 2.0
+
+const ACCOUNT_LEVEL_TITLES := [
+	{"level": 1, "title": "account_title_novato"},
+	{"level": 5, "title": "account_title_capataz"},
+	{"level": 15, "title": "account_title_jefe_mina"},
+	{"level": 30, "title": "account_title_leyenda"},
+]
+
+var account_xp: float = 0.0
+
+# XP acumulada (no por Nivel suelto) necesaria para HABER LLEGADO a
+# `level` — level 1 siempre es 0 (se arranca en Nivel 1).
+func account_xp_for_level(level: int) -> float:
+	if level <= 1:
+		return 0.0
+	var n: float = float(level - 1)
+	return ACCOUNT_XP_PER_LEVEL_BASE * n * (n + 1.0) / 2.0
+
+func account_level() -> int:
+	var lvl := 1
+	while account_xp_for_level(lvl + 1) <= account_xp:
+		lvl += 1
+	return lvl
+
+func account_level_progress() -> float:
+	var lvl := account_level()
+	var cur_floor: float = account_xp_for_level(lvl)
+	var next_floor: float = account_xp_for_level(lvl + 1)
+	if next_floor <= cur_floor:
+		return 1.0
+	return clamp((account_xp - cur_floor) / (next_floor - cur_floor), 0.0, 1.0)
+
+func account_title() -> String:
+	var lvl := account_level()
+	var best := "account_title_novato"
+	for t in ACCOUNT_LEVEL_TITLES:
+		if lvl >= int(t["level"]):
+			best = t["title"]
+	return best
+
+func _add_account_xp(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var old_level: int = account_level()
+	account_xp += amount
+	var new_level: int = account_level()
+	if new_level > old_level:
+		grant_crystals(float(new_level - old_level) * ACCOUNT_LEVEL_UP_CRYSTALS)
+		emit_signal("account_level_up", new_level)
 
 
 # ---------- Rueda de bonus ----------
@@ -2361,6 +2438,7 @@ func do_prestige() -> bool:
 		return false
 	crystals += prestige_potential_crystals()
 	prestige_count += 1
+	_add_account_xp(ACCOUNT_XP_PER_PRESTIGE)
 
 	money = 0.0
 	total_money_earned = 0.0
@@ -2502,6 +2580,7 @@ func save_game() -> void:
 		"expedition_duration_seconds": expedition_duration_seconds,
 		"expedition_reward": expedition_reward,
 		"minerals_collected": minerals_collected,
+		"account_xp": account_xp,
 		"wheel_last_free_spin": wheel_last_free_spin,
 		"wheel_last_ad_spin": wheel_last_ad_spin,
 		"unlocked_skins": unlocked_skins,
@@ -2578,6 +2657,7 @@ func load_game() -> void:
 	var saved_minerals_collected = parsed.get("minerals_collected", [])
 	if typeof(saved_minerals_collected) == TYPE_ARRAY:
 		minerals_collected = saved_minerals_collected.duplicate()
+	account_xp = parsed.get("account_xp", 0.0)
 	wheel_last_free_spin = parsed.get("wheel_last_free_spin", 0.0)
 	wheel_last_ad_spin = parsed.get("wheel_last_ad_spin", 0.0)
 	unlocked_skins = parsed.get("unlocked_skins", [])

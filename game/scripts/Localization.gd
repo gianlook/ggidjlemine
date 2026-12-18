@@ -461,6 +461,18 @@ const STRINGS := {
 	"three_chests_big_tag": {"es": "¡Grande!", "en": "Big!"},
 	"three_chests_small_tag": {"es": "Chico", "en": "Small"},
 	"three_chests_again_btn": {"es": "Jugar de nuevo", "en": "Play again"},
+
+	# Fase 16 (parte 120) — Nivel de cuenta del jugador.
+	"tooltip_account_level": {"es": "Nivel de cuenta", "en": "Account level"},
+	"account_level_badge": {"es": "Nv. %d", "en": "Lv. %d"},
+	"account_level_title": {"es": "Nivel de cuenta", "en": "Account level"},
+	"account_xp_progress": {"es": "%d/%d XP para el próximo Nivel", "en": "%d/%d XP to next level"},
+	"account_xp_sources": {"es": "Sube con: Logros, pisos desbloqueados, prestigios, nodos de Investigación y minerales nuevos del Álbum. Cada Nivel nuevo da algunos Cristales de regalo.", "en": "Grows with: Achievements, unlocked floors, prestiges, Research nodes, and new Album minerals. Each new level gives a few Crystals as a gift."},
+	"account_level_up_msg": {"es": "¡Subiste a Nivel de cuenta %d!", "en": "Account level up: %d!"},
+	"account_title_novato": {"es": "Minero novato", "en": "Rookie miner"},
+	"account_title_capataz": {"es": "Capataz", "en": "Foreman"},
+	"account_title_jefe_mina": {"es": "Jefe de mina", "en": "Mine boss"},
+	"account_title_leyenda": {"es": "Leyenda de la mina", "en": "Mine legend"},
 }
 
 

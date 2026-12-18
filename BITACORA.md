@@ -15,6 +15,28 @@ Formato de cada entrada:
 
 ---
 
+## [2026-12-18] Fase 16 (parte 120) — Nivel de cuenta del jugador
+
+**Qué se hizo:**
+Último ítem del plan de jugabilidad/retención de la parte 112: un Nivel de cuenta del JUGADOR, separado del Nivel de cada piso/rol — resume el progreso general en un solo número. Sube con Logros (+10 XP), pisos desbloqueados (+5), prestigios (+100), nodos de Investigación (+20) y minerales nuevos del Álbum (+15). Cada Nivel nuevo da unos Cristales de regalo y, en ciertos umbrales (5/15/30), un título cosmético nuevo ("Minero novato" → "Capataz" → "Jefe de mina" → "Leyenda de la mina"). Una placa chica con corona y el Nivel actual vive junto al Dinero en el HUD de arriba (no un ícono más en las barras, que ya están simplificadas) — al tocarla, el popup completo con el título, la barra de XP y de dónde sale.
+
+**Archivos afectados:**
+- `game/scripts/GameManager.gd`: `ACCOUNT_XP_PER_*`/`ACCOUNT_LEVEL_UP_CRYSTALS`/`ACCOUNT_LEVEL_TITLES` (constantes) + `account_xp` (estado, guardado/cargado) + `account_xp_for_level`/`account_level`/`account_level_progress`/`account_title`/`_add_account_xp` nuevos; señal `account_level_up` nueva; hooks de XP agregados en `_check_achievements`, `unlock_floor`, `do_prestige`, `unlock_research_node` y `_grant_random_mineral`.
+- `game/scripts/Main.gd`: `account_level_btn` nuevo en el HUD (junto al Dinero); `_open_account_level_popup`/`_fill_account_level_popup`/`_on_account_level_up` nuevos; `_refresh_labels` ahora también actualiza la placa de Nivel.
+- `game/scripts/Localization.gd`: 10 claves nuevas (`account_*`/`tooltip_account_level`).
+
+**Cómo verificar:**
+1. Junto al monto de Dinero, una placa con corona y "Lv. N".
+2. Al tocarla, el popup muestra el Nivel, el título actual, una barra de progreso y "X/Y XP para el próximo Nivel".
+3. Al subir de Nivel, un aviso flotante lo anuncia ("¡Subiste a Nivel de cuenta N!").
+4. Verificado con Godot + Xvfb (3 capturas: la placa en Nivel 1, el popup con "5/50 XP", y tras sumar XP de golpe, Nivel 5 con el título "Foreman" y "5/250 XP") + un print puente confirmando la matemática (505 XP totales → Nivel 5, exactamente 8 Cristales de regalo por los 4 Niveles subidos de una vez).
+
+**Costo:** $0.
+
+**Pendientes / notas:** El plan de jugabilidad/retención de la parte 112 queda con 2 ítems grandes sin ejecutar: Mina cronometrada (modo de alta velocidad con mejor puntaje personal) y Eventos más variados (expandir el sistema de eventos de temporada) — convienen sesiones dedicadas. Del plan de inmersión quedan: paralaje, vigas más detalladas, cable trenzado del ascensor, más variación por bioma (necesitarían arte/SVG nuevo). Notificaciones push sigue descartado para la versión Web. Se sigue sin pausar a confirmar con el usuario, por su pedido explícito.
+
+---
+
 ## [2026-12-18] Fase 16 (parte 119) — "Tres cofres" (3er minijuego de azar)
 
 **Qué se hizo:**

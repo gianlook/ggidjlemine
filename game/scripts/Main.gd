@@ -492,6 +492,7 @@ var money_icon: TextureRect
 var rate_label: Label
 var rate_icon: TextureRect
 var combo_label: Label
+var account_level_btn: Button
 var prestige_btn: Button
 var mine_btn: Button
 var ascensorista_btn: Button
@@ -719,6 +720,7 @@ func _ready() -> void:
 	GameManager.floor_potenciador_unlocked.connect(_on_floor_potenciador_unlocked)
 	GameManager.role_potenciador_unlocked.connect(_on_role_potenciador_unlocked)
 	GameManager.mineral_found.connect(_on_mineral_found)
+	GameManager.account_level_up.connect(_on_account_level_up)
 	_refresh_ui()
 	_run_elevator_loop()
 	_run_collector_loop()
@@ -771,6 +773,17 @@ func _on_mineral_found(mineral_id: String, is_new: bool) -> void:
 	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
 	var key: String = "mineral_found_new_msg" if is_new else "mineral_found_duplicate_msg"
 	_spawn_floating_text(spawn_pos, Localization.t(key) % Localization.t(m["name"]))
+
+
+# Fase 16 (parte 120) — aviso flotante en el momento en que sube el Nivel de
+# cuenta (puede saltar más de uno de una sola vez, ver GameManager.
+# _add_account_xp) — la vista completa vive en _fill_account_level_popup.
+func _on_account_level_up(new_level: int) -> void:
+	if not is_instance_valid(money_label):
+		return
+	SoundManager.play_sfx("potenciador")
+	var spawn_pos: Vector2 = money_label.global_position + Vector2(money_label.size.x * 0.5, 30)
+	_spawn_floating_text(spawn_pos, Localization.t("account_level_up_msg") % new_level)
 
 
 # Pantalla de inicio con el nombre del juego, mostrada encima de todo lo
@@ -1993,6 +2006,17 @@ func _build_top_bar() -> Control:
 	money_row.add_child(money_label)
 	hud_top_row.add_child(money_row)
 
+	# Fase 16 (parte 120) — Nivel de cuenta del jugador (separado del Nivel
+	# de cada piso/rol): una placa chica junto al Dinero, con el Nivel actual
+	# — al tocarla, el popup completo con el título, la barra de XP y de
+	# dónde sale (ver _open_account_level_popup).
+	account_level_btn = Button.new()
+	account_level_btn.icon = ICON_CROWN
+	account_level_btn.text = Localization.t("account_level_badge") % 1
+	account_level_btn.tooltip_text = Localization.t("tooltip_account_level")
+	account_level_btn.pressed.connect(func(): _open_account_level_popup())
+	hud_top_row.add_child(account_level_btn)
+
 	# Íconos para abrir "Cambiar potenciador" de Minero y Ascensorista — antes
 	# se abrían tocando directamente a los personajes en un "pozo" fijo aparte
 	# (ver Fase 6 parte 30), que se sacó del todo porque duplicaba al
@@ -2405,6 +2429,7 @@ func _build_floors_section() -> ScrollContainer:
 # sin arriesgar que se pierda un clic en curso.
 func _refresh_labels() -> void:
 	money_label.text = GameManager.format_number(GameManager.money)
+	account_level_btn.text = Localization.t("account_level_badge") % GameManager.account_level()
 	# Prestigio ya no muestra el número de Cristales en el botón (ahora es
 	# solo el ícono) — queda en el tooltip, y de forma completa adentro del
 	# popup al tocarlo.
@@ -7929,6 +7954,53 @@ func _fill_three_chests_popup(container: VBoxContainer) -> void:
 			_refresh_open_popup()
 		)
 		container.add_child(again_btn)
+
+
+# ============================================================
+# Nivel de cuenta del jugador (Fase 16, parte 120) — resume el progreso
+# general en un solo número, separado del Nivel de cada piso/rol. Sube con
+# Logros, pisos desbloqueados, prestigios, nodos de Investigación y
+# minerales nuevos (ver GameManager._add_account_xp).
+# ============================================================
+
+func _open_account_level_popup() -> void:
+	_open_popup(Localization.t("account_level_title"), func(container):
+		_fill_account_level_popup(container)
+	, Color(0.85, 0.65, 0.25))
+
+
+func _fill_account_level_popup(container: VBoxContainer) -> void:
+	var level: int = GameManager.account_level()
+
+	var level_lbl := Label.new()
+	level_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_lbl.add_theme_font_size_override("font_size", 22)
+	level_lbl.add_theme_color_override("font_color", Color(1.0, 0.812, 0.510))
+	level_lbl.text = Localization.t("account_level_badge") % level
+	container.add_child(level_lbl)
+
+	var title_lbl := Label.new()
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.text = Localization.t(GameManager.account_title())
+	container.add_child(title_lbl)
+
+	container.add_child(_build_progress_bar(GameManager.account_level_progress(), Color(1.0, 0.75, 0.30)))
+
+	var xp_lbl := Label.new()
+	xp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	xp_lbl.modulate = Color(1, 1, 1, 0.7)
+	var cur_floor: float = GameManager.account_xp_for_level(level)
+	var next_floor: float = GameManager.account_xp_for_level(level + 1)
+	xp_lbl.text = Localization.t("account_xp_progress") % [int(GameManager.account_xp - cur_floor), int(next_floor - cur_floor)]
+	container.add_child(xp_lbl)
+
+	container.add_child(HSeparator.new())
+
+	var sources_lbl := Label.new()
+	sources_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	sources_lbl.modulate = Color(1, 1, 1, 0.65)
+	sources_lbl.text = Localization.t("account_xp_sources")
+	container.add_child(sources_lbl)
 
 
 # Lista las 5 minas del juego. La activa se marca, las bloqueadas explican
